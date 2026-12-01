@@ -101,12 +101,12 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
   },
   {
     clientIds: ["skynotify"],
-    name: "Notify",
+    name: "SkyNotify",
     description: "Kulübün toplu e-posta ve duyuru aracı.",
     roles: {
       "skynotify:access": {
-        label: "Notify’a giriş",
-        description: "Notify arayüzünü açabilirsin.",
+        label: "SkyNotify’a giriş",
+        description: "SkyNotify arayüzünü açabilirsin.",
       },
       "skynotify:templates:read": {
         label: "Şablonları görme",

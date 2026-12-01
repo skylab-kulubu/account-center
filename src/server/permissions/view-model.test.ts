@@ -154,14 +154,14 @@ describe("Permissions view model", () => {
       });
       expect(model.applications.map(({ clientId, name }) => ({ clientId, name }))).toEqual([
         { clientId: "core", name: "SKY LAB hesabı" },
-        { clientId: "skynotify", name: "Notify" },
+        { clientId: "skynotify", name: "SkyNotify" },
       ]);
       expect(model.applications[0]?.permissions).toEqual([
         { code: "url:create", label: "Kısa bağlantı oluşturma", description: expect.stringContaining("kısa bağlantı") },
         { code: "certificate:issue", label: "Sertifika verme", description: expect.stringContaining("sertifika") },
       ]);
       expect(model.applications[1]?.permissions.map(({ label }) => label)).toEqual([
-        "Notify’a giriş",
+        "SkyNotify’a giriş",
         "Alıcı listesi yönetimi",
       ]);
       expect(model.technical.roles).toEqual([

@@ -79,9 +79,9 @@ const permissionsFixture: PermissionsPageData = {
       },
       {
         clientId: "skynotify",
-        name: "Notify",
+        name: "SkyNotify",
         description: "Kulübün toplu e-posta ve duyuru aracı.",
-        permissions: [{ code: "skynotify:access", label: "Notify’a giriş", description: "Notify arayüzünü açabilirsin." }],
+        permissions: [{ code: "skynotify:access", label: "SkyNotify’a giriş", description: "SkyNotify arayüzünü açabilirsin." }],
         unlabelledCount: 0,
       },
     ],
@@ -228,8 +228,8 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByText("Kısa bağlantı oluşturma")).toBeInTheDocument();
     expect(screen.getByText("Sertifika verme")).toBeInTheDocument();
     expect(screen.getByText(/1 teknik yetki daha var/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Notify" })).toBeInTheDocument();
-    expect(screen.getByText("Notify’a giriş")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "SkyNotify" })).toBeInTheDocument();
+    expect(screen.getByText("SkyNotify’a giriş")).toBeInTheDocument();
     expect(document.querySelector("form, button")).toBeNull();
 
     const outside = textOutsideTechnicalDetails();
