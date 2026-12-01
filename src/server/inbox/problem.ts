@@ -14,7 +14,7 @@ export const inboxDisabledProblem: InboxProblem = {
   type: `${PROBLEM_BASE}inbox-disabled`,
   title: "Bildirimler bu ortamda kapalı",
   status: 503,
-  detail: "Bu ortamda SkyNotify bağlantısı tanımlı değil; bildirimler burada görünmez.",
+  detail: "Bu ortamda Notify bağlantısı tanımlı değil; bildirimler burada görünmez.",
   code: "inbox_disabled",
 };
 
@@ -34,14 +34,14 @@ export function toInboxProblem(error: unknown): InboxProblem {
         type: `${PROBLEM_BASE}inbox-reauthentication`,
         title: "Bildirimler için yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun SkyNotify erişimi doğrulanamadı. Yeniden giriş yapmak sorunu genellikle çözer.",
+        detail: "Oturumunun Notify erişimi doğrulanamadı. Yeniden giriş yapmak sorunu genellikle çözer.",
       };
     case "forbidden":
       return {
         type: `${PROBLEM_BASE}inbox-forbidden`,
         title: "Bildirimler bu hesap için kullanılamıyor",
         status: 403,
-        detail: "SkyNotify bu hesabın bildirimlerini göstermedi; hesabın silinmeye alınmış olabilir.",
+        detail: "Notify bu hesabın bildirimlerini göstermedi; hesabın silinmeye alınmış olabilir.",
       };
     case "not_found":
       return {
@@ -69,7 +69,7 @@ export function toInboxProblem(error: unknown): InboxProblem {
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}inbox-rejected`,
-        title: "SkyNotify isteği kabul etmedi",
+        title: "Notify isteği kabul etmedi",
         status: 400,
         detail: "Sayfayı yenileyip yeniden dene.",
       };
@@ -78,7 +78,7 @@ export function toInboxProblem(error: unknown): InboxProblem {
         type: `${PROBLEM_BASE}inbox-unavailable`,
         title: "Bildirimlere şu anda ulaşılamıyor",
         status: 503,
-        detail: "SkyNotify yanıt vermedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Notify yanıt vermedi. Kısa bir süre sonra yeniden deneyebilirsin.",
       };
   }
 }
