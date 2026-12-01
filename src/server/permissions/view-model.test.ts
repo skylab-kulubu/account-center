@@ -154,14 +154,14 @@ describe("Permissions view model", () => {
       });
       expect(model.applications.map(({ clientId, name }) => ({ clientId, name }))).toEqual([
         { clientId: "core", name: "SKY LAB hesabı" },
-        { clientId: "skynotify", name: "SkyNotify" },
+        { clientId: "skynotify", name: "Notify" },
       ]);
       expect(model.applications[0]?.permissions).toEqual([
         { code: "url:create", label: "Kısa bağlantı oluşturma", description: expect.stringContaining("kısa bağlantı") },
         { code: "certificate:issue", label: "Sertifika verme", description: expect.stringContaining("sertifika") },
       ]);
       expect(model.applications[1]?.permissions.map(({ label }) => label)).toEqual([
-        "SkyNotify’a giriş",
+        "Notify’a giriş",
         "Alıcı listesi yönetimi",
       ]);
       expect(model.technical.roles).toEqual([
@@ -198,7 +198,7 @@ describe("Permissions view model", () => {
         authorization: { forms: ["skyforms:access"], skyforms: ["skyforms:form:manage"], dotnet: ["skyforms:*"] },
       });
       expect(model.applications).toHaveLength(1);
-      expect(model.applications[0]).toMatchObject({ clientId: "forms", name: "Skyforms", unlabelledCount: 0 });
+      expect(model.applications[0]).toMatchObject({ clientId: "forms", name: "Forms", unlabelledCount: 0 });
       expect(model.applications[0]?.permissions.map(({ code }) => code)).toEqual([
         "skyforms:access",
         "skyforms:form:manage",
