@@ -82,12 +82,12 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
   },
   {
     clientIds: ["forms", "skyforms", "dotnet"],
-    name: "Skyforms",
+    name: "Forms",
     description: "Kulübün form ve başvuru aracı.",
     roles: {
       "skyforms:access": {
-        label: "Skyforms’a giriş",
-        description: "Skyforms yönetim ekranlarını açabilir, iş birlikçisi olduğun formlarla çalışabilirsin.",
+        label: "Forms’a giriş",
+        description: "Forms yönetim ekranlarını açabilir, iş birlikçisi olduğun formlarla çalışabilirsin.",
       },
       "skyforms:form:manage": {
         label: "Form yönetimi",
@@ -101,12 +101,12 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
   },
   {
     clientIds: ["skynotify"],
-    name: "SkyNotify",
+    name: "Notify",
     description: "Kulübün toplu e-posta ve duyuru aracı.",
     roles: {
       "skynotify:access": {
-        label: "SkyNotify’a giriş",
-        description: "SkyNotify arayüzünü açabilirsin.",
+        label: "Notify’a giriş",
+        description: "Notify arayüzünü açabilirsin.",
       },
       "skynotify:templates:read": {
         label: "Şablonları görme",
