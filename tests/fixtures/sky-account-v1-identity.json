@@ -8,6 +8,7 @@
   "schoolEmail": "ada@std.yildiz.edu.tr",
   "personalEmail": "ada-personal@example.invalid",
   "personalEmailVerified": true,
+  "clubEmail": "ada.lovelace@yildizskylab.com",
   "primary": "school",
   "verifiedYtu": true,
   "nameLocked": true,

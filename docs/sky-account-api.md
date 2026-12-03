@@ -269,7 +269,8 @@ temasındaki Türkçe mesaj paketinden üretilir.
 | 409 | `duplicate_label` | — | Aynı adda OTP ya da passkey zaten var |
 | 409 | `passkey_already_registered` | — | Bu passkey (credential id) zaten hesabında kayıtlı |
 | 409 | `username_taken` | — | Kullanıcı adı başkasında |
-| 409 | `email_taken` | — | E-posta adresi başka kişide (birincil, okul ya da kişisel) |
+| 400 | `email_club_domain` | `field` | Adres kulüp alan adında ya da alt alan adında: kişisel e-posta (`field: "address"`) ya da birincil (`field: "which"`, kural öncesinden kalmış kişisel adres) olamaz |
+| 409 | `email_taken` | — | E-posta adresi başka kişide (birincil, okul, kişisel ya da kulüp) |
 | 409 | `email_not_verified` | — | Kişisel adres var ama doğrulanmadı; birincil yapılamaz |
 | 409 | `no_fallback_email` | — | Kişisel adres birincil ve geri düşülecek okul adresi yok |
 | 409 | `username_cooldown` | `retryAfter`, `availableAt` + `Retry-After` | 14 gün dolmadı |
@@ -322,6 +323,7 @@ tarayıcıya ve sonucu SPI'ye taşıyan BFF'dir.
   "schoolEmail": "ada@std.yildiz.edu.tr",
   "personalEmail": "ada@example.com",
   "personalEmailVerified": true,
+  "clubEmail": "ada.lovelace@yildizskylab.com",
   "primary": "school",
   "verifiedYtu": true,
   "nameLocked": true,
@@ -341,6 +343,9 @@ tarayıcıya ve sonucu SPI'ye taşıyan BFF'dir.
   `personalEmailVerifiedAt` (ISO-8601 UTC) damgası okunabiliyor. Özniteliğe doğrudan
   (Admin REST, içe aktarma) yazılmış bir adres doğrulanmış sayılmaz ve birincil
   yapılamaz.
+- `clubEmail`: SkyMail'in yazdığı kulüp e-postası, salt okur; yoksa `null`. Bu alanı
+  bilmeyen eski sürümlerde alan yoktur; Hesap Merkezi bunu `null` sayar. Girişte
+  kullanılabilir; birincil ya da kişisel e-posta olamaz.
 - `primary`: Keycloak `email` alanı okul adresine eşitse `school`, kişisel adrese
   eşitse `personal`, ikisine de eşit değilse `none` (büyük/küçük harf duyarsız).
 - `verifiedYtu`: YTÜ Microsoft IdP'sine (varsayılan alias `OBS`) federated identity

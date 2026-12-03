@@ -14,6 +14,7 @@ import type { BrowserSession } from "@/server/auth/types";
 import {
   checkEmailAddress,
   checkEmailCode,
+  clubDomainAddressMessage,
   emailAddressMessage,
   emailCodeMessage,
   isPrimaryEmailChoice,
@@ -59,6 +60,8 @@ export type EmailRouteProblem = {
     | "email_taken"
     /** A YTÜ address offered as the personal e-mail; the `detail` is the page's own sentence. */
     | "email_school_domain"
+    /** A club address offered as the personal (`field: "address"`) or primary (`field: "which"`) e-mail. */
+    | "email_club_domain"
     | "email_not_verified"
     | "no_fallback_email"
     | "email_not_sent"
@@ -142,6 +145,10 @@ function failureResponse(request: NextRequest, services: Services, session: Sess
         return problemResponse(409, { error: "email_taken", detail: error.detail, field: "address" });
       case "email_school_domain":
         return problemResponse(400, { error: "email_school_domain", detail: schoolDomainAddressMessage, field: "address" });
+      case "email_club_domain":
+        return error.field === "which"
+          ? problemResponse(400, { error: "email_club_domain", detail: error.detail, field: "which" })
+          : problemResponse(400, { error: "email_club_domain", detail: clubDomainAddressMessage, field: "address" });
       case "email_not_verified":
         return problemResponse(409, { error: "email_not_verified", detail: error.detail });
       case "no_fallback_email":
@@ -195,6 +202,8 @@ function failureReason(error: unknown): FailureReason {
         return "email_taken";
       case "email_school_domain":
         return "email_school_domain";
+      case "email_club_domain":
+        return "email_club_domain";
       case "email_not_verified":
         return "email_not_verified";
       case "no_fallback_email":

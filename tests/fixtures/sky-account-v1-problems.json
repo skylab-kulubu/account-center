@@ -220,6 +220,14 @@
     "code": "email_school_domain",
     "field": "address"
   },
+  "email_club_domain": {
+    "type": "tag:yildizskylab.com,2026:sky-account:email_club_domain",
+    "title": "Club address cannot be a personal e-mail",
+    "status": 400,
+    "detail": "Kulüp adresleri kişisel e-posta olamaz.",
+    "code": "email_club_domain",
+    "field": "address"
+  },
   "email_not_verified": {
     "type": "tag:yildizskylab.com,2026:sky-account:email_not_verified",
     "title": "E-mail address is not verified",

@@ -193,6 +193,7 @@ describe("e-mail BFF routes", () => {
         verifiedYtu: true,
         personalEmail: "ada-personal@example.invalid",
         personalEmailVerified: true,
+        clubEmail: "ada.lovelace@yildizskylab.com",
         csrfToken: "session-bound-csrf",
         primaryEmailNudge: "make-personal-primary",
         undeliverable: [],
@@ -480,6 +481,22 @@ describe("e-mail BFF routes", () => {
       }));
     });
 
+    it("explains the SPI's refusal of a club address as the personal e-mail", async () => {
+      routeMocks.requestEmailChange.mockRejectedValueOnce(problem("email_club_domain", { detail: "Başka bir cümle." }));
+      const club = await change({ address: "ada@yildizskylab.com" });
+      expect(club.status).toBe(400);
+      await expect(club.json()).resolves.toEqual({
+        error: "email_club_domain",
+        detail: "Kulüp adresleri kişisel e-posta olamaz.",
+        field: "address",
+      });
+      expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({
+        reason: "email_club_domain",
+        addressAction: "change_request",
+        outcome: "failure",
+      }));
+    });
+
     it("maps a taken, refused or unsendable address and the SPI's budgets", async () => {
       routeMocks.requestEmailChange.mockRejectedValueOnce(problem("email_taken"));
       const taken = await change({ address: "ada@example.com" });
@@ -696,6 +713,22 @@ describe("e-mail BFF routes", () => {
         detail: "Bu adres henüz kanıtlanmadı. Kişisel adres için adrese gönderilen kodu gir; okul adresi için YTÜ hesabını bağla.",
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "email_not_verified", addressAction: "primary" }));
+    });
+
+    it("relays the SPI's refusal of a club address as the primary", async () => {
+      routeMocks.setPrimaryEmail.mockRejectedValueOnce(problem("email_club_domain", {
+        title: "Club address cannot be the primary e-mail",
+        detail: "Kulüp adresleri birincil e-posta olamaz.",
+        field: "which",
+      }));
+      const response = await primary({ which: "personal" });
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({
+        error: "email_club_domain",
+        detail: "Kulüp adresleri birincil e-posta olamaz.",
+        field: "which",
+      });
+      expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "email_club_domain", addressAction: "primary" }));
     });
   });
 
