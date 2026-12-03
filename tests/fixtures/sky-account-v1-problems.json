@@ -257,6 +257,13 @@
     "detail": "Hesap değişiklikleri geçici olarak kapalı.",
     "code": "unmanaged_attributes_enabled"
   },
+  "protected_attribute_editable": {
+    "type": "tag:yildizskylab.com,2026:sky-account:protected_attribute_editable",
+    "title": "Account changes are paused",
+    "status": 503,
+    "detail": "Hesap değişiklikleri geçici olarak kapalı: realm yapılandırması yalnız sistemin yazdığı bir özniteliğin kişi tarafından düzenlenmesine izin veriyor. Yönetimle iletişime geç.",
+    "code": "protected_attribute_editable"
+  },
   "webauthn_not_configured": {
     "type": "tag:yildizskylab.com,2026:sky-account:webauthn_not_configured",
     "title": "Passwordless WebAuthn is not configured",

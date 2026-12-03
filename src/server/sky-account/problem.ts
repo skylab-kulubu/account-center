@@ -58,6 +58,8 @@ export const skyAccountProblemStatuses = {
   no_fallback_email: [409],
   rate_limited: [429],
   unmanaged_attributes_enabled: [503],
+  /** The realm's User Profile lets the person edit an attribute only the SPI writes (`clubEmail`); changes are paused, reads go on. */
+  protected_attribute_editable: [503],
   webauthn_not_configured: [503],
   /** `email/change-request`: the realm could not send the code; nothing is pending. */
   email_not_sent: [503],

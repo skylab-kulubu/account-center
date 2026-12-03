@@ -218,6 +218,7 @@ function failureReason(error: unknown): FailureReason {
       case "user_disabled":
         return "user_locked";
       case "unmanaged_attributes_enabled":
+      case "protected_attribute_editable":
         return "provider_unavailable";
       default:
         return "contract_blocked";

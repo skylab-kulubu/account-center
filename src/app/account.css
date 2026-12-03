@@ -700,6 +700,7 @@ body {
 
 .security-feedback,
 .security-field-error,
+.sudo-field .security-field-error,
 .sudo-dialog__feedback,
 .session-feedback[data-tone="danger"],
 .student-card-feedback[data-tone="danger"] {

@@ -1,3 +1,4 @@
+import { isClubDomainAddress } from "@/lib/email-fields";
 import type { PrimaryEmailChoice } from "@/lib/email-fields";
 
 /**
@@ -7,6 +8,8 @@ import type { PrimaryEmailChoice } from "@/lib/email-fields";
  * e-mail primary (`make-personal-primary`) or, without one, to add one
  * (`add-personal`). A Personal e-mail that is not proven cannot become
  * primary; the e-mail page already says so and how to prove it, so no nudge.
+ * Nor does a Personal e-mail on the club's domain (kept from before the rule):
+ * the SPI refuses it as primary (`email_club_domain`).
  * Each nudge can be dismissed for good, separately: a person who dismissed
  * "add" and later adds an address is still asked once to make it primary.
  */
@@ -31,7 +34,7 @@ export function primaryEmailNudgeFor(
   if (view.primary !== "school") return null;
   const nudge: PrimaryEmailNudge | null = view.personalEmail === null
     ? "add-personal"
-    : view.personalEmailVerified ? "make-personal-primary" : null;
+    : view.personalEmailVerified && !isClubDomainAddress(view.personalEmail) ? "make-personal-primary" : null;
   return nudge !== null && !dismissed.has(nudge) ? nudge : null;
 }
 

@@ -160,6 +160,7 @@ export const emailCopy = {
     noAddress: "Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.",
     schoolUnverified: "YTÜ hesabın bağlanmadan birincil adres yapılamaz.",
     personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi kaldırıp yeniden ekle ve gelen kodla doğrula.",
+    personalClub: "Kulüp adresleri birincil e-posta olamaz.",
     save: "Birincil adresi kaydet",
     saving: "Kaydediliyor",
     saved: (address: string) => `Birincil adresin güncellendi. Kulüp postaları artık ${address} adresine gider.`,
@@ -809,12 +810,16 @@ function primaryOptions(payload: EmailPayload): PrimaryOption[] {
     });
   }
   if (payload.personalEmail) {
-    const blocked = !payload.personalEmailVerified && payload.primary !== "personal";
+    // A club address kept from before the rule is never made primary (the SPI's `email_club_domain`); the current primary stays choosable.
+    const current = payload.primary === "personal";
+    const blocked = current ? null
+      : isClubDomainAddress(payload.personalEmail) ? emailCopy.primary.personalClub
+      : !payload.personalEmailVerified ? emailCopy.primary.personalUnverified : null;
     options.push({
       which: "personal",
       title: emailCopy.personal.title,
       address: payload.personalEmail,
-      blocked: blocked ? emailCopy.primary.personalUnverified : null,
+      blocked,
     });
   }
   return options;
@@ -906,7 +911,9 @@ function PrimarySelector({
     }
   };
 
-  const legacy = legacyPrimaryOf(payload);
+  const legacyPrimary = legacyPrimaryOf(payload);
+  // A YTÜ or club address cannot be proven ("Kodla doğrula" is disabled), so the page never points to that proof.
+  const legacy = legacyPrimary !== null && domainRefusalOf(legacyPrimary) === null ? legacyPrimary : null;
 
   if (options.length === 0) {
     return (

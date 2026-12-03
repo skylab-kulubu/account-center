@@ -663,6 +663,16 @@ describe("e-mail BFF routes", () => {
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "no_pending_change" }));
 
+      routeMocks.confirmEmail.mockRejectedValueOnce(problem("email_club_domain"));
+      const club = await confirmCode({ code: "123456" });
+      expect(club.status).toBe(400);
+      await expect(club.json()).resolves.toEqual({
+        error: "email_club_domain",
+        detail: "Kulüp adresleri kişisel e-posta olamaz.",
+        field: "address",
+      });
+      expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "email_club_domain", addressAction: "confirm" }));
+
       routeMocks.confirmEmail.mockRejectedValueOnce(problem("email_taken"));
       const taken = await confirmCode({ code: "123456" });
       expect(taken.status).toBe(409);
@@ -672,7 +682,7 @@ describe("e-mail BFF routes", () => {
       const limited = await confirmCode({ code: "123456" });
       expect(limited.status).toBe(429);
       await expect(limited.json()).resolves.toMatchObject({ error: "rate_limited", retryAfter: 300 });
-      expect(routeMocks.confirmEmail).toHaveBeenCalledTimes(2);
+      expect(routeMocks.confirmEmail).toHaveBeenCalledTimes(3);
     });
   });
 

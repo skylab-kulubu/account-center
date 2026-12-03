@@ -49,7 +49,7 @@ describe("school-domain rule", () => {
     for (const address of ["ada.lovelace@yildizskylab.com", "Ada@YildizSkyLab.COM", "ada@mail.yildizskylab.com", "ada@yildizskylab.com."]) {
       expect(isClubDomainAddress(address)).toBe(true);
     }
-    for (const address of ["ada@example.com", "ada@notyildizskylab.com", "ada@yildizskylab.com.example.com", "yildizskylab.com@example.com", "ada@std.yildiz.edu.tr", "ada"]) {
+    for (const address of ["ada@example.com", "ada@notyildizskylab.com", "ada@yildizskylab.com.example.com", "ada@yildizskylab.com.tr", "yildizskylab.com@example.com", "ada@std.yildiz.edu.tr", "ada"]) {
       expect(isClubDomainAddress(address)).toBe(false);
     }
     expect(clubDomainAddressMessage).toBe("Kulüp adresleri kişisel e-posta olamaz.");

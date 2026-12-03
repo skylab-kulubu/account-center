@@ -276,6 +276,7 @@ temasındaki Türkçe mesaj paketinden üretilir.
 | 409 | `username_cooldown` | `retryAfter`, `availableAt` + `Retry-After` | 14 gün dolmadı |
 | 429 | `rate_limited` | `retryAfter` + `Retry-After` | Hız sınırı |
 | 503 | `unmanaged_attributes_enabled` | — | Realm User Profile'ı `unmanagedAttributePolicy=ENABLED`; değişiklikler kapalı (okuma açık) |
+| 503 | `protected_attribute_editable` | — | Realm User Profile'ı kişiye `clubEmail`'i düzenletiyor; değişiklikler kapalı (okuma açık) |
 | 503 | `webauthn_not_configured` | — | Keycloak passwordless WebAuthn sağlayıcısı yok (web-authn özelliği kapalı) |
 | 503 | `email_not_sent` | — | Doğrulama postası gönderilemedi (realm SMTP kapalı ya da erişilemiyor); bekleyen değişiklik silinir |
 | 500 | `internal_error` | — | Beklenmeyen hata (işlem geri alınır) |
