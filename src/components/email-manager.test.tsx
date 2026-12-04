@@ -698,6 +698,30 @@ describe("EmailManager", () => {
       expect(screen.queryByText("ada@example.com", { selector: "strong" })).not.toBeInTheDocument();
       expect(within(screen.getByRole("group", { name: "Birincil e-posta" })).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
     });
+
+    it("mails a code to a personal address that was never proven instead of calling it already on the account", async () => {
+      const unproven = { personalEmail: "ada@example.com", personalEmailVerified: false };
+      const api = mockApi({
+        email: [{ body: payload(unproven) }, { body: payload(withPersonal) }],
+        change: [challenge, codeSent],
+        confirm: [done],
+      });
+      render(<EmailManager />);
+      expect(await screen.findByText("Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.")).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Değiştir" }));
+      const form = await screen.findByRole("form", { name: "Kişisel e-postayı değiştir" });
+
+      fireEvent.change(within(form).getByLabelText("Yeni e-posta adresi"), { target: { value: " ADA@example.com " } });
+      fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
+      const code = await codeForm();
+      expect(api.of("change")[1]!.body).toEqual({ address: "ada@example.com" });
+      expect(within(code).queryByText(/yerine bu adres kişisel e-postan olur/)).not.toBeInTheDocument();
+      enterCode(code, "123456");
+
+      await findNotice("ada@example.com doğrulandı.");
+      expect(screen.queryByText(/ile artık giriş yapamazsın/)).not.toBeInTheDocument();
+      expect(await screen.findByText("Kodla doğrulandı.")).toBeInTheDocument();
+    });
   });
 
   // A1c: a primary set before v2 that is neither the school nor a personal address.
