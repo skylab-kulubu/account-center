@@ -345,7 +345,7 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 | İş | Ne yapar |
 | --- | --- |
-| `scope` | Kipi seçer: `main`'e açılan PR'da **fast** (her iş yalnız okuduğu yollar değiştiyse koşar; yalnız `docs/` ve `*.md` değişen PR'da test koşmaz), `main` push'unda, elle koşuda ve `full-ci` etiketli PR'da **full**, `main`'de aynı ağacı yeşil test etmiş `production` push'unda **tested** |
+| `scope` | Kipi seçer: `main`'e açılan PR'da **fast** (her iş yalnız okuduğu yollar değiştiyse koşar; yalnız `docs/`, `examples/` ve `*.md` değişen PR'da test koşmaz), `main` push'unda, elle koşuda ve `full-ci` etiketli PR'da **full**, `main`'de aynı ağacı yeşil test etmiş `production` push'unda **tested** |
 | `verify` | Lint, tip, birim ve entegrasyon testleri (PostgreSQL 18, Redis 7.4.2), derleme, derlenmiş sunucuda `test:retired-handoff` ve `test:edge-paths` |
 | `browser` | Playwright, dört paralel parça |
 | `migration-compatibility` | Migration'lar PostgreSQL 17 ve 18'de iki kez |
