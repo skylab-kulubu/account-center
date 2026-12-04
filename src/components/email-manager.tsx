@@ -1,6 +1,6 @@
 "use client";
 
-import { GraduationCap, Link2, Mail, MailCheck, MailX, Pencil, Plus, RotateCcw, Star, Trash2 } from "lucide-react";
+import { AtSign, GraduationCap, Link2, Mail, MailCheck, MailX, Pencil, Plus, RotateCcw, Star, Trash2 } from "lucide-react";
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,9 +18,11 @@ import type { UndeliverableEmailKind } from "@/lib/email-delivery";
 import {
   checkEmailAddress,
   checkEmailCode,
+  clubDomainAddressMessage,
   EMAIL_CODE_LIFETIME_SECONDS,
   emailAddressMessage,
   isEmailCodeAttempts,
+  isClubDomainAddress,
   isEmailCodeSeconds,
   isSchoolDomainAddress,
   MAX_EMAIL_ADDRESS_LENGTH,
@@ -46,6 +48,8 @@ export type EmailPayload = {
   verifiedYtu: boolean;
   personalEmail: string | null;
   personalEmailVerified: boolean;
+  /** The read-only Club e-mail; `null` for none (also for an older BFF without the member). */
+  clubEmail: string | null;
   csrfToken: string;
   /** K4c: the nudge the BFF says to show, `null` for none (also for an older BFF without the member). */
   primaryEmailNudge: PrimaryEmailNudge | null;
@@ -77,7 +81,7 @@ export const emailCopy = {
   personal: {
     title: "Kişisel e-posta",
     empty: "Henüz kişisel e-posta eklemedin.",
-    emptyDetail: "Bir kişisel adres eklersen kulüp postalarını oraya yönlendirebilirsin.",
+    emptyDetail: "Bir kişisel adres eklersen SKY LAB postalarını oraya yönlendirebilirsin.",
     verifiedDetail: "Kodla doğrulandı.",
     unverifiedDetail: "Doğrulanmadı; birincil adres yapılamaz.",
     add: "Kişisel e-posta ekle",
@@ -86,6 +90,10 @@ export const emailCopy = {
     removeBlocked: "Bu adres birincil adresin ve yerine geçebilecek, YTÜ hesabınla doğrulanmış bir okul e-postan yok; kaldırırsan giriş yapabileceğin bir adres kalmaz. YTÜ hesabını bağlayabilir ya da adresi değiştirebilirsin.",
     waiting: "Bekleyen bir kod var — gir",
     addAnother: "Başka bir adres ekle",
+  },
+  club: {
+    title: "Kulüp e-postası",
+    detail: "Giriş için kullanılabilir; değiştirilemez.",
   },
   /**
    * A1c: the primary is an address set before v2 that is neither the school
@@ -110,6 +118,7 @@ export const emailCopy = {
     alreadyYours: "Bu adres zaten hesabında kayıtlı.",
     taken: "Bu e-posta adresi başka bir hesapta kayıtlı. Başka bir adres dene.",
     schoolDomain: schoolDomainAddressMessage,
+    clubDomain: clubDomainAddressMessage,
   },
   change: {
     title: "Kişisel e-postayı değiştir",
@@ -151,15 +160,16 @@ export const emailCopy = {
     noAddress: "Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.",
     schoolUnverified: "YTÜ hesabın bağlanmadan birincil adres yapılamaz.",
     personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi kaldırıp yeniden ekle ve gelen kodla doğrula.",
+    personalClub: "Kulüp adresleri birincil e-posta olamaz.",
     save: "Birincil adresi kaydet",
     saving: "Kaydediliyor",
-    saved: (address: string) => `Birincil adresin güncellendi. Kulüp postaları artık ${address} adresine gider.`,
+    saved: (address: string) => `Birincil adresin güncellendi. SKY LAB postaları artık ${address} adresine gider.`,
     sudo: "Kaydetmeden önce kimliğini doğrulaman istenir.",
   },
   remove: {
     title: "Kişisel e-posta kaldırılsın mı?",
     body: (address: string) => `${address} hesabından kaldırılacak. Bu adresle artık giriş yapamazsın.`,
-    primary: "Bu adres birincil adresin; kaldırınca kulüp postaları okul e-postana gider.",
+    primary: "Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.",
     sudo: "Onayladıktan sonra kimliğini doğrulaman istenir.",
     confirm: "Kaldır",
     removing: "Kaldırılıyor",
@@ -193,6 +203,7 @@ export function parseEmailPayload(value: unknown): EmailPayload | null {
     typeof value.verifiedYtu !== "boolean" ||
     !optionalAddress(value.personalEmail) ||
     typeof value.personalEmailVerified !== "boolean" ||
+    (value.clubEmail !== undefined && !optionalAddress(value.clubEmail)) ||
     typeof value.csrfToken !== "string" ||
     value.csrfToken.length < 1 ||
     value.csrfToken.length > 128
@@ -205,6 +216,7 @@ export function parseEmailPayload(value: unknown): EmailPayload | null {
     verifiedYtu: value.verifiedYtu,
     personalEmail: value.personalEmail,
     personalEmailVerified: value.personalEmailVerified,
+    clubEmail: value.clubEmail ?? null,
     csrfToken: value.csrfToken,
     primaryEmailNudge: parsePrimaryEmailNudge(value.primaryEmailNudge),
     undeliverable: parseUndeliverable(value.undeliverable),
@@ -286,6 +298,13 @@ function knownAddresses(payload: EmailPayload) {
  */
 export function legacyPrimaryOf(payload: Pick<EmailPayload, "email" | "primary" | "personalEmail">) {
   return payload.primary === "none" && payload.email !== null && payload.personalEmail === null ? payload.email : null;
+}
+
+/** Why the address can never be the personal e-mail (a YTÜ or a club address), or `null`; the SPI stays the judge. */
+function domainRefusalOf(address: string) {
+  if (isSchoolDomainAddress(address)) return emailCopy.add.schoolDomain;
+  if (isClubDomainAddress(address)) return emailCopy.add.clubDomain;
+  return null;
 }
 
 /**
@@ -464,13 +483,16 @@ function PersonalEmailFlow({
         const error = errorOf(outcome.body);
         const fallback = error === "email_taken"
           ? emailCopy.add.taken
-          : error === "email_school_domain" ? emailCopy.add.schoolDomain : emailCopy.add.invalid;
-        if (proving && (error === "invalid_address" || error === "email_taken" || error === "email_school_domain")) {
+          : error === "email_school_domain" ? emailCopy.add.schoolDomain
+          : error === "email_club_domain" ? emailCopy.add.clubDomain : emailCopy.add.invalid;
+        const refused = error === "invalid_address" || error === "email_taken" ||
+          error === "email_school_domain" || error === "email_club_domain";
+        if (proving && refused) {
           // No address field to point at: the refusal is the panel's own message.
           setFeedback({ tone: "danger", detail: detailOf(outcome.body, fallback) });
           return;
         }
-        if (error === "invalid_address" || error === "email_taken" || error === "email_school_domain") {
+        if (refused) {
           const detail = detailOf(outcome.body, fallback);
           if (error === "email_taken") setTaken((previous) => ({ ...previous, [address]: detail }));
           focusTarget.current = "address";
@@ -509,9 +531,10 @@ function PersonalEmailFlow({
       setFieldError(emailCopy.add.alreadyYours);
       return;
     }
-    if (isSchoolDomainAddress(address)) {
+    const domainRefusal = domainRefusalOf(address);
+    if (domainRefusal) {
       focusTarget.current = "address";
-      setFieldError(emailCopy.add.schoolDomain);
+      setFieldError(domainRefusal);
       return;
     }
     void send(address, false);
@@ -556,9 +579,9 @@ function PersonalEmailFlow({
         setCodeState("gone");
         return;
       }
-      if (response.status === 400 && error === "email_school_domain") {
+      if (response.status === 400 && (error === "email_school_domain" || error === "email_club_domain")) {
         // A code requested before the rule: the SPI dropped the change, and the address is refused locally from now on.
-        const detail = detailOf(body, emailCopy.add.schoolDomain);
+        const detail = detailOf(body, error === "email_club_domain" ? emailCopy.add.clubDomain : emailCopy.add.schoolDomain);
         setChange(null);
         setCodeState("open");
         setAttemptsLeft(null);
@@ -787,12 +810,16 @@ function primaryOptions(payload: EmailPayload): PrimaryOption[] {
     });
   }
   if (payload.personalEmail) {
-    const blocked = !payload.personalEmailVerified && payload.primary !== "personal";
+    // A club address kept from before the rule is never made primary (the SPI's `email_club_domain`); the current primary stays choosable.
+    const current = payload.primary === "personal";
+    const blocked = current ? null
+      : isClubDomainAddress(payload.personalEmail) ? emailCopy.primary.personalClub
+      : !payload.personalEmailVerified ? emailCopy.primary.personalUnverified : null;
     options.push({
       which: "personal",
       title: emailCopy.personal.title,
       address: payload.personalEmail,
-      blocked: blocked ? emailCopy.primary.personalUnverified : null,
+      blocked,
     });
   }
   return options;
@@ -884,7 +911,9 @@ function PrimarySelector({
     }
   };
 
-  const legacy = legacyPrimaryOf(payload);
+  const legacyPrimary = legacyPrimaryOf(payload);
+  // A YTÜ or club address cannot be proven ("Kodla doğrula" is disabled), so the page never points to that proof.
+  const legacy = legacyPrimary !== null && domainRefusalOf(legacyPrimary) === null ? legacyPrimary : null;
 
   if (options.length === 0) {
     return (
@@ -1084,7 +1113,7 @@ export function EmailManager({ intent = null }: {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const dismissedRef = useRef<string | null>(null);
   const removeBlockedId = useId();
-  const legacySchoolId = useId();
+  const legacyRefusalId = useId();
   const rowIds = useId();
   const trigger = useRef<HTMLElement | null>(null);
   const noticeRef = useRef<HTMLDivElement | null>(null);
@@ -1252,8 +1281,8 @@ export function EmailManager({ intent = null }: {
   const callbacks: FlowCallbacks = { ensureSudo, onCsrfRenewed: csrfRenewed, onAuthenticationRequired };
   const personalEmail = payload.personalEmail;
   const legacyPrimary = legacyPrimaryOf(payload);
-  // A YTÜ address can never become the personal e-mail, so its proof is not offered.
-  const legacySchool = legacyPrimary !== null && isSchoolDomainAddress(legacyPrimary);
+  // A YTÜ or club address can never become the personal e-mail, so its proof is not offered.
+  const legacyRefusal = legacyPrimary !== null ? domainRefusalOf(legacyPrimary) : null;
   // Only a school address proven by the YTÜ link can take over a removed primary personal address.
   const schoolFallback = payload.schoolEmail !== null && payload.verifiedYtu;
   const removeBlocked = payload.primary === "personal" && !schoolFallback;
@@ -1354,8 +1383,8 @@ export function EmailManager({ intent = null }: {
               <span className="settings-row__icon"><Mail aria-hidden="true" size={19} /></span>
               <span className="settings-row__copy">
                 <strong id={ids.legacy} className="email-address">{legacyPrimary}</strong>
-                <small id={legacySchool ? legacySchoolId : undefined}>
-                  {legacySchool ? emailCopy.add.schoolDomain : emailCopy.legacy.detail}
+                <small id={legacyRefusal ? legacyRefusalId : undefined}>
+                  {legacyRefusal ?? emailCopy.legacy.detail}
                 </small>
                 {warned.legacy ? <DeliveryWarning id={ids.legacyWarning} /> : null}
               </span>
@@ -1365,8 +1394,8 @@ export function EmailManager({ intent = null }: {
                   className="security-action"
                   type="button"
                   aria-label={`${legacyPrimary} — ${emailCopy.legacy.prove}`}
-                  aria-describedby={legacySchool ? legacySchoolId : undefined}
-                  disabled={busy || legacySchool}
+                  aria-describedby={legacyRefusal ? legacyRefusalId : undefined}
+                  disabled={busy || legacyRefusal !== null}
                   onClick={(event) => openFlow({ kind: "prove" }, event.currentTarget)}
                 >
                   <MailCheck aria-hidden="true" size={15} />
@@ -1448,6 +1477,18 @@ export function EmailManager({ intent = null }: {
           />
         ) : null}
       </SettingsGroup>
+
+      {payload.clubEmail ? (
+        <SettingsGroup title={emailCopy.club.title}>
+          <div className="settings-row">
+            <span className="settings-row__icon"><AtSign aria-hidden="true" size={19} /></span>
+            <span className="settings-row__copy">
+              <strong className="email-address">{payload.clubEmail}</strong>
+              <small>{emailCopy.club.detail}</small>
+            </span>
+          </div>
+        </SettingsGroup>
+      ) : null}
 
       <SettingsGroup title={emailCopy.primary.title}>
         <PrimarySelector

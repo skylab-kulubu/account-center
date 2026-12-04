@@ -278,13 +278,13 @@ test("add → code → confirm → primary switch → remove, with the identity 
   await primary.getByRole("radio", { name: /Kişisel e-posta/ }).check();
   await page.getByRole("button", { name: "Birincil adresi kaydet" }).click();
   const switched = page.getByRole("status").filter({ hasText: "Birincil adresin güncellendi" });
-  await expect(switched).toContainText(`Kulüp postaları artık ${personalEmail} adresine gider.`);
+  await expect(switched).toContainText(`SKY LAB postaları artık ${personalEmail} adresine gider.`);
   await expect(page.getByRole("group", { name: "Birincil e-posta" }).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
 
   // The identity summary shows the new primary.
   await openFromPersonalInfo(page, "/identity");
   await expect(page.getByRole("heading", { level: 1, name: "Kimlik" })).toBeVisible();
-  await expect(page.getByText(new RegExp(`^${personalEmail.replace(/\./g, "\\.")} · Kulüp postaları bu adrese gelir`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${personalEmail.replace(/\./g, "\\.")} · SKY LAB postaları bu adrese gelir`))).toBeVisible();
   await page.getByRole("link", { name: "E-posta ayarları" }).click();
   await expect(page).toHaveURL(`${baseUrl}/email`);
 
@@ -293,7 +293,7 @@ test("add → code → confirm → primary switch → remove, with the identity 
   const dialog = page.getByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(0);
-  await expect(dialog).toContainText("Bu adres birincil adresin; kaldırınca kulüp postaları okul e-postana gider.");
+  await expect(dialog).toContainText("Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.");
   await dialog.getByRole("button", { name: "Kaldır" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Kişisel e-postan kaldırıldı." })).toBeVisible();
   await expect(dialog).toBeHidden();
@@ -517,7 +517,7 @@ test("changing the personal address that is primary moves the primary to the new
   await expect(page.getByRole("group", { name: "Birincil e-posta" }).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
 
   await openFromPersonalInfo(page, "/identity");
-  await expect(page.getByText(new RegExp(`^${newAddress.replace(/\./g, "\\.")} · Kulüp postaları bu adrese gelir`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${newAddress.replace(/\./g, "\\.")} · SKY LAB postaları bu adrese gelir`))).toBeVisible();
   expect(proofs).toEqual([{ password: sudoPassword }]);
   expect(errors).toEqual([]);
 });
@@ -598,7 +598,7 @@ test("a legacy primary is shown as not yet proven and becomes the personal e-mai
   await expect(page.getByRole("group", { name: "Birincil e-posta" }).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
 
   await openFromPersonalInfo(page, "/identity");
-  await expect(page.getByText(new RegExp(`^${legacyAddress.replace(/\./g, "\\.")} · Kulüp postaları bu adrese gelir`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${legacyAddress.replace(/\./g, "\\.")} · SKY LAB postaları bu adrese gelir`))).toBeVisible();
 
   expect(proofs).toEqual([{ password: sudoPassword }]);
   expect(mutations.map(({ method, path, body }) => [method, path, body])).toEqual([

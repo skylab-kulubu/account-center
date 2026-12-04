@@ -117,6 +117,7 @@ export function parseIdentity(value: unknown): SkyAccountIdentity {
     !nullableString(value.schoolEmail, 320) ||
     !nullableString(value.personalEmail, 320) ||
     (value.personalEmailVerified !== undefined && typeof value.personalEmailVerified !== "boolean") ||
+    (value.clubEmail !== undefined && !nullableString(value.clubEmail, 320)) ||
     typeof value.primary !== "string" ||
     !primaryValues.has(value.primary) ||
     typeof value.verifiedYtu !== "boolean" ||
@@ -139,6 +140,8 @@ export function parseIdentity(value: unknown): SkyAccountIdentity {
     personalEmail: value.personalEmail,
     // Absent in releases before the e-mail endpoints; only a proven, present address counts.
     personalEmailVerified: value.personalEmail !== null && value.personalEmailVerified === true,
+    // Absent in releases before the Club e-mail; an empty string is no address either.
+    clubEmail: typeof value.clubEmail === "string" && value.clubEmail.length > 0 ? value.clubEmail : null,
     primary: value.primary as SkyAccountIdentity["primary"],
     verifiedYtu: value.verifiedYtu,
     nameLocked: value.nameLocked,

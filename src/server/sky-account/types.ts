@@ -40,6 +40,12 @@ export type SkyAccountIdentity = {
    * an address nobody is known to have proven is never offered as primary.
    */
   personalEmailVerified: boolean;
+  /**
+   * The Club e-mail SkyMail assigned (`ad.soyad@` on the club's domain),
+   * read-only: it signs in but is never the Personal or Primary e-mail.
+   * `null` without one; a release before it omits the member, parsed as `null`.
+   */
+  clubEmail: string | null;
   primary: SkyAccountPrimaryEmail;
   verifiedYtu: boolean;
   nameLocked: boolean;
