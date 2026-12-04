@@ -1,0 +1,6 @@
+# Deneme kurulumu için HTTPS: Caddy localhost'a kendi yerel CA'sıyla sertifika üretir.
+# Başka bir ad kullanacaksan bu adresi, .env'deki APP_URL'yi ve Keycloak'taki yönlendirme
+# adresini birlikte değiştir.
+https://localhost:8443 {
+	reverse_proxy account-center:3000
+}
