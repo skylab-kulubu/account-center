@@ -864,7 +864,7 @@ describe("EmailManager", () => {
       expect(save).toBeEnabled();
       fireEvent.click(save);
 
-      const notice = await findNotice("Birincil adresin güncellendi. Kulüp postaları artık ada@example.com adresine gider.");
+      const notice = await findNotice("Birincil adresin güncellendi. SKY LAB postaları artık ada@example.com adresine gider.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("primary")[1]!.body).toEqual({ which: "personal" });
@@ -948,7 +948,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Kaldır" }));
       const dialog = await screen.findByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
-      expect(dialog).toHaveTextContent("Bu adres birincil adresin; kaldırınca kulüp postaları okul e-postana gider.");
+      expect(dialog).toHaveTextContent("Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.");
       // Should the account have changed since the page loaded, the SPI's refusal is shown and nothing is lost.
       fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("kaldırılırsa giriş yapabileceğin bir adres kalmaz");
@@ -1003,7 +1003,7 @@ describe("EmailManager", () => {
       expect(api.of("primary")).toHaveLength(0);
 
       fireEvent.click(save);
-      const notice = await findNotice("Birincil adresin güncellendi. Kulüp postaları artık ada@example.com adresine gider.");
+      const notice = await findNotice("Birincil adresin güncellendi. SKY LAB postaları artık ada@example.com adresine gider.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("primary").map((call) => call.body)).toEqual([{ which: "personal" }, { which: "personal" }]);
