@@ -143,7 +143,7 @@ flowchart LR
 | Paket yöneticisi | pnpm (Corepack) | 12.3.4 |
 | Çatı | Next.js App Router, `output: "standalone"`, webpack derlemesi | 16.4.6 |
 | Arayüz | React, Tailwind CSS, lucide-react | 19.3.1, 4.3.3, 1.55.0 |
-| Tasarım sistemi | `@skylab-kulubu/skylcn-ui` (GitHub release tarball'ı) | 0.3.0-onizleme.1 |
+| Tasarım sistemi | `@skylab-kulubu/skylcn-ui` (npm) | ^0.3.0 |
 | Dil | TypeScript (strict) | 5.9.3 |
 | OIDC ve JWT | oauth4webapi, jose | 3.8.8, 6.2.12 |
 | Veritabanı | PostgreSQL, `pg` sürücüsü | PostgreSQL 18 (17 ile uyumluluk testi), `pg` 8.16.3 |
