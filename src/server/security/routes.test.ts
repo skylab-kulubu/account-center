@@ -427,6 +427,7 @@ describe("security BFF routes", () => {
       ["invalid_request", 400, "invalid_request", "contract_blocked"],
       ["internal_error", 502, "upstream_error", "contract_blocked"],
       ["unmanaged_attributes_enabled", 503, "unavailable", "provider_unavailable"],
+      ["protected_attribute_editable", 503, "unavailable", "provider_unavailable"],
     ] as const)("maps the %s confirmation problem to %d %s", async (code, status, error, reason) => {
       routeMocks.totpConfirm.mockRejectedValue(problem(code));
       const response = await totpConfirm(request("/api/account/security/totp/confirm", {

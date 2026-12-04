@@ -635,7 +635,7 @@ describe("SkyAccountHttpClient", () => {
       transports: ["internal", "hybrid"],
     }]);
     expect(Object.keys(identity).sort()).toEqual([
-      "credentials", "email", "emailVerified", "firstName", "lastName", "nameLocked", "personalEmail",
+      "clubEmail", "credentials", "email", "emailVerified", "firstName", "lastName", "nameLocked", "personalEmail",
       "personalEmailVerified", "primary", "schoolEmail", "sub", "sudoEmailCodeAvailable", "username", "usernameChangeAvailableAt", "verifiedYtu",
     ]);
     expect(Object.keys(identity.credentials).sort()).toEqual(["passkeys", "password", "totp"]);
@@ -750,6 +750,20 @@ describe("SkyAccountHttpClient", () => {
       const orphaned = transport(() => json({ ...identityFixture, personalEmail: null, personalEmailVerified: true }));
       await expect(orphaned.client.identity(bearer)).resolves.toMatchObject({ personalEmail: null, personalEmailVerified: false });
       const drifted = transport(() => json({ ...identityFixture, personalEmailVerified: "yes" }));
+      await expect(drifted.client.identity(bearer)).rejects.toBeInstanceOf(SkyAccountContractError);
+    });
+
+    it("reads clubEmail and treats a release without it as no Club e-mail", async () => {
+      const assigned = transport(() => json(identityFixture));
+      await expect(assigned.client.identity(bearer)).resolves.toMatchObject({ clubEmail: "ada.lovelace@yildizskylab.com" });
+      const none = transport(() => json({ ...identityFixture, clubEmail: null }));
+      await expect(none.client.identity(bearer)).resolves.toMatchObject({ clubEmail: null });
+      // An SPI release before the Club e-mail omits the member.
+      const older = transport(() => json(Object.fromEntries(
+        Object.entries(identityFixture).filter(([key]) => key !== "clubEmail"),
+      )));
+      await expect(older.client.identity(bearer)).resolves.toMatchObject({ clubEmail: null });
+      const drifted = transport(() => json({ ...identityFixture, clubEmail: 42 }));
       await expect(drifted.client.identity(bearer)).rejects.toBeInstanceOf(SkyAccountContractError);
     });
 

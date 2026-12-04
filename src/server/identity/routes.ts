@@ -251,6 +251,7 @@ export async function failureResponse(
           ...(error.retryAfter !== null ? { retryAfter: error.retryAfter } : {}),
         }, retryAfterHeaders(error.retryAfter));
       case "unmanaged_attributes_enabled":
+      case "protected_attribute_editable":
         return problemResponse(503, { error: "unavailable", detail: error.detail }, { "Retry-After": "60" });
       default:
         return problemResponse(502, { error: "upstream_error", detail: copy.contract });
@@ -287,6 +288,7 @@ function failureReason(error: unknown): FailureReason {
       case "user_disabled":
         return "user_locked";
       case "unmanaged_attributes_enabled":
+      case "protected_attribute_editable":
         return "provider_unavailable";
       default:
         return "contract_blocked";

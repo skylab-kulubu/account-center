@@ -15,7 +15,8 @@ import type {
  * What the e-mail page shows, reduced from sky-account `GET identity`: the
  * Primary e-mail as Keycloak holds it (`email`) and which of the two
  * addresses it is, the School e-mail with the Verified YTÜ state that proves
- * it, and the Personal e-mail with whether its code was entered. No subject,
+ * it, the Personal e-mail with whether its code was entered and the
+ * read-only Club e-mail. No subject,
  * name, username, credential or token.
  */
 export type EmailView = {
@@ -26,6 +27,7 @@ export type EmailView = {
   verifiedYtu: boolean;
   personalEmail: string | null;
   personalEmailVerified: boolean;
+  clubEmail: string | null;
 };
 
 /**
@@ -77,5 +79,6 @@ export function emailView(identity: SkyAccountIdentity): EmailView {
     verifiedYtu: identity.verifiedYtu,
     personalEmail: identity.personalEmail,
     personalEmailVerified: identity.personalEmailVerified,
+    clubEmail: identity.clubEmail,
   };
 }

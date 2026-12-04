@@ -15,6 +15,10 @@ describe("primaryEmailNudgeFor", () => {
       .toBe("make-personal-primary");
   });
 
+  it("says nothing for a proven Personal e-mail on the club's domain: the SPI never makes it primary", () => {
+    expect(primaryEmailNudgeFor({ ...school, personalEmail: "ada@yildizskylab.com", personalEmailVerified: true }, none)).toBeNull();
+  });
+
   it("asks a school-primary person without a Personal e-mail to add one", () => {
     expect(primaryEmailNudgeFor(school, none)).toBe("add-personal");
   });

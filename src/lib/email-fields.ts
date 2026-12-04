@@ -25,9 +25,14 @@ export const emailAddressMessage = "Geçerli bir e-posta adresi gir.";
 export const emailCodeMessage = "Doğrulama kodu 6 rakamdan oluşur.";
 /** The SPI's `email_school_domain`: a YTÜ address may close after graduation, so it is never the personal e-mail. */
 export const schoolDomainAddressMessage = "Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.";
+/** The SPI's `email_club_domain`: mail to a club address lands in the club's mailbox, so it is never the personal e-mail. */
+export const clubDomainAddressMessage = "Kulüp adresleri kişisel e-posta olamaz.";
 
 /** The YTÜ domain; it and its subdomains (`std.yildiz.edu.tr`, …) are school addresses. */
 export const SCHOOL_DOMAIN = "yildiz.edu.tr";
+
+/** The club's domain (the SPI's `SKY_CLUB_EMAIL_DOMAIN` default); it and its subdomains are club addresses. */
+export const CLUB_DOMAIN = "yildizskylab.com";
 
 /**
  * A change waiting for its code, as the BFF answers it and the page shows
@@ -64,11 +69,25 @@ export function checkEmailAddress(value: unknown): FieldCheck<"invalid"> {
  * judge.
  */
 export function isSchoolDomainAddress(address: string) {
+  return isOnDomain(address, SCHOOL_DOMAIN);
+}
+
+/**
+ * Whether the address is on the club's domain or one of its subdomains, read
+ * like `isSchoolDomainAddress`. Such an address is never accepted as the
+ * personal e-mail (`email_club_domain`); the SPI stays the judge (it also
+ * folds Unicode look-alikes).
+ */
+export function isClubDomainAddress(address: string) {
+  return isOnDomain(address, CLUB_DOMAIN);
+}
+
+function isOnDomain(address: string, expected: string) {
   const at = address.lastIndexOf("@");
   if (at < 0) return false;
   // Trailing dots dropped like the SPI does (`yildiz.edu.tr.` is the same domain).
   const domain = normalizeEmailAddress(address.slice(at + 1)).replace(/\.+$/, "");
-  return domain === SCHOOL_DOMAIN || domain.endsWith(`.${SCHOOL_DOMAIN}`);
+  return domain === expected || domain.endsWith(`.${expected}`);
 }
 
 /** The six digits without the spaces a copy inserts, or `invalid`. */

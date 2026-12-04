@@ -256,6 +256,7 @@ async function failureResponse(
         }, retryAfterHeaders(error.retryAfter));
       case "webauthn_not_configured":
       case "unmanaged_attributes_enabled":
+      case "protected_attribute_editable":
         return problemResponse(503, { error: "unavailable", detail: error.detail }, { "Retry-After": "60" });
       default:
         return problemResponse(502, { error: "upstream_error", detail: copy.contract });
@@ -300,6 +301,7 @@ function failureReason(error: unknown): FailureReason {
         return "user_locked";
       case "webauthn_not_configured":
       case "unmanaged_attributes_enabled":
+      case "protected_attribute_editable":
         return "provider_unavailable";
       default:
         return "contract_blocked";

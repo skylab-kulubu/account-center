@@ -320,6 +320,7 @@ describe("sudo BFF routes", () => {
       ["invalid_request", 400, "invalid_request"],
       ["webauthn_not_configured", 503, "unavailable"],
       ["unmanaged_attributes_enabled", 503, "unavailable"],
+      ["protected_attribute_editable", 503, "unavailable"],
       ["internal_error", 502, "upstream_error"],
       ["sudo_required", 502, "upstream_error"],
     ] as const)("maps the %s problem to %d %s with the Turkish detail", async (code, status, error) => {
