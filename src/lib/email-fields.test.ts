@@ -4,11 +4,13 @@ import { describe, expect, it } from "vitest";
 import {
   checkEmailAddress,
   checkEmailCode,
+  clubDomainAddressMessage,
   EMAIL_CODE_LIFETIME_SECONDS,
   emailAddressMessage,
   emailCodeMessage,
   isEmailCodeAttempts,
   isEmailCodeSeconds,
+  isClubDomainAddress,
   isPrimaryEmailChoice,
   isSchoolDomainAddress,
   MAX_EMAIL_ADDRESS_LENGTH,
@@ -41,6 +43,16 @@ describe("school-domain rule", () => {
       expect(isSchoolDomainAddress(address)).toBe(false);
     }
     expect(schoolDomainAddressMessage).toBe("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.");
+  });
+
+  it("knows club addresses and their subdomains, like the SPI's email_club_domain", () => {
+    for (const address of ["ada.lovelace@yildizskylab.com", "Ada@YildizSkyLab.COM", "ada@mail.yildizskylab.com", "ada@yildizskylab.com."]) {
+      expect(isClubDomainAddress(address)).toBe(true);
+    }
+    for (const address of ["ada@example.com", "ada@notyildizskylab.com", "ada@yildizskylab.com.example.com", "ada@yildizskylab.com.tr", "yildizskylab.com@example.com", "ada@std.yildiz.edu.tr", "ada"]) {
+      expect(isClubDomainAddress(address)).toBe(false);
+    }
+    expect(clubDomainAddressMessage).toBe("Kulüp adresleri kişisel e-posta olamaz.");
   });
 });
 

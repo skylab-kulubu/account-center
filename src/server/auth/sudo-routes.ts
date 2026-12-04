@@ -192,6 +192,7 @@ async function failureResponse(
       case "email_not_sent":
       case "webauthn_not_configured":
       case "unmanaged_attributes_enabled":
+      case "protected_attribute_editable":
         return problemResponse(503, { error: "unavailable", detail: error.detail }, { "Retry-After": "60" });
       default:
         return problemResponse(502, { error: "upstream_error", detail: copy.contract });

@@ -159,7 +159,7 @@ export const identityCopy = {
   email: {
     title: "E-posta",
     primary: "Birincil e-posta",
-    primaryDetail: "Kulüp postaları bu adrese gelir; giriş yaparken de kullanabilirsin.",
+    primaryDetail: "SKY LAB postaları bu adrese gelir; giriş yaparken de kullanabilirsin.",
     verified: "Doğrulandı",
     unverified: "Doğrulanmadı",
     missing: "Tanımlı değil",
@@ -168,7 +168,7 @@ export const identityCopy = {
     schoolMissing: "Kayıtlı değil",
     schoolBadge: "YTÜ hesabından gelir",
     manage: "E-posta ayarları",
-    manageDetail: "Kişisel e-posta ekleyebilir ve kulüp postalarının gideceği birincil adresi seçebilirsin.",
+    manageDetail: "Kişisel e-posta ekleyebilir ve SKY LAB postalarının gideceği birincil adresi seçebilirsin.",
   },
 } as const;
 

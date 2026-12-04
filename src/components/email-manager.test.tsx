@@ -28,6 +28,7 @@ function payload(overrides: Record<string, unknown> = {}) {
     verifiedYtu: true,
     personalEmail: null,
     personalEmailVerified: false,
+    clubEmail: null,
     csrfToken,
     ...overrides,
   };
@@ -141,6 +142,12 @@ describe("parseEmailPayload", () => {
     expect(parseEmailPayload(payload({ personalEmail: 42 }))).toBeNull();
     expect(parseEmailPayload(payload({ verifiedYtu: "yes" }))).toBeNull();
     expect(parseEmailPayload(payload({ csrfToken: "" }))).toBeNull();
+    expect(parseEmailPayload(payload({ clubEmail: "ada.lovelace@yildizskylab.com" }))?.clubEmail).toBe("ada.lovelace@yildizskylab.com");
+    // An older BFF without the member: no Club e-mail, never a broken page.
+    const older = Object.fromEntries(Object.entries(payload()).filter(([key]) => key !== "clubEmail"));
+    expect(parseEmailPayload(older)?.clubEmail).toBeNull();
+    expect(parseEmailPayload(payload({ clubEmail: 42 }))).toBeNull();
+    expect(parseEmailPayload(payload({ clubEmail: "" }))).toBeNull();
     expect(parseEmailPayload(null)).toBeNull();
   });
 });
@@ -205,6 +212,27 @@ describe("EmailManager", () => {
     expect(within(onlyPersonal).getAllByRole("radio")).toHaveLength(1);
     expect(within(onlyPersonal).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
     expect(screen.getByText("Kayıtlı değil")).toBeInTheDocument();
+  });
+
+  it("shows the Club e-mail read-only, never as a primary choice, and no card without one", async () => {
+    mockApi({ email: [{ body: payload({ ...withPersonal, clubEmail: "ada.lovelace@yildizskylab.com" }) }] });
+    render(<EmailManager />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Kulüp e-postası" })).toBeInTheDocument();
+    const club = screen.getByText("ada.lovelace@yildizskylab.com", { selector: "strong" }).closest<HTMLElement>(".settings-row")!;
+    expect(club).toHaveTextContent("Giriş için kullanılabilir; değiştirilemez.");
+    expect(within(club).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(club).queryByRole("link")).not.toBeInTheDocument();
+    const primary = screen.getByRole("group", { name: "Birincil e-posta" });
+    expect(within(primary).getAllByRole("radio")).toHaveLength(2);
+    expect(within(primary).queryByText(/yildizskylab\.com/)).not.toBeInTheDocument();
+    cleanup();
+    vi.restoreAllMocks();
+
+    mockApi({ email: [{ body: payload(withPersonal) }] });
+    render(<EmailManager />);
+    await screen.findByRole("heading", { level: 2, name: "Kişisel e-posta" });
+    expect(screen.queryByRole("heading", { level: 2, name: "Kulüp e-postası" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Giriş için kullanılabilir; değiştirilemez.")).not.toBeInTheDocument();
   });
 
   it("never shows the school badge without a school address", async () => {
@@ -295,6 +323,30 @@ describe("EmailManager", () => {
       }
       expect(api.of("change")).toHaveLength(0);
       expect(sudo.ensureSudo).not.toHaveBeenCalled();
+    });
+
+    it("refuses a club address as the personal e-mail before any request", async () => {
+      const api = mockApi({ email: [{ body: payload() }] });
+      render(<EmailManager />);
+      for (const address of ["ada.lovelace@yildizskylab.com", "Ada@Mail.YildizSkyLab.com"]) {
+        const form = await sendCode(address);
+        expect(await within(form).findByRole("alert")).toHaveTextContent("Kulüp adresleri kişisel e-posta olamaz.");
+        expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
+      }
+      expect(api.of("change")).toHaveLength(0);
+      expect(sudo.ensureSudo).not.toHaveBeenCalled();
+    });
+
+    it("puts the SPI's club-domain refusal on the address field", async () => {
+      mockApi({
+        email: [{ body: payload() }],
+        change: [{ status: 400, body: { error: "email_club_domain", detail: "Kulüp adresleri kişisel e-posta olamaz.", field: "address" } }],
+      });
+      render(<EmailManager />);
+      const form = await sendCode("ada@example.com");
+      expect(await within(form).findByText("Kulüp adresleri kişisel e-posta olamaz.")).toBeInTheDocument();
+      expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
 
     it("puts the SPI's school-domain refusal on the address field", async () => {
@@ -482,6 +534,26 @@ describe("EmailManager", () => {
 
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
       expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi mezun olunca kapanabilir;");
+      expect(api.of("change")).toHaveLength(0);
+    });
+
+    it("goes back to the address when the SPI refuses a club address at confirm", async () => {
+      const api = mockApi({
+        email: [{ body: payload() }],
+        pending: [waiting("ada@yildizskylab.com", 4)],
+        confirm: [{ status: 400, body: { error: "email_club_domain", detail: "Kulüp adresleri kişisel e-posta olamaz.", field: "address" } }],
+      });
+      render(<EmailManager />);
+      enterCode(await codeForm(), "123456");
+
+      const form = await screen.findByRole("form", { name: "Kişisel e-posta ekle" });
+      expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
+      const input = within(form).getByLabelText("E-posta adresi");
+      expect(input).toHaveValue("ada@yildizskylab.com");
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(within(form).getByRole("alert")).toHaveTextContent("Kulüp adresleri kişisel e-posta olamaz.");
+      fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Kulüp adresleri kişisel e-posta olamaz.");
       expect(api.of("change")).toHaveLength(0);
     });
 
@@ -725,6 +797,27 @@ describe("EmailManager", () => {
       expect(api.of("change")).toHaveLength(0);
     });
 
+    it("does not offer to prove a club primary and never points to that proof in the primary choice", async () => {
+      const api = mockApi({ email: [{ body: payload({ email: "ada@yildizskylab.com", primary: "none" }) }] });
+      render(<EmailManager />);
+      const prove = await screen.findByRole("button", { name: "ada@yildizskylab.com — Kodla doğrula" });
+      expect(prove).toBeDisabled();
+      expect(prove).toHaveAccessibleDescription("Kulüp adresleri kişisel e-posta olamaz.");
+      expect(screen.queryByText(/Bu adrese gelen 6 haneli kodu girersen/)).not.toBeInTheDocument();
+      const primary = screen.getByRole("group", { name: "Birincil e-posta" });
+      expect(primary).toHaveTextContent("Şu anki birincil adresin ada@yildizskylab.com; okul ya da kişisel adreslerinden biri değil. Aşağıdan birini seçebilirsin.");
+      expect(primary).not.toHaveTextContent("kodla doğrularsan");
+      expect(api.of("change")).toHaveLength(0);
+      cleanup();
+      vi.restoreAllMocks();
+
+      mockApi({ email: [{ body: payload({ email: "ada@yildizskylab.com", primary: "none", schoolEmail: null, verifiedYtu: false }) }] });
+      render(<EmailManager />);
+      const section = (await screen.findByRole("heading", { level: 2, name: "Birincil e-posta" })).closest("section")!;
+      expect(section).toHaveTextContent("Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.");
+      expect(section).not.toHaveTextContent("kodla doğrularsan");
+    });
+
     it("puts the SPI's school-domain refusal in the proof panel", async () => {
       mockApi({
         email: [{ body: payload(legacy) }],
@@ -771,7 +864,7 @@ describe("EmailManager", () => {
       expect(save).toBeEnabled();
       fireEvent.click(save);
 
-      const notice = await findNotice("Birincil adresin güncellendi. Kulüp postaları artık ada@example.com adresine gider.");
+      const notice = await findNotice("Birincil adresin güncellendi. SKY LAB postaları artık ada@example.com adresine gider.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("primary")[1]!.body).toEqual({ which: "personal" });
@@ -779,6 +872,26 @@ describe("EmailManager", () => {
       const refreshed = screen.getByRole("group", { name: "Birincil e-posta" });
       expect(within(refreshed).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
       expect(screen.getByRole("button", { name: "Birincil adresi kaydet" })).toBeDisabled();
+    });
+
+    it("never offers a club Personal e-mail kept from before the rule as the primary, unless it already is", async () => {
+      const club = { personalEmail: "ada@yildizskylab.com", personalEmailVerified: true };
+      // Even a BFF that still sends the nudge: the page never shows it for this address.
+      mockApi({ email: [{ body: payload({ ...club, primaryEmailNudge: "make-personal-primary" }) }] });
+      render(<EmailManager />);
+      const group = await screen.findByRole("group", { name: "Birincil e-posta" });
+      const option = within(group).getByRole("radio", { name: /Kişisel e-posta/ });
+      expect(option).toBeDisabled();
+      expect(option).toHaveAccessibleDescription("Kulüp adresleri birincil e-posta olamaz.");
+      expect(screen.queryByRole("button", { name: "Kişisel adresi birincil yap" })).not.toBeInTheDocument();
+      cleanup();
+      vi.restoreAllMocks();
+
+      mockApi({ email: [{ body: payload({ ...club, email: "ada@yildizskylab.com", primary: "personal" }) }] });
+      render(<EmailManager />);
+      const current = within(await screen.findByRole("group", { name: "Birincil e-posta" })).getByRole("radio", { name: /Kişisel e-posta/ });
+      expect(current).toBeChecked();
+      expect(current).toBeEnabled();
     });
 
     it("relays a refusal for an unproven school address with the way to the YTÜ link", async () => {
@@ -835,7 +948,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Kaldır" }));
       const dialog = await screen.findByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
-      expect(dialog).toHaveTextContent("Bu adres birincil adresin; kaldırınca kulüp postaları okul e-postana gider.");
+      expect(dialog).toHaveTextContent("Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.");
       // Should the account have changed since the page loaded, the SPI's refusal is shown and nothing is lost.
       fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("kaldırılırsa giriş yapabileceğin bir adres kalmaz");
@@ -890,7 +1003,7 @@ describe("EmailManager", () => {
       expect(api.of("primary")).toHaveLength(0);
 
       fireEvent.click(save);
-      const notice = await findNotice("Birincil adresin güncellendi. Kulüp postaları artık ada@example.com adresine gider.");
+      const notice = await findNotice("Birincil adresin güncellendi. SKY LAB postaları artık ada@example.com adresine gider.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("primary").map((call) => call.body)).toEqual([{ which: "personal" }, { which: "personal" }]);

@@ -50,12 +50,16 @@ export const skyAccountProblemStatuses = {
   email_taken: [409],
   /** `email/change-request` and `email/confirm` (a code requested before the rule): the address is on a YTÜ domain (`yildiz.edu.tr` or a subdomain), which can never be the personal e-mail. */
   email_school_domain: [400],
+  /** `email/change-request`, `email/confirm` (`field: "address"`) and `email/primary` (`field: "which"`): the address is on the club's domain or a subdomain; mail to it lands in the club's mailbox. */
+  email_club_domain: [400],
   /** `email/primary`: the chosen address is not proven (a personal address without its code, a school address without the YTÜ link). */
   email_not_verified: [409],
   /** `DELETE email/personal`: the personal address is primary and no proven school address can take over. */
   no_fallback_email: [409],
   rate_limited: [429],
   unmanaged_attributes_enabled: [503],
+  /** The realm's User Profile lets the person edit an attribute only the SPI writes (`clubEmail`); changes are paused, reads go on. */
+  protected_attribute_editable: [503],
   webauthn_not_configured: [503],
   /** `email/change-request`: the realm could not send the code; nothing is pending. */
   email_not_sent: [503],
