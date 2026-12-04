@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { parseProfilePictureOrigin } from "@/config/club-profile";
+import { parseKeycloakOrigin } from "@/config/keycloak-origin";
 import {
   automaticLoginTarget,
   LOGIN_REDIRECT_COOKIE,
@@ -12,6 +13,8 @@ import { allowedReturnQuery } from "@/lib/return-query";
 const sessionCookie = "__Host-sky-account";
 /** Read once per process; an invalid value fails the proxy at startup instead of shipping a broken policy. */
 const profilePictureOrigin = parseProfilePictureOrigin(process.env.PROFILE_PICTURE_ORIGIN);
+/** Forms may post only here and to Keycloak (read once per process, like the picture origin). */
+const keycloakOrigin = parseKeycloakOrigin(process.env.OIDC_ISSUER);
 const publicPages = new Set(["/login", "/account-deletion"]);
 const PREFERENCES_PATH = "/communication-preferences";
 /**
@@ -74,7 +77,7 @@ function contentSecurityPolicy(nonce: string) {
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
-    "form-action 'self' https://e.yildizskylab.com",
+    `form-action 'self' ${keycloakOrigin}`,
     "frame-ancestors 'none'",
     ...(isDevelopment ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
