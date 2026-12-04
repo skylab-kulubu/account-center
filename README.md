@@ -103,7 +103,7 @@ Hesap Merkezi kimliği yalnız Keycloak'tan alır ve kişinin kendi değişiklik
 
 Account Center service account ya da Keycloak Admin REST kullanmaz; her çağrı kişinin kendi token'ıyla yapılır. Bütün platformu (Keycloak, core, SkyNotify…) birlikte kurmak için: [e-skylab](https://github.com/skylab-kulubu/e-skylab).
 
-> **Bilinen sınır:** sayfa CSP'sindeki `form-action` sabit olarak `https://e.yildizskylab.com`'u tanır (`src/proxy.ts`). Başka bir Keycloak adresiyle çıkış, Sudo modunun Microsoft yedeği ve YTÜ bağlama gibi Keycloak'a form gönderimiyle giden akışları tarayıcı engelleyebilir.
+Sayfa CSP'sindeki `form-action`, `OIDC_ISSUER`'ın origin'ini tanır (`src/config/keycloak-origin.ts`; tanımsızsa `https://e.yildizskylab.com`): çıkış, Sudo modunun Microsoft yedeği ve YTÜ bağlama gibi Keycloak'a form gönderimiyle giden akışlar kendi Keycloak adresinle de çalışır.
 
 ## Projenin amacı
 
@@ -302,7 +302,7 @@ Güvenli örnek değerler [`.env.example`](.env.example) dosyasındadır; gerçe
 | `DATABASE_POOL_MAX` | hayır | Görev başına PostgreSQL bağlantı havuzu, 1-100, varsayılan 10. Her kopya (ve start-first deploy sırasında kısa süre ikinci görev) bu kadarını rolün bağlantı sınırından alır; kopya sayısıyla birlikte ayarlanır. |
 | `SESSION_SECRET` | evet | base64/base64url, en az 32 bayt; CSRF, referans, hız sınırı ve oturum ardılı türetme HMAC anahtarı. Değiştirilince oturumlar düşmez; eski anahtarla döndürülmüş bir oturumda önceki tutamakla gelen ilk yeniden döndürme aynı ardılı veremez ve bir kez yeni ardıl üretir, sonraki döndürmeden itibaren aynı-ardıl davranışı geri gelir. |
 | `TOKEN_ENCRYPTION_KEY` | evet | base64/base64url, tam 32 bayt; token, Sudo ve transaction şifreleme anahtarı (AES-256-GCM). |
-| `OIDC_ISSUER` | evet | Canonical `https://<host>/realms/<realm>`; erişim engeli `enforce` iken tam olarak `https://e.yildizskylab.com/realms/e-skylab`. |
+| `OIDC_ISSUER` | evet | Canonical `https://<host>/realms/<realm>`; erişim engeli `enforce` iken tam olarak `https://e.yildizskylab.com/realms/e-skylab`. Origin'i CSP `form-action`'a da girer. |
 | `OIDC_CLIENT_ID` | evet | Tam olarak `account-center`. |
 | `OIDC_CLIENT_SECRET` | evet | Confidential client sırrı, en az 32 karakter. |
 | `OIDC_UPSTREAM_SESSION_MAX_SECONDS` | evet | Doğrulanmış Keycloak SSO Session Max değeri (60 sn – 30 gün); `sky_session_expires` yokken oturum bitişinin tahmini. |
@@ -423,6 +423,10 @@ Ayrıntılı sıra, doğrulama ve geri dönüş: [rollout-v2.md](docs/rollout-v2
 - [v2 yayın kaydı ve işletim](docs/rollout-v2.md)
 
 Sözlük (Sudo mode, sky-account SPI, Web handoff, Verified YTÜ account…) ve mimari kararlar (ADR) [`skylab-kulubu/e-skylab`](https://github.com/skylab-kulubu/e-skylab) deposundadır; bütün platformun birlikte kurulumu da oradadır.
+
+## Lisans
+
+MIT — bkz. [LICENSE](LICENSE).
 
 ## Katkıda bulunanlar
 
