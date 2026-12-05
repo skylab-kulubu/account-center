@@ -218,12 +218,21 @@ function resolveApplication(clientId: string, roles: readonly string[]): Resolve
     return {
       clientId,
       name: siteClientNames[clientId] ?? clientId,
-      description: "İçerik yönetimi (CMS)",
+      description: "Site içeriği (CMS)",
       roles: siteRoleCatalog,
       order: applicationCatalog.length,
     };
   }
   return null;
+}
+
+/**
+ * `cms:access` is a composite of the same client's `content:read` and `content:write`
+ * (e-skylab-keycloak config/inscribed-cms-roles.sh), so an editor would see all three; the two
+ * it contains are left out of the rows (their codes stay in the technical details).
+ */
+function impliedByEditorRole(code: string, held: ReadonlySet<string>) {
+  return held.has("cms:access") && (code === "content:read" || code === "content:write");
 }
 
 function interpretAuthorization(authorization: SkyAuthorization) {
@@ -248,7 +257,7 @@ function interpretAuthorization(authorization: SkyAuthorization) {
     name: resolved.name,
     description: resolved.description,
     permissions: Object.entries(resolved.roles)
-      .filter(([code]) => held.has(code))
+      .filter(([code]) => held.has(code) && !impliedByEditorRole(code, held))
       .map(([code, { label, description }]) => ({ code, label, description })),
     unlabelledCount: unlabelled,
   }));

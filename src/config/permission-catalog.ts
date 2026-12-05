@@ -169,7 +169,7 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
     roles: {
       "skyforms:access": {
         label: "Forms’a giriş",
-        description: "Forms yönetim ekranlarını açabilir, iş birlikçisi olduğun formlarla çalışabilirsin.",
+        description: "Forms’un form ekranlarını açabilir, iş birlikçisi olduğun formlarla çalışabilirsin.",
       },
       "skyforms:form:manage": {
         label: "Form yönetimi",
@@ -298,6 +298,31 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
       "place:moderator": {
         label: "Moderatör",
         description: "YıldızPlace’e moderatör olarak girebilirsin.",
+      },
+    },
+  },
+  {
+    // SkyApp's CMS roles are composites of the main site's (e-skylab-keycloak config/skyapp-cms-editor.sh):
+    // nobody is granted them directly, a main site editor holds them through frontend-main.
+    clientIds: ["skyapp"],
+    name: "SkyApp",
+    description: "Kulübün mobil uygulaması; buradaki yetkiler ana sitedeki editörlüğünden gelir.",
+    roles: {
+      "cms:access": {
+        label: "Uygulamadan içerik düzenleme",
+        description: "SkyApp’ten ana sitenin haberlerini ve ekip sayfalarını düzenleyebilirsin.",
+      },
+      "client:admin": {
+        label: "Bütün ekip sayfaları",
+        description: "SkyApp’ten her ekibin sayfasını düzenleyebilirsin.",
+      },
+      "content:read": {
+        label: "İçerik okuma",
+        description: "SkyApp’te ana sitenin CMS içeriğini okuyabilirsin.",
+      },
+      "content:write": {
+        label: "İçerik yazma",
+        description: "SkyApp’ten ana sitenin CMS içeriğini yazabilirsin.",
       },
     },
   },
