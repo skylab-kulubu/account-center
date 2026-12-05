@@ -435,7 +435,8 @@ jobs:
 
   # On a push to main, a production commit whose tree main has not tested, or a manual run on
   # either branch: once every test and the smoke test passed, publishes exactly the bytes image
-  # tested (same archive hash, same image ID) as <branch> and <branch>-<sha7>. No rebuild.
+  # tested (same archive hash, same image ID) as <branch>, <branch>-<sha7> and sha-<sha7>. No
+  # rebuild. sha-<sha7> is the tag a release (surum.yml, ADR 0103) finds the image of a commit by.
   publish:
     needs: [scope, verify, browser, migration-compatibility, image]
     if: needs.image.result == 'success' && needs.image.outputs.archive-sha256 != ''
@@ -444,6 +445,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     env:
       CANDIDATE_IMAGE: ghcr.io/skylab-kulubu/account-center:candidate-${{ github.sha }}
     steps:
@@ -467,33 +470,35 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the verified image without rebuilding
+        id: publish
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           source_image_id="$(docker image inspect --format '{{.Id}}' "$CANDIDATE_IMAGE")"
-          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}"; do
+          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
             docker image tag "$CANDIDATE_IMAGE" "$target"
             test "$(docker image inspect --format '{{.Id}}' "$target")" = "$source_image_id"
             docker push "$target"
           done
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Record the digest the registry stored
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          # The registry digest of the pushed manifest; both tags must name it.
+          # The registry digest of the pushed manifest; every tag must name it.
           repo_digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$BRANCH" \
             | grep -m1 "^$IMAGE@sha256:")
           digest=${repo_digest#"$IMAGE@"}
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
-          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}"; do
+          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
             test "sha256:$(docker buildx imagetools inspect --raw "$target" | sha256sum | cut -d' ' -f1)" = "$digest"
           done
           mkdir -p "$RUNNER_TEMP/published"
           printf '%s\n' "$digest" > "$RUNNER_TEMP/published/digest"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/published/commit"
-          echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
       # promote reads the digest from here, not from the mutable main-<sha7> tag.
       - uses: actions/upload-artifact@v4
         with:
@@ -502,7 +507,23 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # tested mode, push to production: the main image of the same tree gets the production tags. No
+  # Trivy scan (HIGH and CRITICAL, into code scanning) of the image publish pushed, by e-skylab's
+  # shared workflow (ADR 0103), pinned to a full commit SHA and its release. It reports, it never
+  # fails, and gate does not wait for it. tarama.yml scans production and latest weekly.
+  scan:
+    needs: publish
+    if: needs.publish.result == 'success'
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: skylab-kulubu/e-skylab/.github/workflows/imaj-tarama.yml@8ba111c0fdb88ea1248419a498514563b2e305af # v2.0.0
+    with:
+      imaj: ghcr.io/skylab-kulubu/account-center
+      etiketler: ${{ needs.publish.outputs.tag }}
+
+  # tested mode, push to production: the main image of the same tree gets the production tags and
+  # the production commit's sha-<sha7>. No
   # build: the registry copies the manifest, so production runs the bytes main tested. The source is
   # the digest publish recorded in that main run, not the main-<sha7> tag, which anyone with write
   # access to the package could move.
@@ -542,14 +563,14 @@ jobs:
           source_digest=$(digest "$source")
           test "sha256:$source_digest" = "$published"
           docker buildx imagetools create --prefer-index=false \
-            --tag "$IMAGE:production" --tag "$IMAGE:production-${GITHUB_SHA::7}" "$source"
-          for target in "$IMAGE:production" "$IMAGE:production-${GITHUB_SHA::7}"; do
+            --tag "$IMAGE:production" --tag "$IMAGE:production-${GITHUB_SHA::7}" --tag "$IMAGE:sha-${GITHUB_SHA::7}" "$source"
+          for target in "$IMAGE:production" "$IMAGE:production-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
             test "$(digest "$target")" = "$source_digest"
           done
           {
             echo "### Promoted, not rebuilt"
             echo
-            echo "\`$source\` (sha256:$source_digest) → \`production\`, \`production-${GITHUB_SHA::7}\`"
+            echo "\`$source\` (sha256:$source_digest) → \`production\`, \`production-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The one required check. Fails when a job failed or was cancelled; in full mode every test job

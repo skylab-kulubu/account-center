@@ -36,8 +36,13 @@ Hazır imaj GHCR'de herkese açıktır; giriş yapmadan çekilir:
 docker pull ghcr.io/skylab-kulubu/account-center:production
 ```
 
+Sürümler SemVer'dir; her yayın bir `vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır (ADR 0103). İmaj şimdilik yalnız linux/amd64.
+
 | Etiket | Anlamı |
 | --- | --- |
+| `vX.Y.Z` | Bir yayın; değişmez (`main`'de test edilmiş imaja eklenir, yeniden derlenmez). İlk yayından sonra görünür. |
+| `vX.Y`, `vX`, `latest` | O dizideki son yayın / son kararlı yayın. |
+| `sha-<sha7>` | Tek bir commit'in imajı. |
 | `production` | `my.yildizskylab.com`'da çalışan sürüm. `main`'de test edilmiş imajın aynısıdır, yeniden derlenmez. |
 | `production-<sha7>` | Belirli bir `production` commit'inin imajı (sabitlemek için). |
 | `main` | `main` dalının bütün testleri geçmiş son imajı; henüz yayınlanmamış işler içerebilir. |
@@ -350,8 +355,9 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 | `browser` | Playwright, dört paralel parça |
 | `migration-compatibility` | Migration'lar PostgreSQL 17 ve 18'de iki kez |
 | `image` | Aday imajın derlenmesi ve smoke testi (migrate, prune, `/api/ready`, kenar yolları, `503` sayfası) |
-| `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main` ve `main-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |
-| `promote` | `production` push'unda `main`'in test edilmiş digest'ini `production` ve `production-<sha7>` etiketlerine kopyalar |
+| `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main`, `main-<sha7>` ve `sha-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |
+| `scan` | Yayınlanan imajı Trivy ile tarar (HIGH, CRITICAL; code scanning'e yazar, kırmaz) |
+| `promote` | `production` push'unda `main`'in test edilmiş digest'ini `production`, `production-<sha7>` ve `sha-<sha7>` etiketlerine kopyalar |
 | `gate` | Seçilen bütün işlerin geçtiğini denetler |
 | `deploy` | `production`'da `gate`'ten sonra Dokploy deploy hook'unu tetikler |
 
@@ -359,6 +365,7 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 - **Dal modeli:** iş `main`'e PR ile girer. Yayın `main` → `production` tek squash commit'idir (`release/production-<tarih>-<konu>` dalı, PR tabanı `production`); `production` squash olduğu için `git log` değil ağaç karşılaştırılır. `main`'de başkasının yayınlanmamış işi varsa yayın hepsini taşır; önce sahiplerine sorulur. Ayrı bir sandbox ortamı yoktur.
 - **İmaj:** `production` push'u yeni imaj derlemez; `main`'de test edilmiş imaj `production` etiketini alır ve Dokploy onu dağıtır. Ağaç `main`'de test edilmemişse (hotfix) aynı push tam kümeyi koşturur ve imajı derleyip yayınlar.
+- **Sürüm:** yayın sihirbazı production'da koşan özeti doğruladıktan sonra `vX.Y.Z` Release'ini açar; [`surum.yml`](.github/workflows/surum.yml) e-skylab'ın ortak iş akışıyla (ADR 0103) aynı imaja `vX.Y.Z` (ve `vX.Y`, `vX`, `latest`) ekler, derlemez. PR başlıkları Conventional Commits biçimindedir ([`pr.yml`](.github/workflows/pr.yml)); not ve sürüm bunlardan hesaplanır. [`tarama.yml`](.github/workflows/tarama.yml) `production` ve `latest`'i haftada bir Trivy ile tarar (yalnız rapor).
 - **Migration** deploy'dan önce, üretim imajının içinden çalıştırılır; temizlik işi saatte bir koşar. Ortam değişkenleri Dokploy uygulamasındadır; gizli değerler OpenBao referansıdır (ADR-0049).
 
 Ayrıntılı sıra, doğrulama ve geri dönüş: [rollout-v2.md](docs/rollout-v2.md).

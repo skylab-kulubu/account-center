@@ -64,3 +64,15 @@ test("triggers the production Dokploy deployment only after the gate passed", ()
   assert.match(deploy, /Dokploy did not accept the production deployment request/);
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
 });
+
+test("tags every published and promoted image sha-<sha7>, the tag a release finds it by (ADR 0103)", () => {
+  const publish = job("publish");
+  const promote = job("promote");
+  const scan = job("scan");
+  assert.match(publish, /"\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do\n\s+docker image tag/);
+  assert.match(promote, /--tag "\$IMAGE:sha-\$\{GITHUB_SHA::7\}" "\$source"/);
+  assert.match(promote, /for target in "\$IMAGE:production" "\$IMAGE:production-\$\{GITHUB_SHA::7\}" "\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do/);
+  assert.match(scan, /needs: publish/);
+  assert.match(scan, /imaj-tarama\.yml@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  assert.doesNotMatch(job("gate"), /scan/);
+});
