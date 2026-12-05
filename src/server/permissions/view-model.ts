@@ -106,7 +106,7 @@ const privilegeLevels: readonly PrivilegeLevel[] = [
   {
     kind: "audit",
     label: "Denetim Kurulu",
-    description: "Denetim Kurulu üyesi olarak kulüp kaynaklarını ekip sınırı olmadan yönetebilirsin.",
+    description: "Denetim Kurulu üyesi olarak kulübün bütün kayıtlarını ekip sınırı olmadan okuyabilirsin; hiçbir şeyi değiştiremezsin.",
   },
 ];
 

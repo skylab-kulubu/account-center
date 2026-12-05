@@ -4,13 +4,15 @@
  * role that is not listed here is never shown as a headline permission and
  * only appears as a raw code inside the collapsed "Teknik ayrıntılar" block.
  *
- * Sources (read from each application's authorization code): core
- * `internal/authz`, forms-backend `HasRoleAsync("skyforms:*", "forms")` and
- * forms-frontend `resource_access.forms`, skynotify-backend `RequireAnyPermission`,
- * cms-backend `RequireRole("cms:access")` per Site client. Superadmin
- * authorizes through core roles and Keycloak groups, so it has no roles of
- * its own here. The catalog is informational only: nothing in Account Center
- * grants or checks these roles.
+ * Sources: each application's authorization code (core `internal/authz`,
+ * forms-backend `ProviderRoleClaims`, skynotify-backend `RequireAnyPermission`,
+ * skymail-backend `resource_access.skymail`, the Place backend's
+ * `resource_access.place`) and the roles e-skylab-keycloak seeds
+ * (`config/reconcile-account-center.sh`, `config/role-groups.json`,
+ * `config/app-assignments.json`, `config/inscribed-cms-roles.sh`,
+ * `config/site-editor-grants.sh`). Service-account-only roles are left out:
+ * no person holds them. The catalog is informational only: nothing in
+ * Account Center grants or checks these roles.
  */
 
 export type PermissionLabel = Readonly<{
@@ -34,9 +36,69 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
     name: "SKY LAB hesabı",
     description: "Panelde ve SkyApp’te geçerli kulüp yetkilerin.",
     roles: {
+      "global:read": {
+        label: "Salt okur denetim",
+        description: "Paneldeki bütün kayıtları okuyabilirsin; hiçbir şeyi değiştiremezsin.",
+      },
+      "audit:read": {
+        label: "Denetim kaydı",
+        description: "Ekiplerin denetim kaydını okuyabilirsin.",
+      },
       "users:read": {
         label: "Üye dizinini görme",
         description: "Panelde üye listesini ve kişi kartlarını görebilirsin.",
+      },
+      "users:manage": {
+        label: "Üye yönetimi",
+        description: "Üyeleri görebilir ve kayıtlarını yönetebilirsin.",
+      },
+      "groups:manage": {
+        label: "Grup yönetimi",
+        description: "Grupları ve ekip üyeliklerini görebilir ve yönetebilirsin.",
+      },
+      "event:manage": {
+        label: "Etkinlik yönetimi",
+        description: "Her ekibin etkinliklerini, etkinlik günlerini ve oturumlarını yönetebilir, kapı görevlisi atayabilirsin.",
+      },
+      "season:manage": {
+        label: "Sezon yönetimi",
+        description: "Sezonları oluşturabilir, değiştirebilir ve silebilirsin.",
+      },
+      "ticket:manage": {
+        label: "Bilet yönetimi",
+        description: "Her etkinliğin biletlerini görebilir ve atayabilirsin.",
+      },
+      "ticket:validate": {
+        label: "Kapı girişi",
+        description: "Her etkinlikte bilet doğrulayıp kapı girişi yapabilirsin.",
+      },
+      "competition:manage": {
+        label: "Yarışma yönetimi",
+        description: "Her ekibin yarışmalarını ve yarışmacılarını yönetebilirsin.",
+      },
+      "competitor:manage": {
+        label: "Yarışmacı yönetimi",
+        description: "Her yarışmacıyı görebilir ve yönetebilirsin.",
+      },
+      "news:approve": {
+        label: "Haber onayı",
+        description: "Her ekibin ve kulübün haberini onaylayabilir, geri gönderebilir, reddedebilir ya da öne çıkarabilirsin.",
+      },
+      "news:manage": {
+        label: "Haber yönetimi",
+        description: "Her ekibin ve kulübün haberini yazabilir, arşivleyebilir ve arşivden geri getirebilirsin.",
+      },
+      "media:manage": {
+        label: "Medya yönetimi",
+        description: "Yüklenen medyayı listeleyebilir ve silebilirsin.",
+      },
+      "media:private:read": {
+        label: "Özel medyayı açma",
+        description: "Sertifika dosyaları gibi özel medyayı açabilirsin.",
+      },
+      "github:activity:read": {
+        label: "GitHub etkinliği",
+        description: "Kulübün GitHub etkinliğini, özel depolar dahil görebilirsin.",
       },
       "url:access": {
         label: "Kısa bağlantı aracı",
@@ -62,6 +124,10 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
         label: "Kısa bağlantı moderatörlüğü",
         description: "Herkesin kısa bağlantılarını görebilir, düzenleyebilir ve kaldırabilirsin.",
       },
+      "certificate:manage": {
+        label: "Sertifika yönetimi",
+        description: "Her ekibin sertifikalarını ve sertifika şablonlarını yönetebilirsin.",
+      },
       "certificate:issue": {
         label: "Sertifika verme",
         description: "Üyesi olduğun ekiplerin etkinliklerinde katılım sertifikası verebilirsin.",
@@ -81,6 +147,22 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
     },
   },
   {
+    // The panel's login client: `admin` in production, `superadmin` in the sandbox realm.
+    clientIds: ["admin", "superadmin"],
+    name: "Yönetim paneli",
+    description: "Paneldeki yetkilerin çoğu SKY LAB hesabı rollerinden ve ekip üyeliğinden gelir.",
+    roles: {
+      "content:read": {
+        label: "İçerik okuma",
+        description: "Panelin CMS içeriğini görebilirsin.",
+      },
+      "content:write": {
+        label: "İçerik yazma",
+        description: "Panelden CMS içeriği yazabilir ve değiştirebilirsin.",
+      },
+    },
+  },
+  {
     clientIds: ["forms", "skyforms", "dotnet"],
     name: "Forms",
     description: "Kulübün form ve başvuru aracı.",
@@ -92,6 +174,18 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
       "skyforms:form:manage": {
         label: "Form yönetimi",
         description: "Form oluşturabilir, düzenleyebilir ve yanıtlarını görebilirsin.",
+      },
+      "skyforms:response:manage": {
+        label: "Yanıt yönetimi",
+        description: "Forms bu yetkiyi şu an kullanmıyor; bir formun yanıtlarına iş birlikçisiysen erişirsin.",
+      },
+      "skyforms:feedback:manage": {
+        label: "Geri bildirim yönetimi",
+        description: "Forms bu yetkiyi şu an kullanmıyor; bir formun geri bildirimlerine iş birlikçisiysen erişirsin.",
+      },
+      "skyforms:read-all": {
+        label: "Bütün formları okuma",
+        description: "Denetim için her formu, yanıtlarını ve iş akışlarını okuma yetkisi; hiçbirini değiştiremezsin. Forms bu yetkiyi şu an uygulamıyor.",
       },
       "skyforms:*": {
         label: "Tüm formlarda tam yetki",
@@ -136,22 +230,92 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
         label: "Gönderim başlatma",
         description: "Hazırlanan gönderimleri yola çıkarabilirsin.",
       },
+      "skynotify:mails:approve": {
+        label: "Gönderim onayı",
+        description: "Onay bekleyen gönderimleri onaylayabilir ya da reddedebilirsin.",
+      },
       "skynotify:system-mails:read": {
         label: "Sistem postalarını okuma",
         description: "Kişilere tek tek giden sistem postalarının içeriğini görebilirsin.",
       },
+      "skynotify:audit:read": {
+        label: "İçerik açılış kaydı",
+        description: "Gizlenmiş gönderim içeriğini kimin açtığını görebilirsin.",
+      },
+      "skynotify:suppressions:manage": {
+        label: "Engellenen adresler",
+        description: "Engellenen adres listesini görebilir, kalıcı ret kaydını kaldırabilirsin.",
+      },
+      "skynotify:unsubscribes:reactivate": {
+        label: "Abonelik çıkışını geri alma",
+        description: "Kişi isteyince ya da bir hata olunca bir adresin abonelik çıkışını gerekçe yazarak geri alabilirsin.",
+      },
     },
   },
   {
-    clientIds: ["superadmin"],
-    name: "Panel",
-    description: "Kulübün yönetim paneli; yetkileri SKY LAB hesabı rollerinden ve ekip üyeliğinden gelir.",
-    roles: {},
+    clientIds: ["skymail"],
+    name: "SkyMail",
+    description: "Kulüp adresleri ve info@ ortak kutusu.",
+    roles: {
+      "skymail:use": {
+        label: "Kendi kulüp adresin",
+        description: "Sana verilmiş kulüp adresine gelen postaları okuyup yanıtlayabilirsin.",
+      },
+      "skymail:manage": {
+        label: "Ortak kutu ve kulüp adresleri",
+        description: "info@ ve sahipsiz postaları okuyup yanıtlayabilir, atayabilir; üyelere kulüp adresi verebilir ve geri alabilirsin.",
+      },
+      "skymail:read": {
+        label: "Salt okur denetim",
+        description: "Bütün kutuları ve adres kayıtlarını görebilirsin; hiçbir şeyi değiştiremezsin.",
+      },
+    },
+  },
+  {
+    clientIds: ["skycloud"],
+    name: "SkyCloud",
+    description: "Kulübün dosya bulutu (Nextcloud).",
+    roles: {
+      "skycloud:access": {
+        label: "SkyCloud’a giriş",
+        description: "SkyCloud’u açıp ekip dosyalarıyla çalışabilirsin.",
+      },
+      admin: {
+        label: "SkyCloud yöneticisi",
+        description: "SkyCloud’u yönetebilir; kullanıcıları ve paylaşımları düzenleyebilirsin.",
+      },
+    },
+  },
+  {
+    clientIds: ["place"],
+    name: "YıldızPlace",
+    description: "Kulübün ortak piksel tuvali.",
+    roles: {
+      "place:admin": {
+        label: "Yönetici",
+        description: "YıldızPlace’e yönetici olarak girebilirsin.",
+      },
+      "place:moderator": {
+        label: "Moderatör",
+        description: "YıldızPlace’e moderatör olarak girebilirsin.",
+      },
+    },
+  },
+  {
+    clientIds: ["cloudflare-zero-trust"],
+    name: "Kulüp iç araçları",
+    description: "Cloudflare Access ile korunan araçlar.",
+    roles: {
+      "cloudflare:zero-trust:access": {
+        label: "İç araçlara giriş",
+        description: "Cloudflare Access ile korunan kulüp araçlarını açabilirsin.",
+      },
+    },
   },
 ];
 
 /**
- * Roles a Site client (for example `skylab-site` or `arge`) may carry. CMS
+ * Roles a Site client (`frontend-main`, `frontend-arge`, …) may carry. CMS
  * editor access is granted per site, so the same code appears under
  * different client ids and is labelled with that site's name.
  */
@@ -160,12 +324,27 @@ export const siteRoleCatalog: Readonly<Record<string, PermissionLabel>> = {
     label: "İçerik düzenleme",
     description: "Bu sitenin CMS editörünü açıp sayfa içeriklerini düzenleyebilirsin; hangi ekip sayfalarını değiştirebileceğin ekip üyeliğine bağlıdır.",
   },
+  "client:admin": {
+    label: "Site yönetimi",
+    description: "Bu sitenin her ekip sayfasını düzenleyebilir ve site ayarlarını değiştirebilirsin.",
+  },
+  "content:read": {
+    label: "İçerik okuma",
+    description: "Bu sitenin CMS içeriğini okuyabilirsin.",
+  },
+  "content:write": {
+    label: "İçerik yazma",
+    description: "Bu sitenin CMS içeriğini yazabilir ve değiştirebilirsin.",
+  },
 };
 
 /** Human names of the Site clients known today; other site clients render with their client id. */
 export const siteClientNames: Readonly<Record<string, string>> = {
-  "skylab-site": "yildizskylab.com",
-  arge: "AR-GE sitesi",
+  "frontend-main": "yildizskylab.com",
+  "frontend-arge": "AR-GE sitesi",
+  "frontend-artlab": "ARTLAB sitesi",
+  "frontend-yildizjam": "Yıldız Jam sitesi",
+  "frontend-skydays": "SKYDAYS sitesi",
 };
 
 /**

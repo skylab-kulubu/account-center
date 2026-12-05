@@ -146,6 +146,7 @@ const attributeGroupMetadataKeys = new Set([
 const pinnedProfileAttributes: readonly ProfileAttributeName[] = [
   "schoolEmail",
   "personalEmail",
+  "clubEmail",
   "skyNumber",
   "department",
   "university",
