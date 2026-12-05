@@ -42,7 +42,7 @@ describe("school-domain rule", () => {
     for (const address of ["ada@example.com", "ada@notyildiz.edu.tr", "ada@yildiz.edu.tr.example.com", "yildiz.edu.tr@example.com", "ada@edu.tr", "ada"]) {
       expect(isSchoolDomainAddress(address)).toBe(false);
     }
-    expect(schoolDomainAddressMessage).toBe("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.");
+    expect(schoolDomainAddressMessage).toBe("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
   });
 
   it("knows club addresses and their subdomains, like the SPI's email_club_domain", () => {

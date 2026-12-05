@@ -471,7 +471,7 @@ describe("e-mail BFF routes", () => {
       expect(school.status).toBe(400);
       await expect(school.json()).resolves.toEqual({
         error: "email_school_domain",
-        detail: "Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.",
+        detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.",
         field: "address",
       });
       expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({
