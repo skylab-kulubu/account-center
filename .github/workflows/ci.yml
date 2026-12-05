@@ -476,11 +476,26 @@ jobs:
         run: |
           set -euo pipefail
           source_image_id="$(docker image inspect --format '{{.Id}}' "$CANDIDATE_IMAGE")"
-          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
+          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}"; do
             docker image tag "$CANDIDATE_IMAGE" "$target"
             test "$(docker image inspect --format '{{.Id}}' "$target")" = "$source_image_id"
             docker push "$target"
           done
+          # sha-<sha7> never moves (ADR 0103): if it exists (a re-run) it must already name the image
+          # just pushed, and is left as it is; otherwise it is pushed.
+          sha_tag="$IMAGE:sha-${GITHUB_SHA::7}"
+          if docker buildx imagetools inspect --raw "$sha_tag" >/dev/null 2>&1; then
+            existing=$(docker buildx imagetools inspect --raw "$sha_tag" | sha256sum | cut -d' ' -f1)
+            pushed=$(docker buildx imagetools inspect --raw "$IMAGE:$BRANCH-${GITHUB_SHA::7}" | sha256sum | cut -d' ' -f1)
+            if [[ $existing != "$pushed" ]]; then
+              echo "$sha_tag already names sha256:$existing, not this image (sha256:$pushed); it is not moved." >&2
+              exit 1
+            fi
+          else
+            docker image tag "$CANDIDATE_IMAGE" "$sha_tag"
+            test "$(docker image inspect --format '{{.Id}}' "$sha_tag")" = "$source_image_id"
+            docker push "$sha_tag"
+          fi
           echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Record the digest the registry stored
         env:
@@ -562,6 +577,14 @@ jobs:
           digest() { docker buildx imagetools inspect --raw "$1" | sha256sum | cut -d' ' -f1; }
           source_digest=$(digest "$source")
           test "sha256:$source_digest" = "$published"
+          # sha-<sha7> never moves (ADR 0103): an existing one must already name this image.
+          if docker buildx imagetools inspect --raw "$IMAGE:sha-${GITHUB_SHA::7}" >/dev/null 2>&1; then
+            existing=$(digest "$IMAGE:sha-${GITHUB_SHA::7}")
+            if [[ $existing != "$source_digest" ]]; then
+              echo "sha-${GITHUB_SHA::7} already names sha256:$existing, not the tested image; it is not moved." >&2
+              exit 1
+            fi
+          fi
           docker buildx imagetools create --prefer-index=false \
             --tag "$IMAGE:production" --tag "$IMAGE:production-${GITHUB_SHA::7}" --tag "$IMAGE:sha-${GITHUB_SHA::7}" "$source"
           for target in "$IMAGE:production" "$IMAGE:production-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do

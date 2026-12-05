@@ -69,7 +69,9 @@ test("tags every published and promoted image sha-<sha7>, the tag a release find
   const publish = job("publish");
   const promote = job("promote");
   const scan = job("scan");
-  assert.match(publish, /"\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do\n\s+docker image tag/);
+  assert.match(publish, /sha_tag="\$IMAGE:sha-\$\{GITHUB_SHA::7\}"/);
+  assert.match(publish, /it is not moved/);
+  assert.match(promote, /already names sha256:\$existing, not the tested image; it is not moved/);
   assert.match(promote, /--tag "\$IMAGE:sha-\$\{GITHUB_SHA::7\}" "\$source"/);
   assert.match(promote, /for target in "\$IMAGE:production" "\$IMAGE:production-\$\{GITHUB_SHA::7\}" "\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do/);
   assert.match(scan, /needs: publish/);
