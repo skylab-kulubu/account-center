@@ -159,7 +159,7 @@ export const emailCopy = {
       `Şu anki birincil adresin ${email}; kişisel e-posta olarak henüz doğrulanmadı. Yukarıdan kodla doğrularsan birincil adresin olarak kalır.${canChoose ? " Ya da aşağıdan okul e-postanı seçebilirsin." : ""}`,
     noAddress: "Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.",
     schoolUnverified: "YTÜ hesabın bağlanmadan birincil adres yapılamaz.",
-    personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi kaldırıp yeniden ekle ve gelen kodla doğrula.",
+    personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.",
     personalClub: "Kulüp adresleri birincil e-posta olamaz.",
     save: "Birincil adresi kaydet",
     saving: "Kaydediliyor",
@@ -280,14 +280,21 @@ export function parsePendingPayload(value: unknown): PendingEmailChange | null |
 
 /**
  * The addresses the account already owns, so asking for their code would be
- * a no-op: the school and the personal address, as the SPI counts them. The
- * primary is one of the two, except a legacy primary, which is exactly what
- * a person proves to make it the personal address.
+ * a no-op: the school address and a proven personal address, as the SPI
+ * counts them. A personal address that was never proven is not owned yet:
+ * its code is how the person proves it. The primary is one of these, except
+ * a legacy primary, which is exactly what a person proves to make it the
+ * personal address.
  */
 function knownAddresses(payload: EmailPayload) {
-  return [payload.schoolEmail, payload.personalEmail]
+  return [payload.schoolEmail, payload.personalEmailVerified ? payload.personalEmail : null]
     .filter((address): address is string => address !== null)
     .map(normalizeEmailAddress);
+}
+
+/** Whether two addresses are the same as the SPI compares them. */
+function sameAddress(a: string, b: string) {
+  return normalizeEmailAddress(a) === normalizeEmailAddress(b);
 }
 
 /**
@@ -722,7 +729,9 @@ function PersonalEmailFlow({
         {emailCopy.code.title}
       </h3>
       <p className="email-code__lead">{emailCopy.code.sentTo(change.address)}</p>
-      {replacing ? <p className="email-code__lead">{emailCopy.code.replaces(replacing)}</p> : null}
+      {replacing && !sameAddress(replacing, change.address) ? (
+        <p className="email-code__lead">{emailCopy.code.replaces(replacing)}</p>
+      ) : null}
       {proving ? <p className="email-code__lead">{emailCopy.code.keepsPrimary}</p> : null}
       {!codeClosed ? (
         <p className="email-code__timer" role="timer">
@@ -1466,7 +1475,7 @@ export function EmailManager({ intent = null }: {
             proving={flow.kind === "prove" ? legacyPrimary : null}
             waiting={flow.waiting}
             onDone={(address) => void finish(
-              flow.kind === "change" && personalEmail
+              flow.kind === "change" && personalEmail && !sameAddress(personalEmail, address)
                 ? emailCopy.code.replaced(address, personalEmail)
                 : flow.kind === "prove"
                   ? emailCopy.code.proven(address)

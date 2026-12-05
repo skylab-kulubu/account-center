@@ -1,0 +1,94 @@
+# Hesap Merkezi'ni GHCR'deki hazır imajla denemek için en küçük kurulum.
+#
+#   cd examples
+#   cp env.example .env      # değerleri doldur (README, "Hızlı başlangıç")
+#   docker compose up -d
+#   # tarayıcıda: https://localhost:8443
+#
+# Kurulan servisler: PostgreSQL 18, migration'ları bir kez uygulayan "migrate" işi, uygulama ve
+# önünde HTTPS sonlandıran Caddy. Uygulama APP_URL ve OIDC_ISSUER için HTTPS ister; Caddy
+# localhost için kendi yerel sertifikasını üretir (tarayıcı ilk açılışta uyarır).
+#
+# Keycloak bu dosyada yoktur: sky-account SPI'lı SKY LAB Keycloak'ı (e-skylab-keycloak) ve onda
+# "account-center" istemcisi gerekir. Gereken istemci ayarları README'de.
+#
+# Gizli değerler yalnız .env'den gelir; boşsa compose başlamaz. .env repoya girmez (.gitignore).
+
+name: account-center
+
+x-image: &image ghcr.io/skylab-kulubu/account-center:${ACCOUNT_CENTER_TAG:-production}
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: account_center
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde tanımlanmalı}
+      POSTGRES_DB: account_center
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U account_center -d account_center"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Migration'lar uygulama açılmadan önce, aynı imajın içinden uygulanır; ikinci koşu bir şey yapmaz.
+  migrate:
+    image: *image
+    command: ["node", "scripts/migrate.mjs"]
+    environment:
+      DATABASE_URL: postgres://account_center:${POSTGRES_PASSWORD}@postgres:5432/account_center
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  account-center:
+    image: *image
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL:-https://localhost:8443}
+      DATABASE_URL: postgres://account_center:${POSTGRES_PASSWORD}@postgres:5432/account_center
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET .env içinde tanımlanmalı}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?TOKEN_ENCRYPTION_KEY .env içinde tanımlanmalı}
+      OIDC_ISSUER: ${OIDC_ISSUER:?OIDC_ISSUER .env içinde tanımlanmalı}
+      OIDC_CLIENT_ID: account-center
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?OIDC_CLIENT_SECRET .env içinde tanımlanmalı}
+      OIDC_UPSTREAM_SESSION_MAX_SECONDS: ${OIDC_UPSTREAM_SESSION_MAX_SECONDS:-28800}
+      # Önde yalnız bu Caddy var; istemci adresine güvenilmez (docs/auth-edge-trust.md).
+      AUTH_TRUSTED_PROXY: none
+      # Platform çapındaki hesap erişim engeli Redis ister; deneme kurulumunda kapalı.
+      ACCOUNT_ACCESS_GATE_MODE: "off"
+      ACCOUNT_ERASURE_MODE: "off"
+      # Kulüp profili ve Bildirimler için (isteğe bağlı) aşağıdakileri açıp .env'de tanımla:
+      # CORE_API_URL: ${CORE_API_URL}
+      # SKYNOTIFY_API_URL: ${SKYNOTIFY_API_URL}
+      # Keycloak kendinden imzalı sertifika kullanıyorsa kök sertifikayı bağla ve göster:
+      # NODE_EXTRA_CA_CERTS: /run/certs/keycloak-ca.crt
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      account-center:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  caddy-data:

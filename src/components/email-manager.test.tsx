@@ -318,7 +318,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       for (const address of ["ada.lovelace@std.yildiz.edu.tr", "Ada@YILDIZ.edu.tr"]) {
         const form = await sendCode(address);
-        expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.");
+        expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
         expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
       }
       expect(api.of("change")).toHaveLength(0);
@@ -352,11 +352,11 @@ describe("EmailManager", () => {
     it("puts the SPI's school-domain refusal on the address field", async () => {
       mockApi({
         email: [{ body: payload() }],
-        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.", field: "address" } }],
+        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.", field: "address" } }],
       });
       render(<EmailManager />);
       const form = await sendCode("ada@example.com");
-      expect(await within(form).findByText("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.")).toBeInTheDocument();
+      expect(await within(form).findByText("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.")).toBeInTheDocument();
       expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
       expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
@@ -519,7 +519,7 @@ describe("EmailManager", () => {
       const api = mockApi({
         email: [{ body: payload() }],
         pending: [waiting("ada.lovelace@yildiz.edu.tr", 4)],
-        confirm: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.", field: "address" } }],
+        confirm: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.", field: "address" } }],
       });
       render(<EmailManager />);
       enterCode(await codeForm(), "123456");
@@ -529,11 +529,11 @@ describe("EmailManager", () => {
       const input = within(form).getByLabelText("E-posta adresi");
       expect(input).toHaveValue("ada.lovelace@yildiz.edu.tr");
       expect(input).toHaveAttribute("aria-invalid", "true");
-      expect(within(form).getByRole("alert")).toHaveTextContent("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.");
+      expect(within(form).getByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
       await waitFor(() => expect(input).toHaveFocus());
 
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi mezun olunca kapanabilir;");
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz.");
       expect(api.of("change")).toHaveLength(0);
     });
 
@@ -698,6 +698,30 @@ describe("EmailManager", () => {
       expect(screen.queryByText("ada@example.com", { selector: "strong" })).not.toBeInTheDocument();
       expect(within(screen.getByRole("group", { name: "Birincil e-posta" })).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
     });
+
+    it("mails a code to a personal address that was never proven instead of calling it already on the account", async () => {
+      const unproven = { personalEmail: "ada@example.com", personalEmailVerified: false };
+      const api = mockApi({
+        email: [{ body: payload(unproven) }, { body: payload(withPersonal) }],
+        change: [challenge, codeSent],
+        confirm: [done],
+      });
+      render(<EmailManager />);
+      expect(await screen.findByText("Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.")).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Değiştir" }));
+      const form = await screen.findByRole("form", { name: "Kişisel e-postayı değiştir" });
+
+      fireEvent.change(within(form).getByLabelText("Yeni e-posta adresi"), { target: { value: " ADA@example.com " } });
+      fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
+      const code = await codeForm();
+      expect(api.of("change")[1]!.body).toEqual({ address: "ada@example.com" });
+      expect(within(code).queryByText(/yerine bu adres kişisel e-postan olur/)).not.toBeInTheDocument();
+      enterCode(code, "123456");
+
+      await findNotice("ada@example.com doğrulandı.");
+      expect(screen.queryByText(/ile artık giriş yapamazsın/)).not.toBeInTheDocument();
+      expect(await screen.findByText("Kodla doğrulandı.")).toBeInTheDocument();
+    });
   });
 
   // A1c: a primary set before v2 that is neither the school nor a personal address.
@@ -791,7 +815,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const prove = await screen.findByRole("button", { name: "ada@yildiz.edu.tr — Kodla doğrula" });
       expect(prove).toBeDisabled();
-      expect(prove).toHaveAccessibleDescription("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.");
+      expect(prove).toHaveAccessibleDescription("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
       expect(screen.queryByText(/Bu adrese gelen 6 haneli kodu girersen/)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Başka bir adres ekle" })).toBeEnabled();
       expect(api.of("change")).toHaveLength(0);
@@ -821,13 +845,13 @@ describe("EmailManager", () => {
     it("puts the SPI's school-domain refusal in the proof panel", async () => {
       mockApi({
         email: [{ body: payload(legacy) }],
-        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.", field: "address" } }],
+        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.", field: "address" } }],
       });
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@hotmail.com — Kodla doğrula" }));
       const start = await screen.findByRole("form", { name: "Birincil adresini doğrula" });
       fireEvent.click(within(start).getByRole("button", { name: "Kod gönder" }));
-      expect(await within(start).findByRole("alert")).toHaveTextContent("Okul adresi mezun olunca kapanabilir; okul dışı bir adres gir.");
+      expect(await within(start).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
       expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
 
