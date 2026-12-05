@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OverviewPage from "@/app/(account)/page";
 import PermissionsPage from "@/app/(account)/permissions/page";
+import PersonalInfoPage from "@/app/(account)/personal-info/page";
 import { loadPermissions } from "@/server/permissions/page-data";
 import type { PermissionsPageData } from "@/server/permissions/page-data";
 
@@ -15,7 +16,7 @@ const pageData = vi.hoisted(() => ({
         lastName: "Lovelace",
         email: "ada@example.invalid",
         emailVerified: true,
-        attributes: { schoolEmail: null, personalEmail: null, skyNumber: "24017", department: "Matematik", university: null },
+        attributes: { schoolEmail: null, personalEmail: null, clubEmail: null as string | null, skyNumber: "24017", department: "Matematik", university: null },
         attributeMetadata: [],
       },
       authentication: { passwordConfigured: true, otpConfigured: false, passkeyCount: 1 },
@@ -209,6 +210,24 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByText("Matematik")).toBeInTheDocument();
   });
 
+  it("lists the Club e-mail among the e-mails only when the person holds one", async () => {
+    render(await PersonalInfoPage());
+    expect(within(screen.getByRole("region", { name: "E-posta" })).queryByText("Kulüp e-postası")).not.toBeInTheDocument();
+    cleanup();
+
+    const attributes = pageData.overview.value.profile.attributes;
+    pageData.overview.value.profile.attributes = { ...attributes, clubEmail: "ada.lovelace@yildizskylab.com" };
+    try {
+      render(await PersonalInfoPage());
+      const emails = screen.getByRole("region", { name: "E-posta" });
+      const row = within(emails).getByRole("link", { name: /Kulüp e-postası/ });
+      expect(row).toHaveAttribute("href", "/email");
+      expect(row).toHaveTextContent("ada.lovelace@yildizskylab.com");
+    } finally {
+      pageData.overview.value.profile.attributes = attributes;
+    }
+  });
+
   it("renders teams, privilege level and application permissions in human language", async () => {
     vi.mocked(loadPermissions).mockResolvedValue(permissionsFixture);
     render(await PermissionsPage());
@@ -283,6 +302,9 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByText("Henüz bir takımda değilsin")).toBeInTheDocument();
     expect(screen.getByText("Üye")).toBeInTheDocument();
     expect(screen.getByText("Uygulama yetkisi tanımlı değil")).toBeInTheDocument();
+    // Both empty sections keep the card frame of the rows they stand in for.
+    expect(screen.getByText("Henüz bir takımda değilsin").closest(".settings-group")).not.toBeNull();
+    expect(screen.getByText("Uygulama yetkisi tanımlı değil").closest(".settings-group")).not.toBeNull();
     expect(screen.queryByText("Rol kodları")).not.toBeInTheDocument();
     expect(screen.getByText("Grup yolları")).not.toBeVisible();
   });

@@ -10,7 +10,8 @@ export const metadata = { title: route.documentTitle };
 
 /**
  * Kişisel bilgiler: the identity, the e-mails and the club profile, each row leading to its page.
- * When the profile cannot be read the rows still lead there, without their values.
+ * When the profile cannot be read the rows still lead there, without their values. The Club e-mail
+ * (read-only, SkyMail gives it) has a row only when the person holds one.
  */
 export default async function PersonalInfoPage() {
   const data = await loadOverview();
@@ -30,6 +31,9 @@ export default async function PersonalInfoPage() {
       <SectionCard id="personal-email" title="E-posta">
         <SectionRow href="/email" label="Okul e-postası" value={value(school, "Yok")} />
         <SectionRow href="/email" label="Kişisel e-posta" value={value(profile?.attributes.personalEmail, "Eklenmedi")} />
+        {profile?.attributes.clubEmail ? (
+          <SectionRow href="/email" label="Kulüp e-postası" value={profile.attributes.clubEmail} />
+        ) : null}
         <SectionRow href="/email" label="Birincil e-posta" value={value(profile?.email, "Yok")} />
       </SectionCard>
       <SectionCard id="personal-club" title="Kulüp profili">
