@@ -63,6 +63,37 @@ describe("security proxy", () => {
     }
   });
 
+  it("lets forms post only to this origin and the Keycloak origin of OIDC_ISSUER", async () => {
+    vi.stubEnv("OIDC_ISSUER", "https://sso.sandbox.example/realms/e-skylab");
+    vi.resetModules();
+    try {
+      const { proxy: configuredProxy } = await import("@/proxy");
+      const policy = configuredProxy(new NextRequest("https://my.yildizskylab.com/security", {
+        headers: { cookie: "__Host-sky-account=opaque-session" },
+      })).headers.get("content-security-policy");
+      expect(policy).toContain("form-action 'self' https://sso.sandbox.example;");
+      expect(policy).not.toContain("e.yildizskylab.com");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
+  it("keeps the production Keycloak origin in form-action when OIDC_ISSUER is unset", async () => {
+    vi.stubEnv("OIDC_ISSUER", "");
+    vi.resetModules();
+    try {
+      const { proxy: configuredProxy } = await import("@/proxy");
+      const policy = configuredProxy(new NextRequest("https://my.yildizskylab.com/security", {
+        headers: { cookie: "__Host-sky-account=opaque-session" },
+      })).headers.get("content-security-policy");
+      expect(policy).toContain("form-action 'self' https://e.yildizskylab.com;");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("optimistically redirects a protected page without a session cookie", () => {
     const response = proxy(new NextRequest("https://my.yildizskylab.com/security"));
 

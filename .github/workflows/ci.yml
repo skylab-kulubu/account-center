@@ -5,7 +5,7 @@ name: CI
 #   pull requests into anything but main whose tree main has not tested, and pull requests into main
 #   labelled full-ci (the label is read when the PR is opened or pushed to). Every job runs.
 # - fast: pull requests into main. Each job runs only when the paths it reads changed (scope); the
-#   browser tests run in four parallel shards.
+#   browser tests run in four parallel shards. A change only to docs/, examples/ or *.md runs none.
 # - tested: the push to production and pull requests into production whose tree a push to main has
 #   already tested green (production is a squash of main, so the tree is compared, not the commit).
 #   No test runs again and the image is not rebuilt: the main image of that tree is promoted to the
@@ -86,9 +86,11 @@ jobs:
                 echo "$head_sha $run_id"
                 return 0
               fi
+              # Success is filtered with jq, not the API's status= filter: that list leaves some green runs out
+              # for hours (2026-12-04: a tested main run was missing, so a production push rebuilt instead of promoting).
             done < <(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-              -f branch=main -f event=push -f status=success -f per_page=50 \
-              --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+              -f branch=main -f event=push -f per_page=50 \
+              --jq '.workflow_runs[] | select(.status == "completed" and .conclusion == "success") | "\(.id) \(.head_sha)"')
             return 1
           }
 
@@ -116,7 +118,7 @@ jobs:
           while IFS= read -r path; do
             case $path in
               .github/*) code=true e2e=true migrations=true docker=true ;;
-              docs/* | *.md) ;;
+              docs/* | examples/* | *.md) ;;
               Dockerfile | .dockerignore) docker=true ;;
               migrations/* | scripts/migrate.mjs | scripts/database-error.mjs | package.json | pnpm-lock.yaml | pnpm-workspace.yaml)
                 code=true e2e=true migrations=true docker=true ;;
