@@ -807,9 +807,18 @@ test("malformed gate state returns retryable 503 without touching the session", 
 
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
 
+/** A session whose token core accepts (audience `core`), as the club-profile tests seed it. */
+async function installCoreSession(context: BrowserContext, label: string) {
+  const fixture = await seedAuthenticatedSession(label, { contractToken: true });
+  await context.addCookies([
+    { name: sessionCookieName, value: fixture.handle, url: baseUrl, httpOnly: true, secure: true, sameSite: "Lax" },
+  ]);
+  return fixture;
+}
+
 test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens them too", async ({ context, page, playwright }, testInfo) => {
   test.skip(testInfo.project.name === "reduced-motion", "desktop and mobile layouts");
-  const fixture = await installAuthenticatedSession(context, `launcher-${testInfo.project.name}-${testInfo.retry}`);
+  const fixture = await installCoreSession(context, `launcher-${testInfo.project.name}-${testInfo.retry}`);
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
   const errors = failOnPageErrors(page);
   try {
@@ -852,7 +861,7 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
 
 test("without core's list the brand stays the plain link home and Uygulamalar has no open card", async ({ context, page, playwright }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
-  const fixture = await installAuthenticatedSession(context, `launcher-down-${testInfo.retry}`);
+  const fixture = await installCoreSession(context, `launcher-down-${testInfo.retry}`);
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
   try {
     await inspector.put(`${mockCoreUrl}/__e2e/shell/${encodeURIComponent(fixture.subject)}`, { data: { status: 503 } });
