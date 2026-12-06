@@ -229,10 +229,16 @@ function resolveApplication(clientId: string, roles: readonly string[]): Resolve
 /**
  * `cms:access` is a composite of the same client's `content:read` and `content:write`
  * (e-skylab-keycloak config/inscribed-cms-roles.sh), so an editor would see all three; the two
- * it contains are left out of the rows (their codes stay in the technical details).
+ * it contains are left out of the rows (their codes stay in the technical details). Only when the
+ * client's catalog labels `cms:access`: otherwise the editor role has no row of its own and the
+ * content rows are the only place the access shows.
  */
-function impliedByEditorRole(code: string, held: ReadonlySet<string>) {
-  return held.has("cms:access") && (code === "content:read" || code === "content:write");
+function impliedByEditorRole(
+  code: string,
+  held: ReadonlySet<string>,
+  roles: Readonly<Record<string, PermissionLabel>>,
+) {
+  return "cms:access" in roles && held.has("cms:access") && (code === "content:read" || code === "content:write");
 }
 
 function interpretAuthorization(authorization: SkyAuthorization) {
@@ -257,7 +263,7 @@ function interpretAuthorization(authorization: SkyAuthorization) {
     name: resolved.name,
     description: resolved.description,
     permissions: Object.entries(resolved.roles)
-      .filter(([code]) => held.has(code) && !impliedByEditorRole(code, held))
+      .filter(([code]) => held.has(code) && !impliedByEditorRole(code, held, resolved.roles))
       .map(([code, { label, description }]) => ({ code, label, description })),
     unlabelledCount: unlabelled,
   }));

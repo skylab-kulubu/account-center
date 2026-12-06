@@ -235,6 +235,17 @@ describe("Permissions view model", () => {
       ]);
     });
 
+    it("keeps content rows when the client's catalog does not label cms:access", () => {
+      const model = buildPermissionsViewModel({
+        groups: [],
+        authorization: { admin: ["cms:access", "content:read", "content:write"] },
+      });
+      expect(model.applications).toHaveLength(1);
+      expect(model.applications[0]).toMatchObject({ clientId: "admin", unlabelledCount: 1 });
+      expect(model.applications[0]?.permissions.map(({ code }) => code)).toEqual(["content:read", "content:write"]);
+      expect(model.technical.roles.map(({ code }) => code)).toEqual(["cms:access", "content:read", "content:write"]);
+    });
+
     it("shows SkyMail, YıldızPlace and SkyCloud with every role a person can hold", () => {
       const model = buildPermissionsViewModel({
         groups: [],
