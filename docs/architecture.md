@@ -13,7 +13,7 @@ Account Center, `my.yildizskylab.com` üzerinde çalışan ayrı bir Next.js (Ap
 | Keycloak (OIDC) | Giriş, token yenileme, çıkış, backchannel logout | [Keycloak sözleşmesi](keycloak-26.7.4-contract.md) |
 | Keycloak Account REST | Kişinin kendi profil metaverisi, oturumları, grupları (salt okuma; oturum silme) | `src/server/keycloak-account` |
 | sky-account SPI | Ad, kullanıcı adı, e-posta, parola, TOTP, passkey, Sudo token'ı | `src/server/sky-account`, [sky-account-api.md](sky-account-api.md) |
-| core API | Kulüp profili (`/v1/users/me`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri (`/v1/users/me/communication-preferences`), tanıtım izni ve ekip sayfası itirazı (`/v1/users/me/consents`) ve hesap silme komutu | `src/server/core`, `src/server/skypass-wallet`, `src/server/communication-preferences`, `src/server/promotional-consent`, `src/server/team-page-consent`, `src/server/account-deletion` |
+| core API | Kulüp profili (`/v1/users/me`), uygulama başlatıcı (`/v1/users/me/shell`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri (`/v1/users/me/communication-preferences`), tanıtım izni ve ekip sayfası itirazı (`/v1/users/me/consents`) ve hesap silme komutu | `src/server/core`, `src/server/account-shell`, `src/server/skypass-wallet`, `src/server/communication-preferences`, `src/server/promotional-consent`, `src/server/team-page-consent`, `src/server/account-deletion` |
 | PostgreSQL | Şifreli oturum ve token kayıtları, OIDC transaction'ları, JTI replay, hız sınırı, silme niyetleri | `migrations/`, `src/server/*/postgres-repository*.ts` |
 | Redis | Platform çapındaki hesap erişim engeli (salt okuma) | `src/server/access-gate` |
 

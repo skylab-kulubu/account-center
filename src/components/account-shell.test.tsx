@@ -1,7 +1,8 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountShell, SESSION_REFRESH_INTERVAL_MS } from "@/components/account-shell";
+import { LAUNCHER_LABEL, ShellBrand } from "@/components/shell-brand";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/security",
@@ -196,5 +197,78 @@ describe("AccountShell inbox badge", () => {
     render(<AccountShell inboxEnabled logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>);
     await act(async () => {});
     expect(sideNav().getByRole("link", { name: "Bildirimler" }).querySelector(".shell-nav__badge")).toBeNull();
+  });
+});
+
+describe("AccountShell app launcher", () => {
+  const APP = {
+    admin: { id: "admin", name: "Yönetim", description: "Üyeler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" },
+    mail: { id: "mail", name: "Mail", description: "Kulüp e-postası", icon: "mail", url: "https://mail.yildizskylab.com" },
+    account: { id: "account", name: "Hesap merkezi", description: "Profil, giriş ve güvenlik", icon: "circle-user", url: "https://my.yildizskylab.com" },
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  function shellWith(apps: Parameters<typeof ShellBrand>[0]["apps"]) {
+    return render(
+      <AccountShell logoutCsrfToken="csrf-value" brand={<ShellBrand apps={apps} />}>
+        <p>İçerik</p>
+      </AccountShell>,
+    );
+  }
+
+  it("keeps the plain brand link home without core's list, or with Account Center alone", () => {
+    for (const apps of [undefined, [], [APP.account]]) {
+      const { unmount } = shellWith(apps);
+      const banner = within(screen.getByRole("banner"));
+      expect(banner.getByRole("link", { name: "Hesap, ana sayfa" })).toHaveAttribute("href", "/");
+      expect(banner.queryByRole("button", { name: LAUNCHER_LABEL })).toBeNull();
+      unmount();
+    }
+    // The shell without a brand slot draws the same plain brand
+    render(<AccountShell logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>);
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Hesap, ana sayfa" })).toBeInTheDocument();
+  });
+
+  it("opens the other apps from the brand, Hesap merkezi ticked and in its catalog place", async () => {
+    shellWith([APP.admin, APP.mail]);
+    const banner = within(screen.getByRole("banner"));
+    expect(banner.queryByRole("link", { name: "Hesap, ana sayfa" })).toBeNull();
+    const trigger = banner.getByRole("button", { name: LAUNCHER_LABEL });
+    expect(trigger).toHaveTextContent("SKY LAB");
+    expect(trigger).toHaveTextContent("Hesap");
+    // The account button's name starts with "Hesap"; the launcher's must not
+    expect(trigger.getAttribute("aria-label")).not.toMatch(/^Hesap/);
+
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole("menu", { name: LAUNCHER_LABEL });
+    const rows = within(menu).getAllByRole("menuitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "YönetimÜyeler ve etkinlikler",
+      "MailKulüp e-postası",
+      "Hesap merkeziProfil, giriş ve güvenlik",
+    ]);
+    expect(rows[0]).toHaveAttribute("href", "https://admin.yildizskylab.com");
+    expect(rows[1]).toHaveAttribute("href", "https://mail.yildizskylab.com");
+    // The current app is ticked, not a link
+    expect(rows[2]).not.toHaveAttribute("href");
+    expect(rows[2]!.querySelectorAll("svg")).toHaveLength(2);
+    expect(rows[0]!.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("draws the name's first letter for an icon it does not know", async () => {
+    shellWith([{ id: "place", name: "Place", url: "https://place.example" }]);
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: LAUNCHER_LABEL }));
+    const menu = await screen.findByRole("menu", { name: LAUNCHER_LABEL });
+    const place = within(menu).getByRole("menuitem", { name: "Place" });
+    expect(place.querySelector("svg")).toBeNull();
+    expect(place).toHaveTextContent("PPlace");
   });
 });
