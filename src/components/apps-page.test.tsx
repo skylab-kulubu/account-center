@@ -1,9 +1,16 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppsPage from "@/app/(account)/apps/page";
+import { loadShellApps } from "@/server/account-shell/apps";
 import type { ShellApp } from "@/lib/shell-apps";
 
-const state = vi.hoisted(() => ({ apps: [] as ShellApp[] }));
+const state = vi.hoisted(() => ({ apps: [] as ShellApp[], embed: undefined as string | undefined }));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (name === "__Host-sky-account-embed" && state.embed ? { value: state.embed } : undefined),
+  }),
+}));
 
 vi.mock("@/server/account-shell/apps", () => ({ loadShellApps: vi.fn(async () => state.apps) }));
 vi.mock("@/server/permissions/page-data", () => ({ loadPermissions: vi.fn(async () => ({ ok: false })) }));
@@ -21,6 +28,8 @@ describe("Uygulamalar page", () => {
   afterEach(() => {
     cleanup();
     state.apps = [];
+    state.embed = undefined;
+    vi.mocked(loadShellApps).mockClear();
   });
 
   it("opens every other app the person may open, as Microsoft My Apps", async () => {
@@ -50,5 +59,14 @@ describe("Uygulamalar page", () => {
       expect(screen.getByRole("region", { name: "Yetkiler" })).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("leaves the card out inside SkyApp's WebView, and does not ask core", async () => {
+    state.apps = [APP.admin, APP.mail, APP.account];
+    state.embed = "skyapp";
+    render(await AppsPage());
+    expect(screen.queryByRole("region", { name: "Uygulamaları aç" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Yetkiler" })).toBeInTheDocument();
+    expect(loadShellApps).not.toHaveBeenCalled();
   });
 });
