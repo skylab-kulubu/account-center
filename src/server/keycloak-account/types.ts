@@ -24,6 +24,7 @@ export type ProfileAttributeMetadata = {
 export type ProfileAttributeName =
   | "schoolEmail"
   | "personalEmail"
+  | "clubEmail"
   | "skyNumber"
   | "department"
   | "university";
