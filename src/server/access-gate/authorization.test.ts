@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountAccessAuthorizer } from "@/server/access-gate/authorization";
+import { spyOnLog } from "@/test/log-capture";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -10,7 +11,7 @@ afterEach(() => {
 describe("AccountAccessAuthorizer", () => {
   it("revokes every local subject session before returning blocked", async () => {
     const revokeSubject = vi.fn().mockResolvedValue(3);
-    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warning = spyOnLog("warn");
     const authorizer = new AccountAccessAuthorizer(
       { decide: async () => "blocked", ready: async () => true },
       { revokeSubject },
@@ -24,7 +25,7 @@ describe("AccountAccessAuthorizer", () => {
   });
 
   it("fails closed when blocked-session cleanup cannot be confirmed", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    spyOnLog("warn");
     const authorizer = new AccountAccessAuthorizer(
       { decide: async () => "blocked", ready: async () => true },
       { revokeSubject: async () => { throw new Error("database unavailable"); } },

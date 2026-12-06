@@ -10,6 +10,7 @@ import { POST as SEEN_ALL } from "@/app/api/account/inbox/seen-all/route";
 import type { InboxPage } from "@/lib/inbox";
 import { AccountReauthenticationRequiredError } from "@/server/keycloak-account/service";
 import { SkyNotifyInboxError } from "@/server/skynotify/inbox-client";
+import { spyOnLog } from "@/test/log-capture";
 
 const mocks = vi.hoisted(() => ({
   authenticate: vi.fn(),
@@ -88,7 +89,7 @@ describe("inbox BFF routes", () => {
     mocks.counts.mockResolvedValue({ unseen: 1, unread: 1 });
     mocks.mark.mockResolvedValue({ ...item, readAt: "2026-10-25T10:00:00Z" });
     mocks.markAll.mockResolvedValue(1);
-    vi.spyOn(console, "info").mockImplementation(() => {});
+    spyOnLog("info");
   });
 
   afterEach(() => vi.restoreAllMocks());

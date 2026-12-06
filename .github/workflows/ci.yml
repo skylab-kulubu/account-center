@@ -120,7 +120,7 @@ jobs:
               .github/*) code=true e2e=true migrations=true docker=true ;;
               docs/* | examples/* | *.md) ;;
               Dockerfile | .dockerignore) docker=true ;;
-              migrations/* | scripts/migrate.mjs | scripts/database-error.mjs | package.json | pnpm-lock.yaml | pnpm-workspace.yaml)
+              migrations/* | scripts/migrate.mjs | scripts/database-error.mjs | scripts/json-log.mjs | package.json | pnpm-lock.yaml | pnpm-workspace.yaml)
                 code=true e2e=true migrations=true docker=true ;;
               next.config.ts | scripts/start.mjs | scripts/validate-env.mjs | scripts/prune-auth.mjs)
                 code=true e2e=true docker=true ;;

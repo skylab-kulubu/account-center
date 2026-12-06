@@ -10,7 +10,8 @@ import assert from "node:assert/strict";
  * - `/.well-known/assetlinks.json` is briefly cacheable JSON, never a
  *   redirect to the login page;
  * - an unconfigured `/.well-known/apple-app-site-association` is a 404, not
- *   a redirect.
+ *   a redirect;
+ * - every answer, a route handler's included, carries an `X-Request-Id`.
  */
 const originValue = process.env.EDGE_PATHS_TEST_ORIGIN?.trim();
 if (!originValue) throw new Error("EDGE_PATHS_TEST_ORIGIN is required.");
@@ -88,4 +89,21 @@ for (const path of ["/.well-known/apple-app-site-association", "/.well-known/unk
   const response = await request("GET", path);
   assert.equal(response.status, 404, path);
   assert.equal(response.headers.get("location"), null, path);
+}
+
+// Every answer carries a request ID (`src/proxy.ts`): a well-formed incoming
+// one is echoed, anything else is replaced, route handlers included.
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+for (const path of ["/api/health", "/security", "/internal/v1/x"]) {
+  const kept = await request("GET", path, { "x-request-id": "edge-check.1" });
+  assert.equal(kept.headers.get("x-request-id"), "edge-check.1", `${path} keeps the incoming request ID`);
+  await kept.arrayBuffer();
+
+  const replaced = await request("GET", path, { "x-request-id": "bad id" });
+  assert.match(replaced.headers.get("x-request-id") ?? "", uuid, `${path} replaces a malformed request ID`);
+  await replaced.arrayBuffer();
+
+  const generated = await request("GET", path);
+  assert.match(generated.headers.get("x-request-id") ?? "", uuid, `${path} generates a request ID`);
+  await generated.arrayBuffer();
 }

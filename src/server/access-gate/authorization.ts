@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { AccountAccessDecision, AccountAccessGate } from "@/server/access-gate/gate";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
+import { log } from "@/server/observability/log";
 
 type SubjectSessionRevoker = {
   revokeSubject(subject: string): Promise<number>;
@@ -39,13 +40,11 @@ export class AccountAccessAuthorizer {
   }
 
   private log(requestId: string, decision: AccountAccessDecision) {
-    const entry = JSON.stringify({
+    log(decision === "active" ? "info" : "warn", "account_access_gate", {
       event: "account_access_gate",
-      requestId,
+      request_id: requestId,
       decision,
     });
-    if (decision === "active") console.info(entry);
-    else console.warn(entry);
   }
 }
 

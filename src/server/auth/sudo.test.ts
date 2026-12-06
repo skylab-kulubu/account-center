@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AesGcmSecretCipher } from "@/server/auth/crypto";
 import type { StoredSudo, SudoRepository } from "@/server/auth/repositories";
 import {
@@ -10,6 +10,7 @@ import {
   SudoSessionInactiveError,
   SudoVault,
 } from "@/server/auth/sudo";
+import { spyOnLog } from "@/test/log-capture";
 
 const sessionId = "11111111-1111-4111-8111-111111111111";
 const otherSessionId = "22222222-2222-4222-8222-222222222222";
@@ -234,7 +235,7 @@ describe("SudoVault", () => {
 
   it("discards unreadable material and asks for a fresh proof", async () => {
     const { vault, repository, cipher } = fixture();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = spyOnLog("warn");
     repository.entries.set(sessionId, {
       ciphertext: "{\"v\":1,\"kid\":\"other-key\",\"iv\":\"AA\",\"ciphertext\":\"AA\",\"tag\":\"AA\"}",
       expiresAt: new Date("2026-09-21T13:15:18.000Z"),

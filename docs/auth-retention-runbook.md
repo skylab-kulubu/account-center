@@ -30,13 +30,13 @@ Komut PostgreSQL transaction-scoped advisory lock alır. Önceki job hâlâ çal
 
 ## İzleme
 
-Başarılı çalışmada yalnız aşağıdaki alanlar loglanır:
+Başarılı çalışmada stdout'a tek bir JSON satırı yazılır; ortak alanlardan (`time`, `level`, `msg`, `service`) sonra yalnız aşağıdaki sayılar gelir:
 
 ```json
-{"event":"auth_prune_completed","deletedTransactions":0,"deletedSessions":0,"deletedLogoutReplays":0,"deletedRateLimits":0,"deletedActionResults":0,"deletedDeletionIntents":0,"scrubbedDeletionRecovery":0,"scrubbedSudoProofs":0}
+{"time":"2026-12-07T10:00:00.000Z","level":"info","msg":"auth_prune_completed","service":"account-center","event":"auth_prune_completed","deletedTransactions":0,"deletedSessions":0,"deletedLogoutReplays":0,"deletedRateLimits":0,"deletedActionResults":0,"deletedDeletionIntents":0,"deletedNoticeDismissals":0,"scrubbedDeletionRecovery":0,"scrubbedSudoProofs":0}
 ```
 
-Loglarda token, cookie, state, subject veya PII bulunmaz. `auth_prune_failed` için alert oluşturulmalı; tek bir saatlik hata veri erişimini etkilemez fakat sonraki başarılı koşuya kadar retention uzar. 24 saat boyunca başarılı koşu görülmezse nöbetçiye bildirilmelidir.
+Loglarda token, cookie, state, subject veya PII bulunmaz. `auth_prune_failed` (`level` `error`) için alert oluşturulmalı; tek bir saatlik hata veri erişimini etkilemez fakat sonraki başarılı koşuya kadar retention uzar. 24 saat boyunca başarılı koşu görülmezse nöbetçiye bildirilmelidir.
 
 ## Doğrulama ve geri dönüş
 

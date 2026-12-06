@@ -7,6 +7,7 @@ import { AccountAccessTokenContractError } from "@/server/keycloak-account/acces
 import { KeycloakAccountContractError } from "@/server/keycloak-account/schema";
 import { AccountReadService, AccountReauthenticationRequiredError } from "@/server/keycloak-account/service";
 import type { AccountProfile, KeycloakAccountReadAdapter } from "@/server/keycloak-account/types";
+import { spyOnLog } from "@/test/log-capture";
 
 const now = new Date("2026-09-20T12:00:00Z");
 const issuer = new URL("https://e.yildizskylab.com/realms/e-skylab");
@@ -193,7 +194,7 @@ describe("AccountReadService", () => {
   });
 
   it("sends a stored token with an overbroad or malformed audience, including the pre-K2 account-only set, back to login before any Account REST request", async () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const info = spyOnLog("info");
     for (const aud of ["account", ["account"], ["core"], ["account", "account"], ["account", "core", "skyforms"]]) {
       const { service, adapter, oidc } = fixture(tokenSet(jwt({ aud })));
       await expect(service.profile(session)).rejects.toBeInstanceOf(AccountReauthenticationRequiredError);

@@ -390,3 +390,75 @@ describe("automatic login", () => {
     expect(unstable_doesMiddlewareMatch({ config, url, headers })).toBe(true);
   });
 });
+
+describe("request ID", () => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const session = { cookie: "__Host-sky-account=opaque-session" };
+
+  function run(path: string, headers: Record<string, string> = {}, method = "GET") {
+    return proxy(new NextRequest(`https://my.yildizskylab.com${path}`, { method, headers }));
+  }
+
+  it.each([
+    ["a page", "/security", session],
+    ["a login redirect", "/sessions", {}],
+    ["the automatic login hop", "/login?returnTo=%2Fsessions", {}],
+    ["an /internal 404", "/internal/v1/x", {}],
+    ["a route handler", "/api/account/security", session],
+  ])("keeps a well-formed incoming ID on %s and hands it on", (_label, path, headers) => {
+    const response = run(path, { ...headers, "x-request-id": "edge-req.1_a" });
+
+    expect(response.headers.get("x-request-id")).toBe("edge-req.1_a");
+    if (response.headers.get("x-middleware-next") === "1") {
+      expect(response.headers.get("x-middleware-request-x-request-id")).toBe("edge-req.1_a");
+    }
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["malformed", "req 1\"}"],
+    ["too long", "x".repeat(129)],
+  ])("replaces a %s ID with a fresh one, the same on the request and the response", (_label, value) => {
+    const response = run("/api/account/security", value === undefined ? session : { ...session, "x-request-id": value });
+    const id = response.headers.get("x-request-id");
+
+    expect(id).toMatch(uuid);
+    expect(response.headers.get("x-middleware-request-x-request-id")).toBe(id);
+    expect(run("/api/account/security", session).headers.get("x-request-id")).not.toBe(id);
+  });
+
+  it("lets route handlers through untouched: no login redirect, no page policy", () => {
+    for (const [method, path] of [
+      ["GET", "/api/health"],
+      ["GET", "/api/account/security"],
+      ["POST", "/api/auth/backchannel-logout"],
+      ["POST", "/api/account/club-profile/picture"],
+    ] as const) {
+      const response = run(path, {}, method);
+
+      expect(response.headers.get("x-middleware-next"), path).toBe("1");
+      expect(response.headers.get("location"), path).toBeNull();
+      expect(response.headers.get("content-security-policy"), path).toBeNull();
+      expect(response.headers.get("x-middleware-request-x-nonce"), path).toBeNull();
+    }
+  });
+
+  it("gives the page the ID next to its nonce", () => {
+    const response = run("/security", { ...session, "x-request-id": "req-7" });
+
+    expect(response.headers.get("x-middleware-request-x-request-id")).toBe("req-7");
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBeTruthy();
+  });
+
+  it.each([
+    ["/api/health", {}],
+    ["/api/account/sessions", { "next-router-prefetch": "1" }],
+    ["/api", {}],
+  ])("runs for %s (%o)", (url, headers) => {
+    expect(unstable_doesMiddlewareMatch({ config, url, headers })).toBe(true);
+  });
+
+  it.each(["/_next/static/chunks/app.js", "/favicon.ico", "/skylab.svg"])("still skips the static file %s", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+  });
+});
