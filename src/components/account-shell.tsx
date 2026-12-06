@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { EnvironmentBadge, EnvironmentStrip } from "@/components/environment-strip";
 import { SIGN_OUT_FORM_ID } from "@/components/account-menu";
-import { SkyLabMark } from "@/components/skylab-mark";
+import { ShellBrand } from "@/components/shell-brand";
 import { accountSections, matchAccountRoute } from "@/config/account-routes";
 import type { AccountSectionPath } from "@/config/account-routes";
 import { INBOX_SEEN_EVENT } from "@/lib/inbox";
@@ -89,7 +89,8 @@ function SectionLink({
 /**
  * Account Center's frame, as in Google Account and Microsoft My Account. The top bar is the one
  * every SKY LAB product draws: the mark and the product name at the top left, the sandbox badge
- * and the account button at the top right. Below it the six sections: a menu at the left on wide
+ * and the account button at the top right. The mark and the name open the club's app launcher
+ * when core lists other apps for the person (`ShellBrand`). Below it the six sections: a menu at the left on wide
  * screens, tabs under the top bar on phones (Google Account's mobile web). Inside SkyApp's
  * WebView, whose own bar carries back, close and the account, the top bar is left out and the
  * tabs stay.
@@ -98,6 +99,7 @@ export function AccountShell({
   children,
   logoutCsrfToken,
   account = null,
+  brand = null,
   embedded = false,
   inboxEnabled = false,
   sandbox = false,
@@ -106,6 +108,8 @@ export function AccountShell({
   logoutCsrfToken: string;
   /** The account button and menu at the top right (`ShellAccount`, streamed in by the layout). */
   account?: ReactNode;
+  /** The mark and the product name at the top left (`ShellBrand`, streamed in by the layout with the apps core lists); the plain brand without it. */
+  brand?: ReactNode;
   /** Opened inside SkyApp's WebView, whose own top bar handles back, close and the account. */
   embedded?: boolean;
   /** SkyNotify is configured (`SKYNOTIFY_API_URL`): Bildirimler is shown and its badge read. */
@@ -160,11 +164,7 @@ export function AccountShell({
 
       {embedded ? null : (
         <header className="shell-bar">
-          <Link className="shell-brand" href="/" aria-label="Hesap, ana sayfa">
-            <SkyLabMark className="shell-brand__mark" size={26} />
-            <span className="shell-brand__name">SKY LAB</span>
-            <span className="shell-brand__product">Hesap</span>
-          </Link>
+          {brand ?? <ShellBrand />}
           <div className="shell-bar__end">
             <EnvironmentBadge sandbox={sandbox} />
             {account}

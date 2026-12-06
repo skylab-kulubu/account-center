@@ -36,8 +36,13 @@ Hazır imaj GHCR'de herkese açıktır; giriş yapmadan çekilir:
 docker pull ghcr.io/skylab-kulubu/account-center:production
 ```
 
+Sürümler SemVer'dir; her yayın bir `vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır (ADR 0103). İmaj şimdilik yalnız linux/amd64.
+
 | Etiket | Anlamı |
 | --- | --- |
+| `vX.Y.Z` | Bir yayın; değişmez (`main`'de test edilmiş imaja eklenir, yeniden derlenmez). İlk yayından sonra görünür. |
+| `vX.Y`, `vX`, `latest` | O dizideki son yayın / son kararlı yayın. |
+| `sha-<sha7>` | Tek bir commit'in imajı. |
 | `production` | `my.yildizskylab.com`'da çalışan sürüm. `main`'de test edilmiş imajın aynısıdır, yeniden derlenmez. |
 | `production-<sha7>` | Belirli bir `production` commit'inin imajı (sabitlemek için). |
 | `main` | `main` dalının bütün testleri geçmiş son imajı; henüz yayınlanmamış işler içerebilir. |
@@ -167,6 +172,7 @@ Menü altı bölümdür (Ana sayfa, Kişisel bilgiler, Güvenlik, Veri ve gizlil
 - **Bildirimler** (`/notifications`): kişinin uygulama içi kutusu (SkyNotify `GET /v1/me/inbox`): yeniden eskiye, okunmamışlar işaretli, tek tek okundu/okunmadı ve arşiv, "Hepsini okundu yap", eski sayfalar imleçle. Sayfa açılınca hepsi görüldü olur ve kenar çubuğundaki görülmemiş sayısı (`counts.unseen`) sıfırlanır. Bağlantı yalnız `yildizskylab.com` ya da alt alan adındaki `https` adresiyse açılır; sky-app'in uygulama içi yolları (`/events/…`) web'de bağlantısız görünür. Bildirimler 90 gün tutulur. SkyNotify token'ı tarayıcıya inmez; `SKYNOTIFY_API_URL` tanımsızsa sayfa kapalı olduğunu söyler.
 - **Kulüp profili** (`/club-profile`): SKY numarası, okul e-postası ve telefon salt okunur; bağlı öğrenci kartı "Kartı kaldır" ile kaldırılır (çip numarası core'da silinir); üniversite, fakülte, bölüm ve LinkedIn bağlantısı düzenlenebilir (YTÜ'ye bağlı kişide ilk üçü YTÜ hesabından gelir ve salt okunurdur); profil fotoğrafı önizlemeyle yüklenir, değiştirilir ya da kaldırılır; ekip sayfalarında görünme tercihi buradadır. Veriler core `/v1/users/me` uçlarından aynı kullanıcı token'ıyla okunur ve yazılır; `CORE_API_URL` tanımsızsa sayfa kapalı olduğunu söyler. Core Google Cüzdan'ı açtıysa (`GET /v1/skypass/wallet`) aynı sayfada SkyPass'i Google'ın "Google Cüzdana ekle" düğmesi ve "Cüzdandan kaldır" çıkar ([mimari](docs/architecture.md#skypass-google-cüzdan)).
 - **Cihazlar** (`/sessions`, Güvenlik altında): açık oturumları görüntüleme, tek tek ya da mevcut cihaz dışında hepsini kapatma.
+- **Uygulama başlatıcı** (üst çubuk ve `/apps`): sol üstteki "SKY LAB | Hesap" kişinin açabildiği öteki SKY LAB uygulamalarını (Yönetim, Forms, Notify, Mail) açan menüdür; Uygulamalar sayfasında aynı liste "Uygulamaları aç" kartında. Liste core `GET /v1/users/me/shell`'den kişinin token'ıyla sunucu tarafında okunur (kişi başına 60 sn önbellek, 2 sn zaman aşımı). Core yanıt vermezse, `CORE_API_URL` tanımsızsa ya da Hesap merkezi tek kalırsa işaret bugünkü gibi ana sayfa bağlantısıdır ve kart görünmez. SkyApp WebView'inde üst çubuk ve kart yoktur, çağrı yapılmaz.
 - **Yetkiler** (`/permissions`, Uygulamalar altında): takımlar, liderlik ve yetki seviyesi (Yönetim, Yönetim Kurulu, Denetim Kurulu) ile uygulama yetkilerinin salt okunur, Türkçe görünümü; ham rol kodları ve grup yolları yalnız katlanmış "Teknik ayrıntılar" bölümündedir, realm rolleri hiç gösterilmez.
 - **Uygulama ayarları** (`/app-preferences`, Uygulamalar altında): uygulamaların core'da kişi başına tuttuğu küçük görünüm ayarlarının özeti (hangi uygulama, kaç anahtar, son değişiklik) ve uygulama başına sıfırlama; değerler görünmez (core `/v1/users/me/app-preferences`, ADR-0081).
 - **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir (ADR-0051). Production'da açıktır (`ACCOUNT_ERASURE_MODE=enforce`); `off` olan kurulumda sayfa kapalı olduğunu söyler.
@@ -217,7 +223,7 @@ Bağımlılık yönü: `src/app` → `src/server` ve `src/components` → `src/l
 | sky-account SPI | Keycloak içindeki kimlik / kimlik bilgisi değişiklikleri ve Sudo token'ı (`${OIDC_ISSUER}/sky-account/v1`) |
 | PostgreSQL | Şifreli token setleri, opak oturumlar ve tek kullanımlık işlemler |
 | Redis | Platform çapındaki hesap erişim engeli için salt okunur güven sınırı |
-| Core API | Kulüp profili (`/v1/users/me`), öğrenci kartı (`/v1/skypass/card-bind`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri, tanıtım izni ve ekip sayfası tercihi (`/v1/users/me/consents`), uygulama ayarları ve silme/anonimleştirme iş akışının koordinasyonu |
+| Core API | Kulüp profili (`/v1/users/me`), uygulama başlatıcı (`/v1/users/me/shell`), öğrenci kartı (`/v1/skypass/card-bind`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri, tanıtım izni ve ekip sayfası tercihi (`/v1/users/me/consents`), uygulama ayarları ve silme/anonimleştirme iş akışının koordinasyonu |
 | SkyNotify API | Bildirim kutusu (`/v1/me/inbox…`) ve ulaşmayan e-posta bilgisi (`/v1/me/email-delivery`) |
 
 Bu yapı ADR-0058'in BFF kalıbıdır (yönetim paneli de `my.`'nin bu desenini izler): tarayıcıda yalnız `Secure`, `HttpOnly`, `SameSite` ve `__Host-` kurallarına uyan opak çerezler bulunur; Keycloak token setleri PostgreSQL'de AES-256-GCM ile şifrelenir. Ayrıntı: [mimari belgesi](docs/architecture.md).
@@ -350,8 +356,9 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 | `browser` | Playwright, dört paralel parça |
 | `migration-compatibility` | Migration'lar PostgreSQL 17 ve 18'de iki kez |
 | `image` | Aday imajın derlenmesi ve smoke testi (migrate, prune, `/api/ready`, kenar yolları, `503` sayfası) |
-| `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main` ve `main-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |
-| `promote` | `production` push'unda `main`'in test edilmiş digest'ini `production` ve `production-<sha7>` etiketlerine kopyalar |
+| `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main`, `main-<sha7>` ve `sha-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |
+| `scan` | Yayınlanan imajı Trivy ile tarar (HIGH, CRITICAL; code scanning'e yazar, kırmaz) |
+| `promote` | `production` push'unda `main`'in test edilmiş digest'ini `production`, `production-<sha7>` ve `sha-<sha7>` etiketlerine kopyalar |
 | `gate` | Seçilen bütün işlerin geçtiğini denetler |
 | `deploy` | `production`'da `gate`'ten sonra Dokploy deploy hook'unu tetikler |
 
@@ -359,6 +366,7 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 - **Dal modeli:** iş `main`'e PR ile girer. Yayın `main` → `production` tek squash commit'idir (`release/production-<tarih>-<konu>` dalı, PR tabanı `production`); `production` squash olduğu için `git log` değil ağaç karşılaştırılır. `main`'de başkasının yayınlanmamış işi varsa yayın hepsini taşır; önce sahiplerine sorulur. Ayrı bir sandbox ortamı yoktur.
 - **İmaj:** `production` push'u yeni imaj derlemez; `main`'de test edilmiş imaj `production` etiketini alır ve Dokploy onu dağıtır. Ağaç `main`'de test edilmemişse (hotfix) aynı push tam kümeyi koşturur ve imajı derleyip yayınlar.
+- **Sürüm:** yayın sihirbazı production'da koşan özeti doğruladıktan sonra `vX.Y.Z` Release'ini açar; [`surum.yml`](.github/workflows/surum.yml) e-skylab'ın ortak iş akışıyla (ADR 0103) aynı imaja `vX.Y.Z` (ve `vX.Y`, `vX`, `latest`) ekler, derlemez. PR başlıkları Conventional Commits biçimindedir ([`pr.yml`](.github/workflows/pr.yml)); not ve sürüm bunlardan hesaplanır. [`tarama.yml`](.github/workflows/tarama.yml) `production` ve `latest`'i haftada bir Trivy ile tarar (yalnız rapor).
 - **Migration** deploy'dan önce, üretim imajının içinden çalıştırılır; temizlik işi saatte bir koşar. Ortam değişkenleri Dokploy uygulamasındadır; gizli değerler OpenBao referansıdır (ADR-0049).
 
 Ayrıntılı sıra, doğrulama ve geri dönüş: [rollout-v2.md](docs/rollout-v2.md).
