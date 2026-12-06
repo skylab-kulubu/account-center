@@ -63,8 +63,21 @@ body {
   color: var(--foreground-strong);
 }
 
-.shell-brand:hover {
+.shell-brand:hover,
+.shell-brand[data-popup-open] {
   background: var(--accent);
+}
+
+/* The brand as the app launcher (`ShellBrand`): a button with ⌃⌄, as skylcn-ui's SidebarBrand switcher */
+.shell-brand--launcher {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.shell-brand__chevron {
+  flex-shrink: 0;
+  margin-left: -1px;
+  color: var(--subtle-foreground);
 }
 
 .shell-brand__mark {

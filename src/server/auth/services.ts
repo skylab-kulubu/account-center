@@ -33,6 +33,7 @@ import { CoreAppPreferencesHttpClient } from "@/server/core/app-preferences-clie
 import { CoreCommunicationPreferencesHttpClient } from "@/server/core/communication-preferences-client";
 import { CoreConsentsHttpClient } from "@/server/core/consents-client";
 import { CoreProfileHttpClient } from "@/server/core/profile-client";
+import { CoreShellHttpClient } from "@/server/core/shell-client";
 import { CoreSkyPassWalletHttpClient } from "@/server/core/skypass-wallet-client";
 import { SkyAccountHttpClient } from "@/server/sky-account/client";
 import { SkyNotifyInboxHttpClient } from "@/server/skynotify/inbox-client";
@@ -88,6 +89,7 @@ function createAuthServices() {
     : null;
   const coreConsents = config.coreApiUrl ? new CoreConsentsHttpClient(config.coreApiUrl) : null;
   const coreAppPreferences = config.coreApiUrl ? new CoreAppPreferencesHttpClient(config.coreApiUrl) : null;
+  const coreShell = config.coreApiUrl ? new CoreShellHttpClient(config.coreApiUrl) : null;
   const skynotifyInbox = config.skynotifyApiUrl ? new SkyNotifyInboxHttpClient(config.skynotifyApiUrl) : null;
   const accountDeletion = config.accountErasure.mode === "enforce"
     ? new AccountDeletionOrchestrator(
@@ -115,6 +117,8 @@ function createAuthServices() {
     coreCommunicationPreferences,
     coreConsents,
     coreAppPreferences,
+    /** core `GET /v1/users/me/shell` (the app launcher); `null` when `CORE_API_URL` is unset. */
+    coreShell,
     skynotifyInbox,
     /** The same SkyNotify client, for `GET /v1/me/email-delivery`; `null` when `SKYNOTIFY_API_URL` is unset. */
     skynotifyEmailDelivery: skynotifyInbox,
