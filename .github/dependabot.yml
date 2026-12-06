@@ -1,5 +1,9 @@
 # ADR 0055 / ADR 0064: only @skylab-kulubu/* packages (skylcn-ui), weekly,
-# in one grouped PR. Other dependencies get no version-update PRs.
+# in one grouped PR. Other dependencies get no version-update PRs. The
+# workflows' actions are updated weekly too, in one grouped PR; the shared
+# e-skylab workflows are pinned by commit SHA and their release (# vX.Y.Z), and
+# Dependabot moves such a pin to e-skylab's newest release. PR titles follow
+# Conventional Commits (pr.yml, ADR 0103): build(deps) for npm, ci for actions.
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -12,3 +16,16 @@ updates:
       skylab-kulubu:
         patterns:
           - "@skylab-kulubu/*"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
