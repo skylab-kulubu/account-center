@@ -445,6 +445,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # GitHub artifact attestation of the published digest (promote verifies it, ADR 0105 G24).
+      id-token: write
+      attestations: write
     outputs:
       tag: ${{ steps.publish.outputs.tag }}
     env:
@@ -498,6 +501,7 @@ jobs:
           fi
           echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Record the digest the registry stored
+        id: record
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
@@ -513,7 +517,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/published"
           printf '%s\n' "$digest" > "$RUNNER_TEMP/published/digest"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/published/commit"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+      # SLSA build provenance of the published digest, signed by this workflow (Sigstore) and pushed
+      # to the registry too. promote verifies it before it moves production (ADR 0105 G24).
+      - name: Attest the published image (GitHub artifact attestation)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.record.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
       # promote reads the digest from here, not from the mutable main-<sha7> tag.
       - uses: actions/upload-artifact@v4
         with:
@@ -551,6 +565,8 @@ jobs:
       contents: read
       packages: write
       actions: read
+      # Reads the tested digest's attestation.
+      attestations: read
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -564,6 +580,30 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # ADR 0105 G24: the tested digest must carry this repository's attestation, signed by this
+      # workflow on a GitHub-hosted runner. Otherwise the job fails here: nothing is promoted, nothing
+      # is rebuilt.
+      - name: Verify the tested image's attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNER: ${{ github.repository }}/.github/workflows/ci.yml
+        run: |
+          set -euo pipefail
+          published=$(cat "$RUNNER_TEMP/published/digest")
+          [[ $published =~ ^sha256:[0-9a-f]{64}$ ]]
+          # Three tries for a network error; a failed verification also fails the job after the third.
+          for i in 1 2 3; do
+            if gh attestation verify "oci://$IMAGE@$published" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$SIGNER" \
+              --deny-self-hosted-runners; then
+              echo "Attestation verified: \`$IMAGE@$published\` (signer $SIGNER)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if (( i < 3 )); then sleep 10; fi
+          done
+          echo "$IMAGE@$published has no valid attestation from $GITHUB_REPOSITORY signed by $SIGNER: not promoted, not rebuilt." >&2
+          exit 1
       - name: Promote the tested main image to production
         env:
           TESTED_SHA: ${{ needs.scope.outputs.tested-sha }}
