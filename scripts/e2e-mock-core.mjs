@@ -44,6 +44,12 @@ import { join } from "node:path";
  * `CONTACT_CONSENT_KEY`: every call `503 consents_unavailable`);
  * `GET /__e2e/consents/{sub}` shows the grants and the bodies core received.
  *
+ * The app launcher (`GET /v1/users/me/shell`, core `docs/shell.md`) answers
+ * Account Center alone by default, so the brand stays the plain link it
+ * was. `PUT /__e2e/shell/{sub}` sets `apps` (catalog ids, in the catalog's
+ * order: admin, forms, notify, mail, account) or `status` (core failing:
+ * every call answers it); the calls stay out of the profile `requests`.
+ *
  * The same server also stands in for the realm's sky-account
  * `GET identity` (`tests/fixtures/sky-account-v1-identity.json`, the
  * bearer's own `sub`), which the Sudo mode gate reads to list the person's
@@ -84,6 +90,15 @@ function json(response, status, body) {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));
 }
+
+/** core's config/shell-apps.json, production addresses. */
+const shellCatalog = {
+  admin: { id: "admin", name: "Yönetim", description: "Üyeler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" },
+  forms: { id: "forms", name: "Forms", description: "Formlar ve başvurular", icon: "clipboard-list", url: "https://forms.yildizskylab.com/admin" },
+  notify: { id: "notify", name: "Notify", description: "E-posta ve bildirim gönderimi", icon: "send", url: "https://notify.yildizskylab.com" },
+  mail: { id: "mail", name: "Mail", description: "Kulüp e-postası", icon: "mail", url: "https://mail.yildizskylab.com" },
+  account: { id: "account", name: "Hesap merkezi", description: "Profil, giriş ve güvenlik", icon: "circle-user", url: "https://my.yildizskylab.com" },
+};
 
 function decodeBearer(header, audience = "core") {
   const match = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(header ?? "");
@@ -344,6 +359,16 @@ export function startMockCore({
     if (!state) {
       state = { off: false, items: [], requests: [] };
       consents.set(sub, state);
+    }
+    return state;
+  };
+  /** subject → the launcher's apps (catalog ids) or the status core fails with, and how many calls it got. */
+  const shells = new Map();
+  const shellFor = (sub) => {
+    let state = shells.get(sub);
+    if (!state) {
+      state = { apps: ["account"], status: null, calls: 0 };
+      shells.set(sub, state);
     }
     return state;
   };
@@ -680,6 +705,25 @@ export function startMockCore({
           puts: state.puts,
         });
       }
+      const shellInspection = /^\/__e2e\/shell\/([^/]+)$/.exec(url.pathname);
+      if (shellInspection && request.method === "PUT") {
+        let overrides;
+        try {
+          overrides = JSON.parse((await readBody(request)).toString("utf8"));
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        const state = shellFor(decodeURIComponent(shellInspection[1]));
+        if (Array.isArray(overrides?.apps)) {
+          if (!overrides.apps.every((id) => Object.hasOwn(shellCatalog, id))) return problem(response, 400, "Bad Request");
+          state.apps = overrides.apps;
+        }
+        if (overrides?.status === null || Number.isInteger(overrides?.status)) state.status = overrides.status;
+        return json(response, 200, state);
+      }
+      if (shellInspection && request.method === "GET") {
+        return json(response, 200, shellFor(decodeURIComponent(shellInspection[1])));
+      }
       const inboxInspection = /^\/__e2e\/inbox\/([^/]+)$/.exec(url.pathname);
       if (inboxInspection && request.method === "GET") {
         return json(response, 200, inboxFor(decodeURIComponent(inboxInspection[1])));
@@ -754,6 +798,13 @@ export function startMockCore({
 
       const claims = decodeBearer(request.headers.authorization);
       if (!claims) return problem(response, 401, "Unauthorized");
+      if (url.pathname === "/v1/users/me/shell" && request.method === "GET") {
+        const state = shellFor(claims.sub);
+        state.calls += 1;
+        if (state.status) return problem(response, state.status, "Shell");
+        response.setHeader("cache-control", "private, max-age=60");
+        return json(response, 200, { apps: state.apps.map((id) => shellCatalog[id]), profilePicture: null });
+      }
       if (url.pathname.startsWith("/v1/skypass/wallet")) return skyPassWallet(request, response, url, claims.sub);
       if (url.pathname === "/v1/users/me/communication-preferences") {
         return communicationPreferences(request, response, claims.sub, await readBody(request));

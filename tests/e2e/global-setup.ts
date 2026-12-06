@@ -97,6 +97,7 @@ const authenticatedPages = [
   "/communication-preferences",
   "/notifications",
   "/app-preferences",
+  "/apps",
   "/delete-account",
   "/e2e-warm-up-not-found",
 ];
