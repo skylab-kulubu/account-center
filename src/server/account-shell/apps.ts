@@ -5,13 +5,16 @@ import { shellCache } from "@/lib/shell-apps";
 import type { ShellApp } from "@/lib/shell-apps";
 import { currentAccountSession } from "@/server/access-gate/current-session";
 import { getAuthServices } from "@/server/auth/services";
+import type { CoreShellClient } from "@/server/core/shell-client";
 
 /** One per server process: core is asked at most once a minute per person (`src/lib/shell-apps.ts`). */
 const shells = shellCache();
 
+type Session = { id: string; subject: string };
+
 type Services = {
-  account: { accessToken(session: { id: string; subject: string }): Promise<string> };
-  coreShell: { apps(accessToken: string): Promise<ShellApp[] | null> } | null;
+  account: { accessToken(session: Session, options?: { forceRefresh?: boolean }): Promise<string> };
+  coreShell: CoreShellClient | null;
 };
 
 /**
@@ -19,17 +22,24 @@ type Services = {
  * session's access token, which the browser never sees. Empty, never an
  * error, without core (`CORE_API_URL` unset), without an active session, or
  * when core does not answer: the brand then stays a plain link and the
- * Uygulamalar page leaves its "open" card out. Exported for the unit tests.
+ * Uygulamalar page leaves its "open" card out. A core 401 means the bearer was not accepted (expired
+ * between validation and use, or refreshed by a racing request): the question is asked once more with a
+ * force-refreshed token, as `ClubProfileService` does. Exported for the unit tests.
  */
 export async function readShellApps(
   services: Services,
-  session: { id: string; subject: string },
+  session: Session,
   store = shells,
 ): Promise<readonly ShellApp[]> {
   const client = services.coreShell;
   if (!client) return [];
   try {
-    const apps = await store.get(session.subject, async () => client.apps(await services.account.accessToken(session)));
+    const apps = await store.get(session.subject, async () => {
+      const first = await client.apps(await services.account.accessToken(session));
+      if (first !== "unauthorized") return first;
+      const second = await client.apps(await services.account.accessToken(session, { forceRefresh: true }));
+      return second === "unauthorized" ? null : second;
+    });
     return apps ?? [];
   } catch {
     return [];

@@ -14,8 +14,13 @@ import { SkyLabMark } from "@/components/skylab-mark";
 import { launcherApps, SELF_APP, SHELL_APP_ICONS } from "@/lib/shell-apps";
 import type { ShellApp } from "@/lib/shell-apps";
 
-/** The launcher's name for assistive tech; the account button's starts with "Hesap", this one must not. */
-export const LAUNCHER_LABEL = "SKY LAB uygulamaları";
+/**
+ * The launcher button's name for assistive tech. It holds the visible "SKY LAB Hesap" (WCAG 2.5.3, label
+ * in name: a voice user says what they see) and must not start with "Hesap", as the account button's does.
+ */
+export const LAUNCHER_LABEL = "SKY LAB Hesap, uygulamalar";
+/** The open menu's name. */
+export const LAUNCHER_MENU_LABEL = "SKY LAB uygulamaları";
 
 function BrandBody() {
   return (
@@ -47,6 +52,7 @@ function AppRow({ app, current }: { app: ShellApp; current: boolean }) {
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-xs font-medium ${current ? "text-foreground" : "text-secondary-foreground"}`}>
           {app.name}
+          {current ? <span className="sr-only"> (şu an)</span> : null}
         </span>
         {app.description ? (
           <span className="text-3xs text-subtle-foreground block leading-snug text-pretty">{app.description}</span>
@@ -78,10 +84,11 @@ export function ShellBrand({ apps = [] }: { apps?: readonly ShellApp[] }) {
         <BrandBody />
         <ChevronsUpDown aria-hidden className="shell-brand__chevron" size={16} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent aria-label={LAUNCHER_LABEL} align="start" sideOffset={4} className="w-64">
+      <DropdownMenuContent aria-label={LAUNCHER_MENU_LABEL} align="start" sideOffset={4} className="w-64">
         {rows.map((app) =>
           app.id === SELF_APP.id ? (
-            <MenuItem key={app.id} className="gap-2.5 py-1.5">
+            // The current app: ticked for the eye, aria-current and "(şu an)" for a screen reader
+            <MenuItem key={app.id} className="gap-2.5 py-1.5" aria-current="true">
               <AppRow app={app} current />
             </MenuItem>
           ) : (

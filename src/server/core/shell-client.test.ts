@@ -38,7 +38,12 @@ describe("Core shell HTTP client", () => {
     expect(timeout).toHaveBeenCalledWith(2_000);
   });
 
-  it.each([401, 403, 404, 500, 503])("answers null for core's %s", async (status) => {
+  it("tells a 401 apart, so the caller can refresh the token once", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "server.unauthorized" }, 401)));
+    await expect(new CoreShellHttpClient(baseUrl).apps(accessToken)).resolves.toBe("unauthorized");
+  });
+
+  it.each([403, 404, 500, 503])("answers null for core's %s", async (status) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ code: "x" }, status)));
     await expect(new CoreShellHttpClient(baseUrl).apps(accessToken)).resolves.toBeNull();
   });

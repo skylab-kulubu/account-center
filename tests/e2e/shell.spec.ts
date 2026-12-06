@@ -830,18 +830,27 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
     await page.goto("/");
 
     const banner = page.getByRole("banner");
-    const launcher = banner.getByRole("button", { name: "SKY LAB uygulamaları" });
+    const launcher = banner.getByRole("button", { name: "SKY LAB Hesap, uygulamalar" });
     await expect(launcher).toBeVisible();
     await expect(banner.getByRole("link", { name: "Hesap, ana sayfa" })).toHaveCount(0);
     // The account button is still the only "Hesap…" button at the top right
     await expect(banner.getByRole("button", { name: /^Hesap/ })).toHaveCount(1);
-    await launcher.click();
+    // From the keyboard: open, Escape, and the focus is back on the button
+    await launcher.focus();
+    await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "SKY LAB uygulamaları" });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(launcher).toBeFocused();
+
+    await launcher.click();
     await expect(menu.getByRole("menuitem")).toHaveText([
       "YönetimÜyeler ve etkinlikler",
       "MailKulüp e-postası",
-      "Hesap merkeziProfil, giriş ve güvenlik",
+      "Hesap merkezi (şu an)Profil, giriş ve güvenlik",
     ]);
+    await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).toHaveAttribute("aria-current", "true");
     await expect(menu.getByRole("menuitem", { name: /^Yönetim/ })).toHaveAttribute("href", "https://admin.yildizskylab.com");
     await expect(menu.getByRole("menuitem", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
     await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).not.toHaveAttribute("href", /./);
@@ -868,7 +877,7 @@ test("without core's list the brand stays the plain link home and Uygulamalar ha
     await page.goto("/apps");
     const banner = page.getByRole("banner");
     await expect(banner.getByRole("link", { name: "Hesap, ana sayfa" })).toHaveAttribute("href", "/");
-    await expect(banner.getByRole("button", { name: "SKY LAB uygulamaları" })).toHaveCount(0);
+    await expect(banner.getByRole("button", { name: "SKY LAB Hesap, uygulamalar" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Yetkiler" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Uygulamaları aç" })).toHaveCount(0);
   } finally {
