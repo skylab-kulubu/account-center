@@ -804,3 +804,83 @@ test("malformed gate state returns retryable 503 without touching the session", 
   expect(after?.idle_expires_at).toEqual(before?.idle_expires_at);
   expect(after?.revoked_at).toBeNull();
 });
+
+const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
+
+/** A session whose token core accepts (audience `core`), as the club-profile tests seed it. */
+async function installCoreSession(context: BrowserContext, label: string) {
+  const fixture = await seedAuthenticatedSession(label, { contractToken: true });
+  await context.addCookies([
+    { name: sessionCookieName, value: fixture.handle, url: baseUrl, httpOnly: true, secure: true, sameSite: "Lax" },
+  ]);
+  return fixture;
+}
+
+test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens them too", async ({ context, page, playwright }, testInfo) => {
+  test.skip(testInfo.project.name === "reduced-motion", "desktop and mobile layouts");
+  const fixture = await installCoreSession(context, `launcher-${testInfo.project.name}-${testInfo.retry}`);
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  const errors = failOnPageErrors(page);
+  try {
+    // Set before the first page: Account Center holds a person's list for a minute
+    const seeded = await inspector.put(`${mockCoreUrl}/__e2e/shell/${encodeURIComponent(fixture.subject)}`, {
+      data: { apps: ["admin", "mail", "account"] },
+    });
+    expect(seeded.ok()).toBe(true);
+    await page.goto("/");
+
+    const banner = page.getByRole("banner");
+    const launcher = banner.getByRole("button", { name: "SKY LAB Hesap, uygulamalar" });
+    await expect(launcher).toBeVisible();
+    await expect(banner.getByRole("link", { name: "Hesap, ana sayfa" })).toHaveCount(0);
+    // The account button is still the only "Hesap…" button at the top right
+    await expect(banner.getByRole("button", { name: /^Hesap/ })).toHaveCount(1);
+    // From the keyboard: open, Escape, and the focus is back on the button
+    await launcher.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu", { name: "SKY LAB uygulamaları" });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(launcher).toBeFocused();
+
+    await launcher.click();
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "YönetimÜyeler ve etkinlikler",
+      "MailKulüp e-postası",
+      "Hesap merkezi (şu an)Profil, giriş ve güvenlik",
+    ]);
+    await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).toHaveAttribute("aria-current", "true");
+    await expect(menu.getByRole("menuitem", { name: /^Yönetim/ })).toHaveAttribute("href", "https://admin.yildizskylab.com");
+    await expect(menu.getByRole("menuitem", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
+    await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).not.toHaveAttribute("href", /./);
+    await page.keyboard.press("Escape");
+
+    await page.goto("/apps");
+    const card = page.getByRole("region", { name: "Uygulamaları aç" });
+    await expect(card.getByRole("link")).toHaveText(["YönetimÜyeler ve etkinlikler", "MailKulüp e-postası"]);
+    await expect(card.getByRole("link", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
+    // Two pages within the minute: core was asked once
+    expect((await (await inspector.get(`${mockCoreUrl}/__e2e/shell/${encodeURIComponent(fixture.subject)}`)).json()).calls).toBe(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await inspector.dispose();
+  }
+});
+
+test("without core's list the brand stays the plain link home and Uygulamalar has no open card", async ({ context, page, playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
+  const fixture = await installCoreSession(context, `launcher-down-${testInfo.retry}`);
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  try {
+    await inspector.put(`${mockCoreUrl}/__e2e/shell/${encodeURIComponent(fixture.subject)}`, { data: { status: 503 } });
+    await page.goto("/apps");
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("link", { name: "Hesap, ana sayfa" })).toHaveAttribute("href", "/");
+    await expect(banner.getByRole("button", { name: "SKY LAB Hesap, uygulamalar" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Yetkiler" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Uygulamaları aç" })).toHaveCount(0);
+  } finally {
+    await inspector.dispose();
+  }
+});

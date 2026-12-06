@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { AccountShell } from "@/components/account-shell";
 import { ShellAccount } from "@/components/shell-account";
+import { ShellBrand } from "@/components/shell-brand";
+import { ShellLauncher } from "@/components/shell-launcher";
 import { SudoProvider } from "@/components/sudo-provider";
 import { isSandbox } from "@/lib/environment";
 import { getAuthConfig } from "@/server/auth/config";
@@ -27,6 +29,13 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
       embedded={embedded}
       inboxEnabled={services.skynotifyInbox !== null}
       sandbox={isSandbox({ appUrl: config.appUrl, issuer: config.issuer })}
+      // The app launcher is read beside the page (core GET /v1/users/me/shell): the plain brand
+      // at once, the other apps when core lists them
+      brand={embedded ? null : (
+        <Suspense fallback={<ShellBrand />}>
+          <ShellLauncher />
+        </Suspense>
+      )}
       // The person's profile is read beside the page, not before it: the menu opens and signs
       // out at once, and shows the name and photo when they arrive
       account={embedded ? null : (
