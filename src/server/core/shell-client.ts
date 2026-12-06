@@ -17,9 +17,15 @@ const BEARER_TOKEN = /^[\x21-\x7e]{1,8192}$/;
 export const SHELL_TIMEOUT_MS = 2_000;
 const MAX_RESPONSE_BYTES = 16 * 1_024;
 
+/**
+ * The person's apps in the catalog's order; `"unauthorized"` when core did not accept the bearer (401,
+ * so the caller may refresh the token once, as the other core clients do); null on any other failure.
+ */
+export type CoreShellAnswer = ShellApp[] | "unauthorized" | null;
+
 export interface CoreShellClient {
-  /** The person's apps in the catalog's order; null on any failure. Never throws. */
-  apps(accessToken: string): Promise<ShellApp[] | null>;
+  /** Never throws. */
+  apps(accessToken: string): Promise<CoreShellAnswer>;
 }
 
 export class CoreShellHttpClient implements CoreShellClient {
@@ -39,7 +45,7 @@ export class CoreShellHttpClient implements CoreShellClient {
     }
   }
 
-  async apps(accessToken: string): Promise<ShellApp[] | null> {
+  async apps(accessToken: string): Promise<CoreShellAnswer> {
     if (!BEARER_TOKEN.test(accessToken)) return null;
     try {
       const response = await fetch(new URL("/v1/users/me/shell", this.baseUrl), {
@@ -51,7 +57,7 @@ export class CoreShellHttpClient implements CoreShellClient {
       });
       if (response.status !== 200) {
         await response.body?.cancel().catch(() => undefined);
-        return null;
+        return response.status === 401 ? "unauthorized" : null;
       }
       const contentType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
       const declaredLength = Number(response.headers.get("content-length") ?? "0");

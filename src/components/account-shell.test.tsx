@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountShell, SESSION_REFRESH_INTERVAL_MS } from "@/components/account-shell";
-import { LAUNCHER_LABEL, ShellBrand } from "@/components/shell-brand";
+import { LAUNCHER_LABEL, LAUNCHER_MENU_LABEL, ShellBrand } from "@/components/shell-brand";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/security",
@@ -244,21 +244,25 @@ describe("AccountShell app launcher", () => {
     const trigger = banner.getByRole("button", { name: LAUNCHER_LABEL });
     expect(trigger).toHaveTextContent("SKY LAB");
     expect(trigger).toHaveTextContent("Hesap");
-    // The account button's name starts with "Hesap"; the launcher's must not
+    // Its name holds what it shows (label in name) and, unlike the account button's, does not start with "Hesap"
+    expect(trigger).toHaveAccessibleName("SKY LAB Hesap, uygulamalar");
     expect(trigger.getAttribute("aria-label")).not.toMatch(/^Hesap/);
 
     fireEvent.click(trigger);
-    const menu = await screen.findByRole("menu", { name: LAUNCHER_LABEL });
+    const menu = await screen.findByRole("menu", { name: LAUNCHER_MENU_LABEL });
     const rows = within(menu).getAllByRole("menuitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       "YönetimÜyeler ve etkinlikler",
       "MailKulüp e-postası",
-      "Hesap merkeziProfil, giriş ve güvenlik",
+      "Hesap merkezi (şu an)Profil, giriş ve güvenlik",
     ]);
     expect(rows[0]).toHaveAttribute("href", "https://admin.yildizskylab.com");
     expect(rows[1]).toHaveAttribute("href", "https://mail.yildizskylab.com");
-    // The current app is ticked, not a link
+    // The current app is ticked, not a link, and a screen reader is told it is the current one
     expect(rows[2]).not.toHaveAttribute("href");
+    expect(rows[2]).toHaveAttribute("aria-current", "true");
+    expect(rows[2]!.querySelector(".sr-only")).toHaveTextContent("(şu an)");
+    expect(rows[0]).not.toHaveAttribute("aria-current");
     expect(rows[2]!.querySelectorAll("svg")).toHaveLength(2);
     expect(rows[0]!.querySelectorAll("svg")).toHaveLength(1);
   });
@@ -266,9 +270,26 @@ describe("AccountShell app launcher", () => {
   it("draws the name's first letter for an icon it does not know", async () => {
     shellWith([{ id: "place", name: "Place", url: "https://place.example" }]);
     fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: LAUNCHER_LABEL }));
-    const menu = await screen.findByRole("menu", { name: LAUNCHER_LABEL });
+    const menu = await screen.findByRole("menu", { name: LAUNCHER_MENU_LABEL });
     const place = within(menu).getByRole("menuitem", { name: "Place" });
     expect(place.querySelector("svg")).toBeNull();
     expect(place).toHaveTextContent("PPlace");
+  });
+
+  it("opens from the keyboard, closes with Escape and gives the focus back to the button", async () => {
+    shellWith([APP.admin, APP.mail]);
+    const trigger = within(screen.getByRole("banner")).getByRole("button", { name: LAUNCHER_LABEL });
+    act(() => trigger.focus());
+    expect(trigger).toHaveFocus();
+
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const menu = await screen.findByRole("menu", { name: LAUNCHER_MENU_LABEL });
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: LAUNCHER_MENU_LABEL })).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 });
