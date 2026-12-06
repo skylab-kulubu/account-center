@@ -68,7 +68,7 @@ describe("loadClubProfilePage", () => {
       lastName: "Keycloak",
       email: "primary@example.invalid",
       emailVerified: true,
-      attributes: { schoolEmail: "ada@std.yildiz.edu.tr", personalEmail: null, skyNumber: "SKY-KC", department: null, university: null },
+      attributes: { schoolEmail: "ada@std.yildiz.edu.tr", personalEmail: null, clubEmail: null, skyNumber: "SKY-KC", department: null, university: null },
       attributeMetadata: [],
     });
   });

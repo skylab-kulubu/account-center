@@ -29,12 +29,14 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
       attributes: {
         schoolEmail: "ada@std.yildiz.edu.tr",
         personalEmail: "ada-personal@example.invalid",
+        clubEmail: null,
         skyNumber: "SKY-0000042",
         department: "Bilgisayar Mühendisliği",
         university: "Yıldız Teknik Üniversitesi",
       },
     });
     expect(Object.keys(profile.attributes).sort()).toEqual([
+      "clubEmail",
       "department",
       "personalEmail",
       "schoolEmail",
@@ -89,6 +91,7 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
       attributes: {
         schoolEmail: "ada@std.yildiz.edu.tr",
         personalEmail: null,
+        clubEmail: null,
         skyNumber: null,
         department: null,
         university: null,
@@ -96,6 +99,15 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
       attributeMetadata: [],
     });
     expect(parseProfile({ ...profileFixture, userProfileMetadata: null }).attributeMetadata).toEqual([]);
+  });
+
+  it("reads the read-only Club e-mail SkyMail gave the person", () => {
+    const profile = parseProfile({
+      username: "club",
+      emailVerified: true,
+      attributes: { clubEmail: [" ada.lovelace@yildizskylab.com "] },
+    });
+    expect(profile.attributes.clubEmail).toBe("ada.lovelace@yildizskylab.com");
   });
 
   it("fails closed on drifted profile metadata", () => {

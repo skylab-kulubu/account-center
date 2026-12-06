@@ -41,6 +41,7 @@ function profile(): AccountProfile {
     attributes: {
       schoolEmail: "ada@std.yildiz.edu.tr",
       personalEmail: null,
+      clubEmail: null,
       skyNumber: "SKY-0000042",
       department: null,
       university: "Yıldız Teknik Üniversitesi",

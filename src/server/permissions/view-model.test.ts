@@ -209,17 +209,134 @@ describe("Permissions view model", () => {
     it("names CMS access after the site client it belongs to", () => {
       const model = buildPermissionsViewModel({
         groups: [],
-        authorization: { "skylab-site": ["cms:access"], arge: ["cms:access"], "unknown-site": ["cms:access"] },
+        authorization: {
+          "frontend-main": ["cms:access", "content:read", "content:write", "client:admin"],
+          "frontend-arge": ["content:read"],
+          "frontend-artlab": ["cms:access"],
+          "unknown-site": ["cms:access"],
+        },
       });
-      expect(model.applications.map(({ clientId, name, permissions }) => ({
+      expect(model.applications.map(({ clientId, name, permissions, unlabelledCount }) => ({
         clientId,
         name,
         labels: permissions.map(({ label }) => label),
+        unlabelledCount,
       }))).toEqual([
-        { clientId: "arge", name: "AR-GE sitesi", labels: ["İçerik düzenleme"] },
-        { clientId: "skylab-site", name: "yildizskylab.com", labels: ["İçerik düzenleme"] },
-        { clientId: "unknown-site", name: "unknown-site", labels: ["İçerik düzenleme"] },
+        { clientId: "frontend-arge", name: "AR-GE sitesi", labels: ["İçerik okuma"], unlabelledCount: 0 },
+        { clientId: "frontend-artlab", name: "ARTLAB sitesi", labels: ["İçerik düzenleme"], unlabelledCount: 0 },
+        {
+          clientId: "frontend-main",
+          name: "yildizskylab.com",
+          // cms:access contains content:read and content:write: one row, the codes stay technical.
+          labels: ["İçerik düzenleme", "Site yönetimi"],
+          unlabelledCount: 0,
+        },
+        { clientId: "unknown-site", name: "unknown-site", labels: ["İçerik düzenleme"], unlabelledCount: 0 },
       ]);
+    });
+
+    it("shows SkyMail, YıldızPlace and SkyCloud with every role a person can hold", () => {
+      const model = buildPermissionsViewModel({
+        groups: [],
+        authorization: {
+          skymail: ["skymail:manage", "skymail:use"],
+          place: ["place:admin", "place:moderator"],
+          skycloud: ["skycloud:access", "admin"],
+          "cloudflare-zero-trust": ["cloudflare:zero-trust:access"],
+        },
+      });
+      expect(model.applications.map(({ clientId, name, permissions, unlabelledCount }) => ({
+        clientId,
+        name,
+        labels: permissions.map(({ label }) => label),
+        unlabelledCount,
+      }))).toEqual([
+        { clientId: "skymail", name: "SkyMail", labels: ["Kendi kulüp adresin", "Ortak kutu ve kulüp adresleri"], unlabelledCount: 0 },
+        { clientId: "skycloud", name: "SkyCloud", labels: ["SkyCloud’a giriş", "SkyCloud yöneticisi"], unlabelledCount: 0 },
+        { clientId: "place", name: "YıldızPlace", labels: ["Yönetici", "Moderatör"], unlabelledCount: 0 },
+        { clientId: "cloudflare-zero-trust", name: "Kulüp iç araçları", labels: ["İç araçlara giriş"], unlabelledCount: 0 },
+      ]);
+    });
+
+    it("words DK's reading roles as reading, never as managing", () => {
+      // Every role e-skylab-keycloak seeds to DK (reconcile-account-center.sh, site-editor-grants.sh).
+      const sites = ["frontend-main", "frontend-arge", "frontend-artlab", "frontend-yildizjam", "frontend-skydays"];
+      const model = buildPermissionsViewModel({
+        groups: [group("/UYELER/DK")],
+        authorization: {
+          core: ["global:read", "audit:read", "url:access"],
+          skymail: ["skymail:read"],
+          forms: ["skyforms:access", "skyforms:read-all"],
+          skynotify: ["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:audit:read"],
+          admin: ["content:read"],
+          ...Object.fromEntries(sites.map((site) => [site, ["content:read"]])),
+        },
+      });
+      const visible = [
+        ...model.privileges.flatMap(({ label, description }) => [label, description]),
+        ...model.applications.flatMap(({ name, description, permissions }) => [
+          name === "Yönetim paneli" ? "" : name,
+          description ?? "",
+          ...permissions.flatMap(({ label, description: detail }) => [label, detail]),
+        ]),
+      ].join("\n");
+      expect(visible.toLocaleLowerCase("tr-TR")).not.toMatch(/yönet/);
+      expect(model.privileges).toEqual([{
+        kind: "audit",
+        label: "Denetim Kurulu",
+        description: expect.stringContaining("okuyabilirsin; hiçbir şeyi değiştiremezsin"),
+      }]);
+      expect(model.privileges[0]?.description).not.toContain("yönet");
+      for (const application of model.applications) expect(application.unlabelledCount).toBe(0);
+      expect(model.applications.map(({ clientId }) => clientId)).toEqual([
+        "core", "admin", "forms", "skynotify", "skymail", ...[...sites].sort(),
+      ]);
+      const skymail = model.applications.find(({ clientId }) => clientId === "skymail");
+      expect(skymail?.permissions).toEqual([
+        { code: "skymail:read", label: "Salt okur denetim", description: expect.stringContaining("hiçbir şeyi değiştiremezsin") },
+      ]);
+    });
+
+    it("names SkyApp's CMS roles, which a main site editor holds through frontend-main", () => {
+      const model = buildPermissionsViewModel({
+        groups: [],
+        authorization: { skyapp: ["cms:access", "client:admin", "content:read", "content:write"] },
+      });
+      expect(model.applications).toEqual([expect.objectContaining({
+        clientId: "skyapp",
+        name: "SkyApp",
+        unlabelledCount: 0,
+        permissions: [
+          expect.objectContaining({ code: "cms:access", label: "Uygulamadan içerik düzenleme" }),
+          expect.objectContaining({ code: "client:admin", label: "Bütün ekip sayfaları" }),
+        ],
+      })]);
+    });
+
+    it("labels every role e-skylab-keycloak seeds to ADMIN and YK", () => {
+      const model = buildPermissionsViewModel({
+        groups: [group("/UYELER/YK")],
+        authorization: {
+          core: [
+            "event:manage", "season:manage", "ticket:manage", "ticket:validate", "competitor:manage",
+            "competition:manage", "media:manage", "media:private:read", "certificate:manage", "users:manage",
+            "groups:manage", "github:activity:read", "news:approve", "news:manage", "url:moderator",
+            "url:access", "audit:read",
+          ],
+          forms: ["skyforms:access", "skyforms:*", "skyforms:form:manage", "skyforms:response:manage", "skyforms:feedback:manage"],
+          skynotify: [
+            "skynotify:system-mails:read", "skynotify:suppressions:manage", "skynotify:unsubscribes:reactivate",
+            "skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read",
+            "skynotify:mails:send", "skynotify:mails:write", "skynotify:mails:approve",
+          ],
+          admin: ["content:read", "content:write"],
+        },
+      });
+      for (const application of model.applications) {
+        expect({ clientId: application.clientId, unlabelled: application.unlabelledCount })
+          .toEqual({ clientId: application.clientId, unlabelled: 0 });
+      }
+      expect(model.applications.find(({ clientId }) => clientId === "admin")?.name).toBe("Yönetim paneli");
     });
 
     it("counts unknown roles of a known application without labelling them", () => {
@@ -229,7 +346,7 @@ describe("Permissions view model", () => {
       });
       expect(model.applications).toEqual([
         expect.objectContaining({ clientId: "core", unlabelledCount: 1, permissions: [expect.objectContaining({ code: "url:create" })] }),
-        expect.objectContaining({ clientId: "superadmin", name: "Panel", unlabelledCount: 1, permissions: [] }),
+        expect.objectContaining({ clientId: "admin", name: "Yönetim paneli", unlabelledCount: 1, permissions: [] }),
       ]);
       expect(JSON.stringify(model.applications)).not.toContain("events:write");
       expect(model.technical.roles).toContainEqual({ clientId: "core", code: "events:write" });

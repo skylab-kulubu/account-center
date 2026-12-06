@@ -169,7 +169,7 @@ Menü altı bölümdür (Ana sayfa, Kişisel bilgiler, Güvenlik, Veri ve gizlil
 - **Cihazlar** (`/sessions`, Güvenlik altında): açık oturumları görüntüleme, tek tek ya da mevcut cihaz dışında hepsini kapatma.
 - **Yetkiler** (`/permissions`, Uygulamalar altında): takımlar, liderlik ve yetki seviyesi (Yönetim, Yönetim Kurulu, Denetim Kurulu) ile uygulama yetkilerinin salt okunur, Türkçe görünümü; ham rol kodları ve grup yolları yalnız katlanmış "Teknik ayrıntılar" bölümündedir, realm rolleri hiç gösterilmez.
 - **Uygulama ayarları** (`/app-preferences`, Uygulamalar altında): uygulamaların core'da kişi başına tuttuğu küçük görünüm ayarlarının özeti (hangi uygulama, kaç anahtar, son değişiklik) ve uygulama başına sıfırlama; değerler görünmez (core `/v1/users/me/app-preferences`, ADR-0081).
-- **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir (ADR-0051). Kod production'dadır ama `ACCOUNT_ERASURE_MODE=off` ile kapalıdır; sayfa bunu söyler.
+- **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir (ADR-0051). Production'da açıktır (`ACCOUNT_ERASURE_MODE=enforce`); `off` olan kurulumda sayfa kapalı olduğunu söyler.
 - **SkyApp WebView'ı**: SkyApp'ten Keycloak'ın Web handoff'uyla oturum açık gelen kişide uygulamanın kendi üst çubuğuna yer bırakan görünüm; oturum ömrü Keycloak oturumunun gerçek bitişine göre sayılır ([web-handoff.md](docs/web-handoff.md), ADR-0048).
 - SKY LAB tasarım dili, erişilebilir klavye kullanımı ve mobil uyumlu arayüz.
 

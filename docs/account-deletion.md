@@ -79,7 +79,7 @@ Auth maintenance işi (`prune-auth`, deployment scheduler'ın saatte bir çalı�
 
 ## `ACCOUNT_ERASURE_MODE` ve açılış kapıları
 
-Silme kodu ve migration'ları (`0005`, `0007`) production'dadır ve varsayılan olarak inerttir: `ACCOUNT_ERASURE_MODE=off` (bugünkü production değeri). `off` iken `AccountDeletionOrchestrator` kurulmaz ve her uç Core'a hiçbir şey göndermeden yanıt verir:
+Silme kodu ve migration'ları (`0005`, `0007`) varsayılan olarak inerttir: `ACCOUNT_ERASURE_MODE=off`. Production 2026-10-31'den beri `enforce` ile çalışır. `off` iken `AccountDeletionOrchestrator` kurulmaz ve her uç Core'a hiçbir şey göndermeden yanıt verir:
 
 - `POST /api/account/deletion`: yanlış `Origin` için `403`, bozuk gövde için `400`/`413`/`415`; sonra HTML gezintisinde `/delete-account?deletionError=deletion_unavailable` adresine `303`, aksi hâlde `503 { "error": "unavailable" }`, ikisi de `Retry-After: 60`.
 - `POST …/prepare` ve `POST …/status/retry`: yanlış `Origin` için `403`, sonra oturum, CSRF ve çerezlere bakmadan `503` + `Retry-After: 60`. `GET …/status` doğrudan `503` + `Retry-After: 60` döner (receipt'siz tarayıcıya da `404` değil `503`).
