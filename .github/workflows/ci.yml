@@ -48,7 +48,7 @@ jobs:
       tested-sha: ${{ steps.scope.outputs.tested-sha }}
       tested-run-id: ${{ steps.scope.outputs.tested-run-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A pull request checks out GitHub's merge commit: HEAD^1 is the base it merges into.
           fetch-depth: 2
@@ -120,7 +120,7 @@ jobs:
               .github/*) code=true e2e=true migrations=true docker=true ;;
               docs/* | examples/* | *.md) ;;
               Dockerfile | .dockerignore) docker=true ;;
-              migrations/* | scripts/migrate.mjs | scripts/database-error.mjs | package.json | pnpm-lock.yaml | pnpm-workspace.yaml)
+              migrations/* | scripts/migrate.mjs | scripts/database-error.mjs | scripts/json-log.mjs | package.json | pnpm-lock.yaml | pnpm-workspace.yaml)
                 code=true e2e=true migrations=true docker=true ;;
               next.config.ts | scripts/start.mjs | scripts/validate-env.mjs | scripts/prune-auth.mjs)
                 code=true e2e=true docker=true ;;
@@ -152,8 +152,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/setup@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           version: 12.3.4
           runtime: node@22
@@ -178,7 +178,7 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/account_center_test
           TEST_ACCOUNT_ACCESS_REDIS_URL: redis://default:access-gate-test-secret@127.0.0.1:6389/15
       # Next.js's own build cache: the build reuses unchanged modules of the previous build.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'public/**', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
@@ -250,8 +250,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/setup@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           version: 12.3.4
           runtime: node@22
@@ -319,8 +319,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/setup@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           version: 12.3.4
           runtime: node@22
@@ -362,13 +362,13 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/account_center_test
       CANDIDATE_IMAGE: ghcr.io/skylab-kulubu/account-center:candidate-${{ github.sha }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: candidate
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
@@ -423,7 +423,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/candidate"
           docker save "$CANDIDATE_IMAGE" | gzip -1 > "$RUNNER_TEMP/candidate/image.tar.gz"
           echo "sha256=$(sha256sum "$RUNNER_TEMP/candidate/image.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: env.PUBLISH == 'true'
         with:
           name: account-center-candidate-${{ github.sha }}
@@ -445,12 +445,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # GitHub artifact attestation of the published digest (promote verifies it, ADR 0105 G24).
+      id-token: write
+      attestations: write
     outputs:
       tag: ${{ steps.publish.outputs.tag }}
     env:
       CANDIDATE_IMAGE: ghcr.io/skylab-kulubu/account-center:candidate-${{ github.sha }}
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: account-center-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/candidate
@@ -463,8 +466,8 @@ jobs:
           printf '%s  %s\n' "$ARCHIVE_SHA256" "$RUNNER_TEMP/candidate/image.tar.gz" | sha256sum --check --strict
           gzip -dc "$RUNNER_TEMP/candidate/image.tar.gz" | docker load
           test "$(docker image inspect --format '{{.Id}}' "$CANDIDATE_IMAGE")" = "$EXPECTED_IMAGE_ID"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -498,6 +501,7 @@ jobs:
           fi
           echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Record the digest the registry stored
+        id: record
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
@@ -513,9 +517,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/published"
           printf '%s\n' "$digest" > "$RUNNER_TEMP/published/digest"
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/published/commit"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+      # SLSA build provenance of the published digest, signed by this workflow (Sigstore) and pushed
+      # to the registry too. promote verifies it before it moves production (ADR 0105 G24).
+      - name: Attest the published image (GitHub artifact attestation)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.record.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
       # promote reads the digest from here, not from the mutable main-<sha7> tag.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: account-center-published-${{ github.sha }}
           path: ${{ runner.temp }}/published
@@ -551,19 +565,45 @@ jobs:
       contents: read
       packages: write
       actions: read
+      # Reads the tested digest's attestation.
+      attestations: read
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: account-center-published-${{ needs.scope.outputs.tested-sha }}
           path: ${{ runner.temp }}/published
           run-id: ${{ needs.scope.outputs.tested-run-id }}
           github-token: ${{ github.token }}
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # ADR 0105 G24: the tested digest must carry this repository's attestation, signed by this
+      # workflow on a GitHub-hosted runner. Otherwise the job fails here: nothing is promoted, nothing
+      # is rebuilt.
+      - name: Verify the tested image's attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNER: ${{ github.repository }}/.github/workflows/ci.yml
+        run: |
+          set -euo pipefail
+          published=$(cat "$RUNNER_TEMP/published/digest")
+          [[ $published =~ ^sha256:[0-9a-f]{64}$ ]]
+          # Three tries for a network error; a failed verification also fails the job after the third.
+          for i in 1 2 3; do
+            if gh attestation verify "oci://$IMAGE@$published" \
+              --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$SIGNER" \
+              --deny-self-hosted-runners; then
+              echo "Attestation verified: \`$IMAGE@$published\` (signer $SIGNER)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if (( i < 3 )); then sleep 10; fi
+          done
+          echo "$IMAGE@$published has no valid attestation from $GITHUB_REPOSITORY signed by $SIGNER: not promoted, not rebuilt." >&2
+          exit 1
       - name: Promote the tested main image to production
         env:
           TESTED_SHA: ${{ needs.scope.outputs.tested-sha }}

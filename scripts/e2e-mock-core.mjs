@@ -463,6 +463,7 @@ export function startMockCore({
         profile: { ...fixture, id: sub, profilePictureUrl: pictureUrl(fixture.profilePictureId) },
         pictures: [],
         requests: [],
+        correlation: [],
       };
       users.set(sub, user);
     }
@@ -782,6 +783,7 @@ export function startMockCore({
         return json(response, 200, {
           profile: user.profile,
           requests: user.requests,
+          correlation: user.correlation,
           pictures: user.pictures.map(({ id, contentType, bytes }) => ({ id, contentType, byteLength: bytes.length, base64: bytes.toString("base64") })),
         });
       }
@@ -814,7 +816,14 @@ export function startMockCore({
       }
       const user = userFor(claims.sub);
       const body = await readBody(request);
-      const record = (extra = {}) => user.requests.push({ method: request.method, path: url.pathname, ...extra });
+      const record = (extra = {}) => {
+        user.requests.push({ method: request.method, path: url.pathname, ...extra });
+        // Whether the call carried the request's ID and a sampled W3C trace context (never the values).
+        user.correlation.push({
+          requestId: /^[A-Za-z0-9._-]{1,128}$/.test(String(request.headers["x-request-id"] ?? "")),
+          traceparent: /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/.test(String(request.headers.traceparent ?? "")),
+        });
+      };
 
       if (url.pathname === "/v1/users/me" && request.method === "GET") {
         record();

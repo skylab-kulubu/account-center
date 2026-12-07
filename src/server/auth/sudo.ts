@@ -1,6 +1,5 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import { COMPACT_JWS } from "@/server/contract-shapes";
 import type { SecretCipher } from "@/server/auth/crypto";
 import { logAuthEvent } from "@/server/auth/logging";
@@ -207,7 +206,7 @@ export class SudoVault {
       await this.repository.clearSudo(sessionId).catch(() => undefined);
       logAuthEvent({
         event: "sudo_material_discarded",
-        requestId: options.requestId ?? randomUUID(),
+        requestId: options.requestId,
         outcome: "failure",
         reason: "sudo_decrypt_failed",
       });

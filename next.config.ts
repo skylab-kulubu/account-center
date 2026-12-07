@@ -29,12 +29,22 @@ const nextConfig: NextConfig = {
     : {}),
   allowedDevOrigins: ["127.0.0.1"],
   experimental: {
+    // The proxy also runs for route handlers (request ID), so Next.js buffers
+    // their request bodies; this caps the buffer just above the largest body a
+    // route accepts (the club-profile picture upload, 5 MiB + framing). A body
+    // past the cap reaches the route cut short and still fails its own limit
+    // with 413. src/proxy-body-limit.test.ts keeps the two in step.
+    proxyClientMaxBodySize: 6 * 1_024 * 1_024,
     // skylcn-ui exports every component from one entry point; without this the
     // client bundle carries all of them (Base UI, motion, the toast and date
     // pickers), not only the few a page renders.
     optimizePackageImports: ["@skylab-kulubu/skylcn-ui"],
   },
   output: "standalone",
+  // Loaded from node_modules at run time: one copy of the OpenTelemetry API
+  // shared with Next.js's own tracer, and the undici instrumentation's
+  // module-hook dependencies kept out of the bundle.
+  serverExternalPackages: ["@opentelemetry/api", "@opentelemetry/instrumentation-undici"],
   // The error pages the auth routes answer as plain HTML read the scenes' rules at run time
   // (src/server/error-scene-html.ts); the standalone build carries the file for them.
   outputFileTracingIncludes: {

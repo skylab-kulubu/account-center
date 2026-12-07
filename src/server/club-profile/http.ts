@@ -36,7 +36,7 @@ import { ClubProfilePictureError, ClubProfileValidationError } from "@/server/cl
 
 const PATCH_BODY_MAX_BYTES = 4 * 1_024;
 /** Multipart framing and the field headers on top of the picture itself. */
-const PICTURE_BODY_OVERHEAD_BYTES = 64 * 1_024;
+export const PICTURE_BODY_OVERHEAD_BYTES = 64 * 1_024;
 
 type Services = ReturnType<typeof getAuthServices>;
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };

@@ -17,6 +17,8 @@ const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" 
 type MockCoreState = {
   profile: Record<string, unknown>;
   requests: Array<{ method: string; path: string; body?: Record<string, unknown>; fields?: string[]; byteLength?: number }>;
+  /** Per request: whether it carried `X-Request-Id` and a sampled `traceparent`. */
+  correlation: Array<{ requestId: boolean; traceparent: boolean }>;
   pictures: Array<{ id: string; contentType: string; byteLength: number; base64: string }>;
 };
 
@@ -75,6 +77,8 @@ test("club profile fields and picture round-trip through the mock core", async (
     await expect(page.locator("input[name='firstName'], input[name='phone'], input[name='skyNumber']")).toHaveCount(0);
     const initialState = await mockCoreState(inspector, fixture.subject);
     expect(initialState.requests.map(({ method, path }) => `${method} ${path}`)).toEqual(["GET /v1/users/me"]);
+    // The server-side call to core carries the request's ID and its trace (sözleşme §2.2, §2.3).
+    expect(initialState.correlation).toEqual([{ requestId: true, traceparent: true }]);
 
     await test.step("edit and save only the changed fields", async () => {
       await page.getByLabel("Fakülte", { exact: true }).fill(" Makine Fakültesi ");

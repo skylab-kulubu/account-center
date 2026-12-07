@@ -6,6 +6,7 @@ import { DELETE, POST } from "@/app/api/account/team-page-consent/route";
 import { CoreConsentError } from "@/server/core/consents-client";
 import { AccountReauthenticationRequiredError } from "@/server/keycloak-account/service";
 import { teamPageStateOf } from "@/server/team-page-consent/service";
+import { spyOnLog } from "@/test/log-capture";
 
 const mocks = vi.hoisted(() => ({
   authenticateMutation: vi.fn(),
@@ -78,7 +79,7 @@ describe("team page consent BFF routes", () => {
     mocks.list.mockResolvedValue([]);
     mocks.grant.mockResolvedValue(undefined);
     mocks.withdraw.mockResolvedValue(1);
-    vi.spyOn(console, "info").mockImplementation(() => {});
+    spyOnLog("info");
   });
 
   afterEach(() => vi.restoreAllMocks());

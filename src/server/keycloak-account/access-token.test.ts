@@ -7,6 +7,7 @@ import {
   AccountAccessTokenExpiredError,
   validateAccountAccessToken,
 } from "@/server/keycloak-account/access-token";
+import { spyOnLog } from "@/test/log-capture";
 
 const expected = {
   issuer: new URL("https://e.yildizskylab.com/realms/e-skylab"),
@@ -16,7 +17,7 @@ const expected = {
 const now = new Date("2026-09-20T12:00:00Z");
 
 function spyOnInfoLog() {
-  return vi.spyOn(console, "info").mockImplementation(() => undefined);
+  return spyOnLog("info");
 }
 
 function jwt(claims: Record<string, unknown>, header: Record<string, unknown> = { alg: "RS256", typ: "JWT" }) {

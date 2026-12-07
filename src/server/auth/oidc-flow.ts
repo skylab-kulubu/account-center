@@ -1,6 +1,5 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import * as oauth from "oauth4webapi";
 import { normalizeReturnTo } from "@/lib/return-query";
 import { randomOpaqueValue } from "@/server/auth/crypto";
@@ -284,7 +283,7 @@ export class OidcFlowService {
     callbackUrl: URL,
     browserBinding: string | undefined,
     sessionHandle?: string,
-    requestId: string = randomUUID(),
+    requestId?: string,
     context: OidcCallbackContext = {},
   ) {
     const state = callbackUrl.searchParams.get("state");
@@ -312,7 +311,7 @@ export class OidcFlowService {
       // Before the session is created, so a login the fallback cap refuses still shows the cause.
       logAuthEvent({ event: "oidc_session_claims", requestId, outcome: "failure", reason: "session_claim_ignored" });
     }
-    await this.accountAccess.requireActive(authorization.subject);
+    await this.accountAccess.requireActive(authorization.subject, requestId);
     const session = await this.sessions.create({
       subject: authorization.subject,
       keycloakSid: authorization.keycloakSid,
