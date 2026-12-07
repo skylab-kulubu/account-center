@@ -2,6 +2,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountAccessAuthorizer } from "@/server/access-gate/authorization";
+import { spyOnLog } from "@/test/log-capture";
+import { inRequestContext } from "@/test/request-context";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -10,7 +12,7 @@ afterEach(() => {
 describe("AccountAccessAuthorizer", () => {
   it("revokes every local subject session before returning blocked", async () => {
     const revokeSubject = vi.fn().mockResolvedValue(3);
-    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warning = spyOnLog("warn");
     const authorizer = new AccountAccessAuthorizer(
       { decide: async () => "blocked", ready: async () => true },
       { revokeSubject },
@@ -24,7 +26,7 @@ describe("AccountAccessAuthorizer", () => {
   });
 
   it("fails closed when blocked-session cleanup cannot be confirmed", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    spyOnLog("warn");
     const authorizer = new AccountAccessAuthorizer(
       { decide: async () => "blocked", ready: async () => true },
       { revokeSubject: async () => { throw new Error("database unavailable"); } },
@@ -33,5 +35,18 @@ describe("AccountAccessAuthorizer", () => {
     await expect(authorizer.authorize("raw-subject", "request-12345678")).resolves.toBe(
       "unavailable",
     );
+  });
+
+  it("logs the request's own ID when the caller passes none", async () => {
+    const info = spyOnLog("info");
+    const authorizer = new AccountAccessAuthorizer(
+      { decide: async () => "active", ready: async () => true },
+      { revokeSubject: async () => 0 },
+    );
+
+    await inRequestContext("request-from-context", () => authorizer.requireActive("raw-subject"));
+
+    expect(info).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(info.mock.calls[0]?.[0])).request_id).toBe("request-from-context");
   });
 });

@@ -1,15 +1,22 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { acceptedRequestId, REQUEST_ID_HEADER } from "@/lib/request-id";
 import type { OAuthCallbackError } from "@/server/auth/oauth-callback-error";
 import type { OidcFlowPurpose } from "@/server/auth/oidc-flow";
 import type { OidcProviderStage } from "@/server/auth/oidc-protocol";
+import { log } from "@/server/observability/log";
+import { requestIdFromContext } from "@/server/observability/request-context";
 
 const sensitiveKey = /(?:authorization|cookie|token|secret|code|state|nonce|verifier|email|name|subject|sid|credential)/i;
 
+/**
+ * The request's ID (`@/lib/request-id`). The proxy has already stamped a valid
+ * one on every request it sees, so this is the header; the trace context's ID
+ * and a fresh one are only fallbacks for a request that did not pass the proxy.
+ */
 export function requestCorrelationId(request: Request) {
-  const value = request.headers.get("x-request-id");
-  return value && /^[A-Za-z0-9._-]{8,128}$/.test(value) ? value : randomUUID();
+  return acceptedRequestId(request.headers.get(REQUEST_ID_HEADER)) ?? requestIdFromContext() ?? randomUUID();
 }
 
 export function redactAuthMaterial(value: unknown): unknown {
@@ -46,7 +53,12 @@ type AuthLog = {
     | "ytu_link_started"
     | "ytu_link_completed"
     | "email_action";
-  requestId: string;
+  /**
+   * The request's ID when the caller holds it; without one the log line takes
+   * it from the request's trace context (`@/server/observability/log`), never
+   * a made-up one.
+   */
+  requestId?: string | undefined;
   outcome: "success" | "failure";
   providerStage?: OidcProviderStage;
   /**
@@ -140,8 +152,11 @@ type AuthLog = {
     | "email_not_sent";
 };
 
+/** One JSON line (`@/server/observability/log`): `msg` is the event, `request_id` the request's ID, the rest redacted. */
 export function logAuthEvent(entry: AuthLog) {
-  const serialized = JSON.stringify(redactAuthMaterial(entry));
-  if (entry.outcome === "failure") console.warn(serialized);
-  else console.info(serialized);
+  const { requestId, ...fields } = entry;
+  log(entry.outcome === "failure" ? "warn" : "info", entry.event, {
+    ...(redactAuthMaterial(fields) as Record<string, unknown>),
+    request_id: requestId,
+  });
 }
