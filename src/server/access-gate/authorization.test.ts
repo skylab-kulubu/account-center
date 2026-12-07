@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AccountAccessAuthorizer } from "@/server/access-gate/authorization";
 import { spyOnLog } from "@/test/log-capture";
+import { inRequestContext } from "@/test/request-context";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -34,5 +35,18 @@ describe("AccountAccessAuthorizer", () => {
     await expect(authorizer.authorize("raw-subject", "request-12345678")).resolves.toBe(
       "unavailable",
     );
+  });
+
+  it("logs the request's own ID when the caller passes none", async () => {
+    const info = spyOnLog("info");
+    const authorizer = new AccountAccessAuthorizer(
+      { decide: async () => "active", ready: async () => true },
+      { revokeSubject: async () => 0 },
+    );
+
+    await inRequestContext("request-from-context", () => authorizer.requireActive("raw-subject"));
+
+    expect(info).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(info.mock.calls[0]?.[0])).request_id).toBe("request-from-context");
   });
 });

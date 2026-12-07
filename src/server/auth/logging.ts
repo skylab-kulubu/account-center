@@ -53,7 +53,12 @@ type AuthLog = {
     | "ytu_link_started"
     | "ytu_link_completed"
     | "email_action";
-  requestId: string;
+  /**
+   * The request's ID when the caller holds it; without one the log line takes
+   * it from the request's trace context (`@/server/observability/log`), never
+   * a made-up one.
+   */
+  requestId?: string | undefined;
   outcome: "success" | "failure";
   providerStage?: OidcProviderStage;
   /**

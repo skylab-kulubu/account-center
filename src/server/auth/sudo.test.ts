@@ -11,6 +11,7 @@ import {
   SudoVault,
 } from "@/server/auth/sudo";
 import { spyOnLog } from "@/test/log-capture";
+import { inRequestContext } from "@/test/request-context";
 
 const sessionId = "11111111-1111-4111-8111-111111111111";
 const otherSessionId = "22222222-2222-4222-8222-222222222222";
@@ -240,11 +241,15 @@ describe("SudoVault", () => {
       ciphertext: "{\"v\":1,\"kid\":\"other-key\",\"iv\":\"AA\",\"ciphertext\":\"AA\",\"tag\":\"AA\"}",
       expiresAt: new Date("2026-09-21T13:15:18.000Z"),
     });
-    await expect(vault.requireFreshSudo(sessionId)).rejects.toMatchObject({ reason: "missing" });
+    await inRequestContext("request-from-context", async () => {
+      await expect(vault.requireFreshSudo(sessionId)).rejects.toMatchObject({ reason: "missing" });
+    });
     expect(repository.entries.has(sessionId)).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).not.toContain(sessionId);
     expect(String(warn.mock.calls[0]?.[0])).toContain("sudo_decrypt_failed");
+    // No ID passed: the line carries the request's own, not a made-up one.
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0])).request_id).toBe("request-from-context");
 
     for (const envelope of [
       { sudoToken },

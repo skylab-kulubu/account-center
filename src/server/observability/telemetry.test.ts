@@ -4,8 +4,28 @@ import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { context, ROOT_CONTEXT, trace } from "@opentelemetry/api";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EventEmitter } from "node:events";
+import { SpanKind } from "@opentelemetry/api";
+import { ExportResultCode, type ExportResult } from "@opentelemetry/core";
+import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace";
 import { contextWithRequestId } from "@/server/observability/request-context";
-import { startTelemetry, tracesExportConfigured, type Telemetry } from "@/server/observability/telemetry";
+import {
+  flushBeforeExit,
+  startTelemetry,
+  tracesExportConfigured,
+  type Telemetry,
+} from "@/server/observability/telemetry";
+import { spyOnLog } from "@/test/log-capture";
+
+class CapturingExporter implements SpanExporter {
+  spans: ReadableSpan[] = [];
+  export(spans: ReadableSpan[], done: (result: ExportResult) => void) {
+    this.spans.push(...spans);
+    done({ code: ExportResultCode.SUCCESS });
+  }
+  async shutdown() {}
+  async forceFlush() {}
+}
 
 const exporterModule = vi.hoisted(() => ({ imported: vi.fn(), constructed: vi.fn() }));
 vi.mock("@opentelemetry/exporter-trace-otlp-http", () => {
@@ -140,5 +160,102 @@ describe("telemetry start", () => {
 
     expect(received[0]?.["x-request-id"]).toBeUndefined();
     expect(String(received[0]?.traceparent ?? "")).not.toMatch(/-01$/);
+  });
+});
+
+describe("exported spans", () => {
+  it("leave without the query and the error text", async () => {
+    const exporter = new CapturingExporter();
+    telemetry = await startTelemetry({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318" }, async () => exporter);
+
+    const span = trace.getTracer("next.js").startSpan("GET", {
+      kind: SpanKind.SERVER,
+      attributes: { "http.target": "/api/auth/callback?code=c0de&state=st4te" },
+    });
+    span.recordException(new Error("refused for ada@example.com"));
+    span.setStatus({ code: 2, message: "refused for ada@example.com" });
+    span.end();
+    await telemetry?.shutdown();
+    telemetry = undefined;
+
+    expect(exporter.spans).toHaveLength(1);
+    expect(exporter.spans[0]!.attributes["http.target"]).toBe("/api/auth/callback");
+    expect(JSON.stringify({
+      attributes: exporter.spans[0]!.attributes,
+      events: exporter.spans[0]!.events,
+      status: exporter.spans[0]!.status,
+    })).not.toMatch(/c0de|st4te|ada@/);
+  });
+});
+
+describe("access line", () => {
+  it("is written without an OTLP endpoint", async () => {
+    server = createServer((_request, response) => {
+      const span = trace.getTracer("next.js").startSpan("GET", { kind: SpanKind.SERVER });
+      span.setAttribute("http.route", "/identity");
+      span.end();
+      response.end("ok");
+    });
+    await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    telemetry = await startTelemetry({});
+    const info = spyOnLog("info");
+
+    await (await fetch(`http://127.0.0.1:${port}/identity`)).text();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const lines = info.mock.calls.map(([line]) => JSON.parse(line)).filter(({ msg }) => msg === "http request");
+    info.mockRestore();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ route: "/identity", status: 200, trace_id: expect.stringMatching(/^[0-9a-f]{32}$/) });
+  });
+});
+
+describe("flush before exit", () => {
+  function fakeProcess() {
+    const exits: Array<number | string | null | undefined> = [];
+    const target = Object.assign(new EventEmitter(), {
+      exit: ((code?: number | string | null) => {
+        exits.push(code);
+      }) as (code?: number | string | null) => never,
+    });
+    return { target, exits };
+  }
+
+  it("lets Next.js's own exit after SIGTERM wait for the flush", async () => {
+    const { target, exits } = fakeProcess();
+    let release!: () => void;
+    const flush = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    flushBeforeExit(flush, { process: target, timeoutMs: 1_000 });
+
+    target.emit("SIGTERM");
+    target.exit(143);
+    await Promise.resolve();
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(exits).toEqual([]);
+
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(exits).toEqual([143]);
+  });
+
+  it("exits anyway when the flush hangs", async () => {
+    const { target, exits } = fakeProcess();
+    flushBeforeExit(() => new Promise<void>(() => undefined), { process: target, timeoutMs: 5 });
+
+    target.emit("SIGTERM");
+    target.exit(143);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(exits).toEqual([143]);
+  });
+
+  it("leaves exit alone without a SIGTERM", () => {
+    const { target, exits } = fakeProcess();
+    const flush = vi.fn(async () => undefined);
+    flushBeforeExit(flush, { process: target, timeoutMs: 5 });
+
+    target.exit(0);
+    expect(exits).toEqual([0]);
+    expect(flush).not.toHaveBeenCalled();
   });
 });

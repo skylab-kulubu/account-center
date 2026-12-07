@@ -47,9 +47,13 @@ export function formatLogLine(level: LogLevel, msg: string, fields: LogFields = 
   return JSON.stringify(line);
 }
 
-/** Writes one line to stdout (12-factor: the collector reads the container's output). */
-export function log(level: LogLevel, msg: string, fields?: LogFields): void {
-  process.stdout.write(`${formatLogLine(level, msg, fields)}\n`);
+/**
+ * Writes one line to stdout (12-factor: the collector reads the container's
+ * output). The request and trace IDs come from the active context unless a
+ * `context` is given.
+ */
+export function log(level: LogLevel, msg: string, fields?: LogFields, context?: Context): void {
+  process.stdout.write(`${formatLogLine(level, msg, fields, context ? { context } : {})}\n`);
 }
 
 export const logger = {

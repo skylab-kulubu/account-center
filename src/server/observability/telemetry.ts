@@ -13,8 +13,10 @@ import {
   type SpanProcessor,
 } from "@opentelemetry/sdk-trace";
 import { UndiciInstrumentation, type UndiciRequest } from "@opentelemetry/instrumentation-undici";
+import { startAccessLog } from "@/server/observability/access-log";
 import { DEFAULT_SERVICE_NAME, log } from "@/server/observability/log";
 import { TraceContextWithRequestIdPropagator } from "@/server/observability/request-context";
+import { RedactingSpanExporter } from "@/server/observability/span-export";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -77,6 +79,41 @@ function urlAttributesWithoutQuery(request: UndiciRequest) {
   }
 }
 
+type ExitingProcess = {
+  once(event: "SIGTERM", listener: () => void): unknown;
+  off(event: "SIGTERM", listener: () => void): unknown;
+  exit: (code?: number | string | null) => never;
+};
+
+/**
+ * Exports the spans still buffered before the process ends on SIGTERM. Next.js
+ * handles SIGTERM itself: it stops accepting requests, lets the ones in flight
+ * finish and then calls `process.exit`, with no hook between. So after a
+ * SIGTERM this holds that exit back until `flush` has run (at most
+ * `timeoutMs`, well inside the container's stop timeout), and the spans of
+ * the last requests leave too. Without a SIGTERM nothing changes. Returns a
+ * function that removes the listener.
+ */
+export function flushBeforeExit(
+  flush: () => Promise<void>,
+  { process: target = process as ExitingProcess, timeoutMs = 3_000 }: { process?: ExitingProcess; timeoutMs?: number } = {},
+) {
+  const onSignal = () => {
+    const exit = target.exit.bind(target);
+    let exiting: Promise<void> | undefined;
+    target.exit = ((code?: number | string | null) => {
+      exiting ??= Promise.race([
+        flush().catch(() => undefined),
+        new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref?.()),
+      ]).then(() => exit(code));
+    }) as ExitingProcess["exit"];
+  };
+  target.once("SIGTERM", onSignal);
+  return () => {
+    target.off("SIGTERM", onSignal);
+  };
+}
+
 export type Telemetry = {
   /** Whether a trace exporter was created (an OTLP endpoint is configured). */
   readonly exportsTraces: boolean;
@@ -98,8 +135,11 @@ const loadOtlpExporter: ExporterLoader = async () => {
  * incoming `traceparent`; the propagator above; and the undici
  * instrumentation, which gives every server-side `fetch` (Keycloak, core,
  * SkyNotify) a client span and injects `traceparent` and `X-Request-Id`.
+ * It also writes the access line (`@/server/observability/access-log`), with
+ * or without an exporter. Exported spans pass `RedactingSpanExporter` (no
+ * query, no error text), and a SIGTERM waits for the last ones to leave.
  * Configured with the standard `OTEL_*` variables; `OTEL_SDK_DISABLED=true`
- * turns all of it off.
+ * turns all of it off, the access line included.
  */
 export async function startTelemetry(
   env: Environment = process.env,
@@ -113,9 +153,11 @@ export async function startTelemetry(
   if (process.env.NEXT_OTEL_FETCH_DISABLED === undefined) process.env.NEXT_OTEL_FETCH_DISABLED = "1";
 
   const exportsTraces = tracesExportConfigured(env);
-  const spanProcessors: SpanProcessor[] = exportsTraces
-    ? [new BatchSpanProcessor({ exporter: await loadExporter() })]
-    : [];
+  const accessLog = startAccessLog();
+  const spanProcessors: SpanProcessor[] = [accessLog.processor];
+  if (exportsTraces) {
+    spanProcessors.push(new BatchSpanProcessor({ exporter: new RedactingSpanExporter(await loadExporter()) }));
+  }
 
   const contextManager = new AsyncLocalStorageContextManager().enable();
   context.setGlobalContextManager(contextManager);
@@ -131,9 +173,13 @@ export async function startTelemetry(
   const undici = new UndiciInstrumentation({ startSpanHook: urlAttributesWithoutQuery });
   undici.setTracerProvider(provider);
 
+  const stopFlushOnExit = exportsTraces ? flushBeforeExit(() => provider.forceFlush()) : () => undefined;
+
   return {
     exportsTraces,
     async shutdown() {
+      stopFlushOnExit();
+      accessLog.stop();
       undici.disable();
       await provider.shutdown();
       trace.disable();

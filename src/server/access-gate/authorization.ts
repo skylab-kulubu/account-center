@@ -1,6 +1,5 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import type { AccountAccessDecision, AccountAccessGate } from "@/server/access-gate/gate";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
 import { log } from "@/server/observability/log";
@@ -15,7 +14,8 @@ export class AccountAccessAuthorizer {
     private readonly sessions: SubjectSessionRevoker,
   ) {}
 
-  async authorize(subject: string, requestId: string = randomUUID()): Promise<AccountAccessDecision> {
+  /** Without a `requestId` the log line takes the request's own ID from the trace context. */
+  async authorize(subject: string, requestId?: string): Promise<AccountAccessDecision> {
     const decision = await this.gate.decide(subject);
     if (decision === "blocked") {
       try {
@@ -39,7 +39,7 @@ export class AccountAccessAuthorizer {
     if (decision === "unavailable") throw new AccountAccessUnavailableError();
   }
 
-  private log(requestId: string, decision: AccountAccessDecision) {
+  private log(requestId: string | undefined, decision: AccountAccessDecision) {
     log(decision === "active" ? "info" : "warn", "account_access_gate", {
       event: "account_access_gate",
       request_id: requestId,
