@@ -153,7 +153,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@v3
         with:
           version: 12.3.4
           runtime: node@22
@@ -178,7 +178,7 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/account_center_test
           TEST_ACCOUNT_ACCESS_REDIS_URL: redis://default:access-gate-test-secret@127.0.0.1:6389/15
       # Next.js's own build cache: the build reuses unchanged modules of the previous build.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'public/**', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
@@ -251,7 +251,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@v3
         with:
           version: 12.3.4
           runtime: node@22
@@ -320,7 +320,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@v3
         with:
           version: 12.3.4
           runtime: node@22
@@ -363,7 +363,7 @@ jobs:
       CANDIDATE_IMAGE: ghcr.io/skylab-kulubu/account-center:candidate-${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - uses: docker/setup-buildx-action@v4
@@ -423,7 +423,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/candidate"
           docker save "$CANDIDATE_IMAGE" | gzip -1 > "$RUNNER_TEMP/candidate/image.tar.gz"
           echo "sha256=$(sha256sum "$RUNNER_TEMP/candidate/image.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PUBLISH == 'true'
         with:
           name: account-center-candidate-${{ github.sha }}
@@ -453,7 +453,7 @@ jobs:
     env:
       CANDIDATE_IMAGE: ghcr.io/skylab-kulubu/account-center:candidate-${{ github.sha }}
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: account-center-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/candidate
@@ -529,7 +529,7 @@ jobs:
           push-to-registry: true
           create-storage-record: false
       # promote reads the digest from here, not from the mutable main-<sha7> tag.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: account-center-published-${{ github.sha }}
           path: ${{ runner.temp }}/published
@@ -568,7 +568,7 @@ jobs:
       # Reads the tested digest's attestation.
       attestations: read
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: account-center-published-${{ needs.scope.outputs.tested-sha }}
           path: ${{ runner.temp }}/published
