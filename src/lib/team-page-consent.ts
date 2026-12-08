@@ -1,6 +1,6 @@
 /**
  * The team page switch ("Ekip sayfalarında görün", core
- * `docs/team-page-consent.md`, aydınlatma s6 row 4 b): every member is shown
+ * `docs/team-page-consent.md`): every member is shown
  * on their teams' public pages unless they object, so the switch is on
  * unless the person turned it off. Turning it off records core's objection
  * of purpose `team_page_objection`; turning it on again ends it. Only the
