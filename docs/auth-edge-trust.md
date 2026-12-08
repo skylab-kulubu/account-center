@@ -10,7 +10,7 @@ Cloudflare proxy'si şu anda **kapalıdır**: `CF-Connecting-IP` origin'e hiç u
 
 ### `/internal/*` her zaman 404
 
-Account Center'ın hiçbir internal ucu kalmadı; sonuncusu olan `POST /internal/v1/native-handoff/redeem` ADR-0048 ile emekliye ayrıldı. Bu yüzden `/internal` ve altındaki **her** istek, oturum kontrolünden önce proxy'de gövdesiz, `Cache-Control: no-store` taşıyan bir `404` alır; login sayfasına yönlendirilmez. Proxy matcher'ı bu yol için ayrı bir girdi taşır, böylece `Purpose: prefetch` / `Next-Router-Prefetch` başlıklı istekler de korumadan kaçamaz.
+Account Center'ın hiçbir internal ucu kalmadı; sonuncusu olan `POST /internal/v1/native-handoff/redeem` [ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md) ile emekliye ayrıldı. Bu yüzden `/internal` ve altındaki **her** istek, oturum kontrolünden önce proxy'de gövdesiz, `Cache-Control: no-store` taşıyan bir `404` alır; login sayfasına yönlendirilmez. Proxy matcher'ı bu yol için ayrı bir girdi taşır, böylece `Purpose: prefetch` / `Next-Router-Prefetch` başlıklı istekler de korumadan kaçamaz.
 
 Core'daki gibi `X-Forwarded-*`, `Forwarded` veya `X-Real-Ip` başlığına bakıp "public edge'den geldi" ayrımı **yapılmaz**: ayırt edilecek bir iç çağıran yoktur ve başlığa dayalı bir ayrım, başlıksız doğrudan erişime (container ağı) kapı bırakmaktan başka bir şey kazandırmaz. İleride `app/internal` altına bir uç eklenirse bu koruma bilinçli olarak değiştirilmeden erişilemez; o gün ağ sınırıyla (ayrı entrypoint, mTLS) birlikte tasarlanır.
 
