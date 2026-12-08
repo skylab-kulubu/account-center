@@ -196,7 +196,7 @@ export class SessionManager {
    */
   async #detectReuse(handleHash: Buffer, requestId: string | undefined) {
     if (!(await this.repository.revokeOnExpiredPreviousHandle(handleHash, this.clock()))) return;
-    logAuthEvent({ event: "session_reuse_detected", requestId: requestId ?? randomUUID(), outcome: "failure" });
+    logAuthEvent({ event: "session_reuse_detected", requestId, outcome: "failure" });
   }
 
   async candidate(handle: string | undefined, options: { requestId?: string } = {}) {

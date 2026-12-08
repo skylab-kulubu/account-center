@@ -8,6 +8,7 @@ import {
   LOGIN_REDIRECT_COOKIE,
   LOGIN_REDIRECT_COOKIE_SECONDS,
 } from "@/lib/login-redirect";
+import { REQUEST_ID_HEADER, requestIdFor } from "@/lib/request-id";
 import { allowedReturnQuery } from "@/lib/return-query";
 
 const sessionCookie = "__Host-sky-account";
@@ -83,15 +84,41 @@ function contentSecurityPolicy(nonce: string) {
   ].join("; ");
 }
 
+function isApiPath(pathname: string) {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+/**
+ * Every answer carries the request's ID (`@/lib/request-id`): the caller's
+ * when it is well formed, otherwise a new one. A request that goes on to a
+ * page or a route carries the same ID as a request header, where the logs and
+ * the trace propagator pick it up.
+ */
 export function proxy(request: NextRequest) {
+  const requestId = requestIdFor(request.headers.get(REQUEST_ID_HEADER));
+  const response = routeRequest(request, requestId);
+  response.headers.set(REQUEST_ID_HEADER, requestId);
+  return response;
+}
+
+function routeRequest(request: NextRequest, requestId: string) {
   const { pathname, searchParams } = request.nextUrl;
   if (isInternalPath(pathname)) {
     return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
+  // Route handlers answer for themselves (401, not a login redirect, and no
+  // page policy): the proxy only hands them the request ID.
+  if (isApiPath(pathname)) {
+    const apiHeaders = new Headers(request.headers);
+    apiHeaders.set(REQUEST_ID_HEADER, requestId);
+    return NextResponse.next({ request: { headers: apiHeaders } });
+  }
+
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = contentSecurityPolicy(nonce);
   const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(REQUEST_ID_HEADER, requestId);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
 
@@ -160,6 +187,9 @@ export const config = {
   matcher: [
     // Without the prefetch exclusion below: the /internal 404 holds for every request.
     "/internal/:path*",
+    // Route handlers get the request ID too. Next.js buffers a proxied request's
+    // body (up to `proxyClientMaxBodySize`, next.config.ts) so both can read it.
+    "/api/:path*",
     {
       source: "/((?!api|_next/static|_next/image|favicon.ico|skylab.svg).*)",
       missing: [

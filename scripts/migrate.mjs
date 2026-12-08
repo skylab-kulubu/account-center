@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { serializeDatabaseError } from "./database-error.mjs";
+import { log } from "./json-log.mjs";
 import { validateDatabaseEnvironment } from "./validate-env.mjs";
 
 validateDatabaseEnvironment(process.env);
@@ -28,7 +29,7 @@ try {
       if (existing.rowCount === 0) {
         await client.query(await readFile(join(migrationsDirectory, name), "utf8"));
         await client.query("INSERT INTO account_center_schema_migrations (name) VALUES ($1)", [name]);
-        console.info(JSON.stringify({ event: "database_migration_applied", migration: name }));
+        log("info", "database_migration_applied", { event: "database_migration_applied", migration: name });
       }
       await client.query("COMMIT");
     } catch (error) {
@@ -39,7 +40,7 @@ try {
     }
   }
 } catch (error) {
-  console.error(JSON.stringify(serializeDatabaseError(error)));
+  log("error", "database_migration_failed", serializeDatabaseError(error));
   process.exitCode = 1;
 } finally {
   await pool.end();

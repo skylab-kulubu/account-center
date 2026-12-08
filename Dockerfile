@@ -1,4 +1,4 @@
-FROM node:22-alpine@sha256:b6f26b36c8ff49624cfdac716b8ea1138d606df02586a77d364bb5536a634f85 AS base
+FROM node:22.23.5-alpine3.25@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 RUN corepack enable && corepack prepare pnpm@12.3.4 --activate
@@ -14,17 +14,25 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
 
-FROM node:22-alpine@sha256:b6f26b36c8ff49624cfdac716b8ea1138d606df02586a77d364bb5536a634f85 AS runner
+FROM node:22.23.5-alpine3.25@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS runner
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# OpenTelemetry (standard OTEL_* variables): the log lines' service and the traces' service.name.
+# Traces are exported only when OTEL_EXPORTER_OTLP_ENDPOINT is set at deploy time
+# (e.g. http://otel-collector:4318); unset, there is no exporter and no network attempt.
+ENV OTEL_SERVICE_NAME=account-center
 WORKDIR /app
-RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
+# The server needs node alone: npm, corepack and yarn (and the packages npm
+# bundles) leave the runtime image.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+    /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+ && addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/start.mjs /app/scripts/validate-env.mjs /app/scripts/database-error.mjs /app/scripts/migrate.mjs /app/scripts/prune-auth.mjs ./scripts/
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/start.mjs /app/scripts/validate-env.mjs /app/scripts/database-error.mjs /app/scripts/json-log.mjs /app/scripts/migrate.mjs /app/scripts/prune-auth.mjs ./scripts/
 COPY --from=builder --chown=nextjs:nodejs /app/migrations ./migrations
 COPY --from=builder --chown=nextjs:nodejs /app/maintenance ./maintenance
 USER nextjs

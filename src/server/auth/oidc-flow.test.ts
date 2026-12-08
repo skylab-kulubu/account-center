@@ -242,6 +242,20 @@ describe("OidcFlowService", () => {
     expect(used).toEqual({});
   });
 
+  it("checks account access under the callback's request ID", async () => {
+    const { flow, protocol } = fixture();
+    const requireActive = vi.spyOn(AccountAccessAuthorizer.prototype, "requireActive");
+    const started = await flow.begin("/security");
+    const callback = new URL("https://my.yildizskylab.com/api/auth/callback");
+    callback.searchParams.set("code", "authorization-code");
+    callback.searchParams.set("state", protocol.proof!.state);
+
+    await flow.callback(callback, started.browserBinding, undefined, "callback-request");
+
+    expect(requireActive).toHaveBeenCalledWith("user-id", "callback-request");
+    requireActive.mockRestore();
+  });
+
   it("rejects unknown state before code exchange", async () => {
     const { flow, protocol } = fixture();
     const started = await flow.begin("/");

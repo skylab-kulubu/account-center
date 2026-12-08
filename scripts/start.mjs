@@ -1,10 +1,15 @@
 import { spawn } from "node:child_process";
+import { log } from "./json-log.mjs";
 import { validateEnvironment } from "./validate-env.mjs";
 
 try {
   validateEnvironment(process.env);
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "Environment validation failed.");
+  // The message names a variable and the rule it broke, never its value.
+  log("error", "environment_invalid", {
+    event: "environment_invalid",
+    error: error instanceof Error ? error.message : "Environment validation failed.",
+  });
   process.exit(1);
 }
 
