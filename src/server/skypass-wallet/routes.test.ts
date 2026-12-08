@@ -77,6 +77,11 @@ describe("SkyPass Google Wallet BFF routes", () => {
     for (const method of ["log", "info", "warn", "error", "debug"] as const) {
       vi.spyOn(console, method).mockImplementation(logged);
     }
+    // The JSON log (`@/server/observability/log`) writes to stdout.
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      logged(chunk);
+      return true;
+    });
   });
 
   afterEach(() => vi.restoreAllMocks());

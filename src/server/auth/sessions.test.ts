@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { AesGcmSecretCipher } from "@/server/auth/crypto";
 import type { SessionRepository, SessionUseOutcome, UseSessionInput } from "@/server/auth/repositories";
 import type { NewSessionRecord } from "@/server/auth/types";
@@ -7,6 +7,8 @@ import {
   SessionManager,
   UpstreamSessionExpiredError,
 } from "@/server/auth/sessions";
+import { spyOnLog } from "@/test/log-capture";
+import { inRequestContext } from "@/test/request-context";
 
 class MemorySessions implements SessionRepository {
   record?: NewSessionRecord & {
@@ -311,7 +313,7 @@ describe("SessionManager", () => {
 
     now = new Date("2026-09-20T00:01:32Z");
     await expect(manager.authenticate(rotated?.rotatedHandle)).resolves.not.toBeNull();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = spyOnLog("warn");
     try {
       // Past the window the old handle is reuse: the session is revoked (see the reuse tests below).
       await expect(manager.authenticate(created.handle)).resolves.toBeNull();
@@ -332,7 +334,7 @@ describe("SessionManager", () => {
       { absoluteTtlSeconds: 3600, upstreamSessionMaxSeconds: 3600, idleTtlSeconds: 600, rotationSeconds: 60, previousHandleGraceSeconds: 30 },
       () => now,
     );
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = spyOnLog("warn");
     try {
       const created = await manager.create({ subject: "reuse-user", authenticatedAt, tokens });
       now = new Date("2026-09-20T00:01:01Z");
@@ -353,7 +355,15 @@ describe("SessionManager", () => {
       expect(repository.record?.revokedAt).toEqual(now);
       expect(warn).toHaveBeenCalledTimes(1);
       const entry = JSON.parse(String(warn.mock.calls[0]?.[0]));
-      expect(entry).toEqual({ event: "session_reuse_detected", requestId: "request-reuse-1", outcome: "failure" });
+      expect(entry).toEqual({
+        time: expect.any(String),
+        level: "warn",
+        msg: "session_reuse_detected",
+        service: "account-center",
+        request_id: "request-reuse-1",
+        event: "session_reuse_detected",
+        outcome: "failure",
+      });
       expect(String(warn.mock.calls[0]?.[0])).not.toContain(created.handle);
       expect(String(warn.mock.calls[0]?.[0])).not.toContain("reuse-user");
 
@@ -361,6 +371,34 @@ describe("SessionManager", () => {
       await expect(manager.authenticate(rotated?.rotatedHandle, { allowRotation: true })).resolves.toBeNull();
       await expect(manager.authenticate(created.handle)).resolves.toBeNull();
       expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("logs reuse with the request's own ID when the caller passes none", async () => {
+    let now = new Date("2026-09-20T00:00:00Z");
+    const repository = new MemorySessions();
+    const manager = new SessionManager(
+      repository,
+      new AesGcmSecretCipher(Buffer.alloc(32, 9)),
+      Buffer.alloc(32, 8),
+      { absoluteTtlSeconds: 3600, upstreamSessionMaxSeconds: 3600, idleTtlSeconds: 600, rotationSeconds: 60, previousHandleGraceSeconds: 30 },
+      () => now,
+    );
+    const warn = spyOnLog("warn");
+    try {
+      const created = await manager.create({ subject: "reuse-context", authenticatedAt, tokens });
+      now = new Date("2026-09-20T00:01:01Z");
+      await manager.authenticate(created.handle, { allowRotation: true });
+      now = new Date("2026-09-20T00:01:31Z");
+
+      await inRequestContext("request-from-context", async () => {
+        await expect(manager.candidate(created.handle)).resolves.toBeNull();
+      });
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(warn.mock.calls[0]?.[0])).request_id).toBe("request-from-context");
     } finally {
       warn.mockRestore();
     }
@@ -376,7 +414,7 @@ describe("SessionManager", () => {
       { absoluteTtlSeconds: 3600, upstreamSessionMaxSeconds: 3600, idleTtlSeconds: 600, rotationSeconds: 60, previousHandleGraceSeconds: 30 },
       () => now,
     );
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = spyOnLog("warn");
     try {
       const created = await manager.create({ subject: "reuse-rotating", authenticatedAt, tokens });
       now = new Date("2026-09-20T00:01:01Z");
@@ -480,7 +518,7 @@ describe("SessionManager", () => {
     now = new Date("2026-09-20T00:01:20Z");
     await manager.authenticate(created.handle, { allowRotation: true });
     now = new Date("2026-09-20T00:01:32Z");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = spyOnLog("warn");
     try {
       await expect(manager.authenticate(created.handle, { allowRotation: true })).resolves.toBeNull();
       // Past its first expiry (00:01:31) it is reuse: the session is revoked.

@@ -6,6 +6,7 @@ import { GET, PUT } from "@/app/api/account/communication-preferences/route";
 import type { CommunicationPreferencesView } from "@/lib/communication-preferences";
 import { CoreCommunicationPreferencesError } from "@/server/core/communication-preferences-client";
 import { AccountReauthenticationRequiredError } from "@/server/keycloak-account/service";
+import { spyOnLog } from "@/test/log-capture";
 
 const routeMocks = vi.hoisted(() => ({
   authenticate: vi.fn(),
@@ -79,7 +80,7 @@ describe("communication preference BFF routes", () => {
     routeMocks.accessToken.mockResolvedValue("server-held-user-token");
     routeMocks.read.mockResolvedValue(screen);
     routeMocks.update.mockResolvedValue(screen);
-    vi.spyOn(console, "info").mockImplementation(() => {});
+    spyOnLog("info");
   });
 
   afterEach(() => vi.restoreAllMocks());

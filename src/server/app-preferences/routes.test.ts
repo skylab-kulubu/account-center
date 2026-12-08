@@ -6,6 +6,7 @@ import { DELETE } from "@/app/api/account/app-preferences/[app]/route";
 import { AppPreferencesService } from "@/server/app-preferences/service";
 import { CoreAppPreferencesError } from "@/server/core/app-preferences-client";
 import { AccountReauthenticationRequiredError } from "@/server/keycloak-account/service";
+import { spyOnLog } from "@/test/log-capture";
 
 const mocks = vi.hoisted(() => ({
   authenticateMutation: vi.fn(),
@@ -57,7 +58,7 @@ describe("app preferences reset BFF route", () => {
     mocks.revokeLocalSession.mockResolvedValue(true);
     mocks.accessToken.mockResolvedValue("server-held-user-token");
     mocks.reset.mockResolvedValue(undefined);
-    vi.spyOn(console, "info").mockImplementation(() => {});
+    spyOnLog("info");
   });
 
   afterEach(() => vi.restoreAllMocks());

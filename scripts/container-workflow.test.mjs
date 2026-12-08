@@ -18,8 +18,8 @@ function job(name) {
 test("publishes only the single candidate image that passed every test and the container smoke test", () => {
   const image = job("image");
   const publish = job("publish");
-  assert.equal(workflow.match(/docker\/build-push-action@v7/g)?.length, 1);
-  assert.match(image, /docker\/build-push-action@v7/);
+  assert.equal(workflow.match(/docker\/build-push-action@[0-9a-f]{40} # v\d+\.\d+\.\d+/g)?.length, 1);
+  assert.match(image, /docker\/build-push-action@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
   assert.match(image, /load: true/);
   assert.match(image, /push: false/);
   assert.match(image, /EXPECTED_IMAGE_ID: \$\{\{ steps\.candidate\.outputs\.imageid \}\}/);

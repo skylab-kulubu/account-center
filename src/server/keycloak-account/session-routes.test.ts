@@ -9,6 +9,7 @@ import {
 import { DELETE as DELETE_ONE } from "@/app/api/account/sessions/[reference]/route";
 import { SESSION_COOKIE } from "@/server/auth/http";
 import { KeycloakAccountUnavailableError } from "@/server/keycloak-account/adapter";
+import { spyOnLog } from "@/test/log-capture";
 
 const routeMocks = vi.hoisted(() => ({
   authenticate: vi.fn(),
@@ -255,7 +256,7 @@ describe("account session management routes", () => {
   });
 
   it("clears the browser cookie even when 401 local-session cleanup fails", async () => {
-    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warning = spyOnLog("warn");
     const { AccountReauthenticationRequiredError } = await import(
       "@/server/keycloak-account/service"
     );
