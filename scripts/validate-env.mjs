@@ -320,16 +320,16 @@ function validateAccountErasureEnvironment(env) {
   if (!env.CORE_API_URL?.trim()) throw new Error("Missing required environment variables: CORE_API_URL");
 }
 
-function requireDatabaseUrl(value) {
+function requireDatabaseUrl(value, name = "DATABASE_URL") {
   let url;
   try {
     url = new URL(value);
   } catch {
-    throw new Error("DATABASE_URL must be a valid PostgreSQL URL.");
+    throw new Error(`${name} must be a valid PostgreSQL URL.`);
   }
 
   if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.username || !url.password) {
-    throw new Error("DATABASE_URL must be an authenticated PostgreSQL URL.");
+    throw new Error(`${name} must be an authenticated PostgreSQL URL.`);
   }
 }
 
@@ -354,6 +354,22 @@ export function validateDatabaseEnvironment(env) {
   if (!value) throw new Error("Missing required environment variables: DATABASE_URL");
   if (placeholderPattern.test(value)) throw new Error("DATABASE_URL contains a placeholder value.");
   requireDatabaseUrl(value);
+}
+
+/**
+ * The migration job's address (`node scripts/migrate.mjs`): DATABASE_MIGRATIONS_URL, the role that
+ * owns the schema (only the job's environment has it), when set; else DATABASE_URL. Checked like
+ * DATABASE_URL; the message names the variable, never its value.
+ */
+export function migrationsDatabaseUrl(env) {
+  const value = env.DATABASE_MIGRATIONS_URL?.trim();
+  if (!value) {
+    validateDatabaseEnvironment(env);
+    return env.DATABASE_URL.trim();
+  }
+  if (placeholderPattern.test(value)) throw new Error("DATABASE_MIGRATIONS_URL contains a placeholder value.");
+  requireDatabaseUrl(value, "DATABASE_MIGRATIONS_URL");
+  return value;
 }
 
 /** Mirrors databasePoolMax in src/server/db/pool-size.ts; unset keeps 10. */
