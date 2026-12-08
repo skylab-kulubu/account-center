@@ -36,7 +36,7 @@ Hazır imaj GHCR'de herkese açıktır; giriş yapmadan çekilir:
 docker pull ghcr.io/skylab-kulubu/account-center:production
 ```
 
-Sürümler SemVer'dir; her yayın bir `vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır (ADR 0103). İmaj şimdilik yalnız linux/amd64.
+Sürümler SemVer'dir; her yayın bir `vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır ([ADR 0103](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0103-products-are-versioned-with-semver-and-a-release-tags-the-image-built-once-on-main.md)). İmaj şimdilik yalnız linux/amd64.
 
 | Etiket | Anlamı |
 | --- | --- |
@@ -112,7 +112,7 @@ Sayfa CSP'sindeki `form-action`, `OIDC_ISSUER`'ın origin'ini tanır (`src/confi
 
 ## Projenin amacı
 
-Hesap Merkezi, bir SKY LAB üyesinin kendi hesabıyla ilgili her işi tek bir arayüzden yapmasını sağlar: ad ve kullanıcı adı, okul ve kişisel e-posta, parola, geçiş anahtarları (passkey), doğrulama uygulaması, açık oturumlar, kulüp profili, iletişim tercihleri, bildirim kutusu, yetkilerin görünümü ve hesap silme. `my.yildizskylab.com` üzerinde bağımsız bir ürün olarak çalışır; yönetim panelinin (`admin.yildizskylab.com`) ya da Keycloak giriş temasının içine gömülmez (ADR-0041, ADR-0043).
+Hesap Merkezi, bir SKY LAB üyesinin kendi hesabıyla ilgili her işi tek bir arayüzden yapmasını sağlar: ad ve kullanıcı adı, okul ve kişisel e-posta, parola, geçiş anahtarları (passkey), doğrulama uygulaması, açık oturumlar, kulüp profili, iletişim tercihleri, bildirim kutusu, yetkilerin görünümü ve hesap silme. `my.yildizskylab.com` üzerinde bağımsız bir ürün olarak çalışır; yönetim panelinin (`admin.yildizskylab.com`) ya da Keycloak giriş temasının içine gömülmez ([ADR 0041](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0041-account-center-is-my-yildizskylab.md), [ADR 0043](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0043-account-center-owns-every-self-service-action-keycloak-extended-by-spi.md)).
 
 Keycloak kimliğin tek kaynağıdır. Bu uygulama ikinci bir kullanıcı dizini oluşturmaz; tarayıcıya Keycloak erişim ya da yenileme token'ı vermez. Hassas işlemler sunucu tarafındaki BFF üzerinden yürütülür; kimlik ve kimlik bilgisi değişiklikleri Keycloak'a eklenen `sky-account` uzantısıyla (SPI) yapılır ve her biri `my.` içinde alınan bir Sudo modu kanıtı ister.
 
@@ -174,9 +174,9 @@ Menü altı bölümdür (Ana sayfa, Kişisel bilgiler, Güvenlik, Veri ve gizlil
 - **Cihazlar** (`/sessions`, Güvenlik altında): açık oturumları görüntüleme, tek tek ya da mevcut cihaz dışında hepsini kapatma.
 - **Uygulama başlatıcı** (üst çubuk ve `/apps`): sol üstteki "SKY LAB | Hesap" kişinin açabildiği öteki SKY LAB uygulamalarını (Yönetim, Forms, Notify, Mail) açan menüdür; Uygulamalar sayfasında aynı liste "Uygulamaları aç" kartında. Liste core `GET /v1/users/me/shell`'den kişinin token'ıyla sunucu tarafında okunur (kişi başına 60 sn önbellek, 2 sn zaman aşımı). Core yanıt vermezse, `CORE_API_URL` tanımsızsa ya da Hesap merkezi tek kalırsa işaret bugünkü gibi ana sayfa bağlantısıdır ve kart görünmez. SkyApp WebView'inde üst çubuk ve kart yoktur, çağrı yapılmaz.
 - **Yetkiler** (`/permissions`, Uygulamalar altında): takımlar, liderlik ve yetki seviyesi (Yönetim, Yönetim Kurulu, Denetim Kurulu) ile uygulama yetkilerinin salt okunur, Türkçe görünümü; ham rol kodları ve grup yolları yalnız katlanmış "Teknik ayrıntılar" bölümündedir, realm rolleri hiç gösterilmez.
-- **Uygulama ayarları** (`/app-preferences`, Uygulamalar altında): uygulamaların core'da kişi başına tuttuğu küçük görünüm ayarlarının özeti (hangi uygulama, kaç anahtar, son değişiklik) ve uygulama başına sıfırlama; değerler görünmez (core `/v1/users/me/app-preferences`, ADR-0081).
-- **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir (ADR-0051). Production'da açıktır (`ACCOUNT_ERASURE_MODE=enforce`); `off` olan kurulumda sayfa kapalı olduğunu söyler.
-- **SkyApp WebView'ı**: SkyApp'ten Keycloak'ın Web handoff'uyla oturum açık gelen kişide uygulamanın kendi üst çubuğuna yer bırakan görünüm; oturum ömrü Keycloak oturumunun gerçek bitişine göre sayılır ([web-handoff.md](docs/web-handoff.md), ADR-0048).
+- **Uygulama ayarları** (`/app-preferences`, Uygulamalar altında): uygulamaların core'da kişi başına tuttuğu küçük görünüm ayarlarının özeti (hangi uygulama, kaç anahtar, son değişiklik) ve uygulama başına sıfırlama; değerler görünmez (core `/v1/users/me/app-preferences`, [ADR 0081](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0081-each-app-keeps-its-user-preferences-in-core-under-its-own-namespace.md)).
+- **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir ([ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)). Production'da açıktır (`ACCOUNT_ERASURE_MODE=enforce`); `off` olan kurulumda sayfa kapalı olduğunu söyler.
+- **SkyApp WebView'ı**: SkyApp'ten Keycloak'ın Web handoff'uyla oturum açık gelen kişide uygulamanın kendi üst çubuğuna yer bırakan görünüm; oturum ömrü Keycloak oturumunun gerçek bitişine göre sayılır ([web-handoff.md](docs/web-handoff.md), [ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md)).
 - SKY LAB tasarım dili, erişilebilir klavye kullanımı ve mobil uyumlu arayüz.
 
 ## Mimari
@@ -226,7 +226,7 @@ Bağımlılık yönü: `src/app` → `src/server` ve `src/components` → `src/l
 | Core API | Kulüp profili (`/v1/users/me`), uygulama başlatıcı (`/v1/users/me/shell`), öğrenci kartı (`/v1/skypass/card-bind`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri, tanıtım izni ve ekip sayfası tercihi (`/v1/users/me/consents`), uygulama ayarları ve silme/anonimleştirme iş akışının koordinasyonu |
 | SkyNotify API | Bildirim kutusu (`/v1/me/inbox…`) ve ulaşmayan e-posta bilgisi (`/v1/me/email-delivery`) |
 
-Bu yapı ADR-0058'in BFF kalıbıdır (yönetim paneli de `my.`'nin bu desenini izler): tarayıcıda yalnız `Secure`, `HttpOnly`, `SameSite` ve `__Host-` kurallarına uyan opak çerezler bulunur; Keycloak token setleri PostgreSQL'de AES-256-GCM ile şifrelenir. Ayrıntı: [mimari belgesi](docs/architecture.md).
+Bu yapı [ADR 0058](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0058-admin-panel-keeps-tokens-on-its-server.md)'in BFF kalıbıdır (yönetim paneli de `my.`'nin bu desenini izler): tarayıcıda yalnız `Secure`, `HttpOnly`, `SameSite` ve `__Host-` kurallarına uyan opak çerezler bulunur; Keycloak token setleri PostgreSQL'de AES-256-GCM ile şifrelenir. Ayrıntı: [mimari belgesi](docs/architecture.md).
 
 ## Ana kavramlar
 
@@ -333,7 +333,7 @@ Okunmayan ya da emekli değişkenler: `NATIVE_BRIDGE_HMAC_SECRET` ve `NATIVE_BRI
 
 `migrations/` altındaki SQL dosyaları ad sırasıyla, her biri kendi transaction'ında ve advisory lock altında uygulanır; uygulananlar `account_center_schema_migrations` tablosuna yazılır, ikinci koşu bir şey yapmaz (`node scripts/migrate.mjs` ya da `pnpm db:migrate`). Uygulama açılışta migration çalıştırmaz.
 
-**Göç işi.** `node scripts/migrate.mjs` aynı imajın yalnız göç giriş noktasıdır; yayın hattı onu dağıtımdan önce tek seferlik bir kapta koşar (e-skylab ADR-0050 eki, ADR 0105 karar 6). Port açmaz, veritabanı adresinden başka ayar okumaz: `DATABASE_MIGRATIONS_URL` (şemanın sahibi rol; yalnız göç işinin ortamında), yoksa `DATABASE_URL`. Kilit (`pg_advisory_xact_lock(781904214)`, dosya başına) ve dosyaların `SET LOCAL lock_timeout`'u aynıdır. Çıkış 0 (uygulandı ya da yapacak iş yok), 1 (göç ya da veritabanı hatası; başarısız dosyanın transaction'ı geri alınır), 2 (ayar). Stdout'un son satırı makinece okunur rapordur: `{"event":"migrations","ok":true,"from":…,"to":…,"latest":…,"applied":[…],…}` (dosya adları; `from`/`to` öncesi ve sonrası kayıtlı en yeni ad, yoksa `null`; `from` ilk kilitten önce okunur); hatada `"ok":false` ve `"error"`. Uygulama açılışta göç çalıştırmadığı için bu düzende yalnız okur/yazar rolüyle açılır.
+**Göç işi.** `node scripts/migrate.mjs` aynı imajın yalnız göç giriş noktasıdır; yayın hattı onu dağıtımdan önce tek seferlik bir kapta koşar ([ADR 0050](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0050-secrets-rotate-nightly-and-database-logins-alternate.md), [ADR 0105](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0105-production-changes-go-through-an-approved-github-pipeline-and-a-pull-agent-applies-them-on-the-server.md)). Port açmaz, veritabanı adresinden başka ayar okumaz: `DATABASE_MIGRATIONS_URL` (şemanın sahibi rol; yalnız göç işinin ortamında), yoksa `DATABASE_URL`. Kilit (`pg_advisory_xact_lock(781904214)`, dosya başına) ve dosyaların `SET LOCAL lock_timeout`'u aynıdır. Çıkış 0 (uygulandı ya da yapacak iş yok), 1 (göç ya da veritabanı hatası; başarısız dosyanın transaction'ı geri alınır), 2 (ayar). Stdout'un son satırı makinece okunur rapordur: `{"event":"migrations","ok":true,"from":…,"to":…,"latest":…,"applied":[…],…}` (dosya adları; `from`/`to` öncesi ve sonrası kayıtlı en yeni ad, yoksa `null`; `from` ilk kilitten önce okunur); hatada `"ok":false` ve `"error"`. Uygulama açılışta göç çalıştırmadığı için bu düzende yalnız okur/yazar rolüyle açılır.
 
 ## Test
 
@@ -371,8 +371,8 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 - **Dal modeli:** iş `main`'e PR ile girer. Yayın `main` → `production` tek squash commit'idir (`release/production-<tarih>-<konu>` dalı, PR tabanı `production`); `production` squash olduğu için `git log` değil ağaç karşılaştırılır. `main`'de başkasının yayınlanmamış işi varsa yayın hepsini taşır; önce sahiplerine sorulur. Ayrı bir sandbox ortamı yoktur.
 - **İmaj:** `production` push'u yeni imaj derlemez; `main`'de test edilmiş imaj `production` etiketini alır ve Dokploy onu dağıtır. Ağaç `main`'de test edilmemişse (hotfix) aynı push tam kümeyi koşturur ve imajı derleyip yayınlar.
-- **Sürüm:** yayın sihirbazı production'da koşan özeti doğruladıktan sonra `vX.Y.Z` Release'ini açar; [`surum.yml`](.github/workflows/surum.yml) e-skylab'ın ortak iş akışıyla (ADR 0103) aynı imaja `vX.Y.Z` (ve `vX.Y`, `vX`, `latest`) ekler, derlemez. PR başlıkları Conventional Commits biçimindedir ([`pr.yml`](.github/workflows/pr.yml)); not ve sürüm bunlardan hesaplanır. [`tarama.yml`](.github/workflows/tarama.yml) `production` ve `latest`'i haftada bir Trivy ile tarar (yalnız rapor).
-- **Migration** deploy'dan önce, üretim imajının içinden çalıştırılır; temizlik işi saatte bir koşar. Ortam değişkenleri Dokploy uygulamasındadır; gizli değerler OpenBao referansıdır (ADR-0049).
+- **Sürüm:** yayın sihirbazı production'da koşan özeti doğruladıktan sonra `vX.Y.Z` Release'ini açar; [`surum.yml`](.github/workflows/surum.yml) e-skylab'ın ortak iş akışıyla ([ADR 0103](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0103-products-are-versioned-with-semver-and-a-release-tags-the-image-built-once-on-main.md)) aynı imaja `vX.Y.Z` (ve `vX.Y`, `vX`, `latest`) ekler, derlemez. PR başlıkları Conventional Commits biçimindedir ([`pr.yml`](.github/workflows/pr.yml)); not ve sürüm bunlardan hesaplanır. [`tarama.yml`](.github/workflows/tarama.yml) `production` ve `latest`'i haftada bir Trivy ile tarar (yalnız rapor).
+- **Migration** deploy'dan önce, üretim imajının içinden çalıştırılır; temizlik işi saatte bir koşar. Ortam değişkenleri Dokploy uygulamasındadır; gizli değerler OpenBao referansıdır ([ADR 0049](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0049-secrets-live-in-openbao-and-services-hold-references.md)).
 
 Ayrıntılı sıra, doğrulama ve geri dönüş: [rollout-v2.md](docs/rollout-v2.md).
 

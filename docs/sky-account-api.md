@@ -673,7 +673,7 @@ ayrıca `REMOVE_TOTP`.
 
 ### Kişisel e-posta ve birincil adres (`email/*`)
 
-ADR-0044: kişinin **Okul e-postası** (`schoolEmail` özniteliği) YTÜ Microsoft
+[ADR 0044](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0044-two-e-mails-per-person-either-signs-in-primary-is-chosen.md): kişinin **Okul e-postası** (`schoolEmail` özniteliği) YTÜ Microsoft
 bağlantısıyla gelir ve buradan hiç yazılmaz; **Kişisel e-posta** (`personalEmail`)
 kişinin eklediği ve postasına gelen kodu kendi oturumunda girerek kanıtladığı adrestir; **Birincil e-posta**
 ikisinden kişinin seçtiğidir ve Keycloak `email` alanının ta kendisidir. Birincili
@@ -753,7 +753,7 @@ değişikliğiyle karşılaştırılır. Kodu kim okursa okusun, adresi başka b
 bağlayamaz; başka bir oturumdan denenen kod `404 no_pending_email_change` alır ve
 asıl sahibinin değişikliğine dokunmaz. (Link modeli bu yüzden bırakıldı: oturumsuz
 çalışan bir link, kendi hesabına kurbanın adresini ekleyen birinin, kurbana linke
-bastırarak adresi kendi hesabına bağlamasına izin veriyordu. ADR-0044 güncellemesi.)
+bastırarak adresi kendi hesabına bağlamasına izin veriyordu; [ADR 0044](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0044-two-e-mails-per-person-either-signs-in-primary-is-chosen.md).)
 
 Her deneme kaydı depodan atomik olarak alır (`SingleUseObjectProvider.remove`):
 
