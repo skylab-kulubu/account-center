@@ -1,7 +1,7 @@
 /**
  * The promotional consent ("Tanıtım içerikleri"): core's contact consent
- * of purpose `promotional` (core `docs/contact-consents.md`, aydınlatma s6
- * §5.8), shared by the BFF and the browser. One grant per person and
+ * of purpose `promotional` (core `docs/contact-consents.md`), shared by the
+ * BFF and the browser. One grant per person and
  * mailbox, whichever box gave it. The box is unticked; an unticked box
  * records nothing and withdraws nothing. No server-only imports.
  */
