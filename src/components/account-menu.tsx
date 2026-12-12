@@ -37,7 +37,7 @@ const AVATAR_TONES = [
   "border-chart-1/60 bg-chart-1/45",
   "border-chart-2/60 bg-chart-2/45",
   "border-chart-3/60 bg-chart-3/45",
-  "border-chart-4/60 bg-chart-4/45",
+  "border-chart-4/60 bg-chart-4/45 dark:bg-chart-4/40",
   "border-chart-5/60 bg-chart-5/45",
   "border-chart-6/60 bg-chart-6/45",
   "border-chart-7/60 bg-chart-7/45",
