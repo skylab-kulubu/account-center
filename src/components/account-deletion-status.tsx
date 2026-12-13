@@ -30,7 +30,7 @@ const statuses: readonly DeletionStatus[] = ["blocking", "pending", "processing"
 
 /**
  * How long the club has to finish a request: thirty days from the
- * application (KVKK art. 13(2)). The same as core's DeletionDeadline, whose
+ * application. The same as core's DeletionDeadline, whose
  * received notice names the same day (core-backend
  * internal/account/deletion_notices.go).
  */

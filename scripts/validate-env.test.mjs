@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { validateDatabaseEnvironment, validateEnvironment } from "./validate-env.mjs";
+import { migrationsDatabaseUrl, validateDatabaseEnvironment, validateEnvironment } from "./validate-env.mjs";
 
 const pemDirectory = mkdtempSync(join(tmpdir(), "account-access-env-mtls-"));
 const caPath = join(pemDirectory, "ca.crt");
@@ -357,4 +357,20 @@ test("accepts an optional database pool size between 1 and 100", () => {
   for (const value of ["0", "101", "ten", "2.5"]) {
     assert.throws(() => validateEnvironment({ ...valid, DATABASE_POOL_MAX: value }), /DATABASE_POOL_MAX/);
   }
+});
+
+test("the migration job takes DATABASE_MIGRATIONS_URL over DATABASE_URL and checks it alike", () => {
+  const app = "postgres://account_center:correct-horse-battery@postgres:5432/account_center";
+  const owner = "postgres://account_center_owner:another-horse-battery@postgres:5432/account_center";
+  assert.equal(migrationsDatabaseUrl({ DATABASE_URL: app, DATABASE_MIGRATIONS_URL: ` ${owner} ` }), owner);
+  assert.equal(migrationsDatabaseUrl({ DATABASE_URL: ` ${app} `, DATABASE_MIGRATIONS_URL: "  " }), app);
+  assert.throws(() => migrationsDatabaseUrl({}), /DATABASE_URL/);
+  assert.throws(
+    () => migrationsDatabaseUrl({ DATABASE_URL: app, DATABASE_MIGRATIONS_URL: "postgres://owner@postgres/account_center" }),
+    /^Error: DATABASE_MIGRATIONS_URL must be an authenticated PostgreSQL URL\.$/,
+  );
+  assert.throws(
+    () => migrationsDatabaseUrl({ DATABASE_URL: app, DATABASE_MIGRATIONS_URL: "postgres://owner:change-me@postgres/x" }),
+    /DATABASE_MIGRATIONS_URL contains a placeholder value/,
+  );
 });

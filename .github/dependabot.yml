@@ -1,4 +1,4 @@
-# ADR 0055 / ADR 0064: only @skylab-kulubu/* packages (skylcn-ui), weekly,
+# Only @skylab-kulubu/* packages (skylcn-ui, the shared design system; ADR 0055, ADR 0064), weekly,
 # in one grouped PR. Other dependencies get no version-update PRs. The
 # Dockerfile's base images (tag and digest) and the workflows' actions are
 # updated weekly too, each in one grouped PR; the shared e-skylab workflows are

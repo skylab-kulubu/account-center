@@ -1,16 +1,16 @@
 /**
  * The promotional consent ("Tanıtım içerikleri"): core's contact consent
- * of purpose `promotional` (core `docs/contact-consents.md`, aydınlatma s6
- * §5.8), shared by the BFF and the browser. One grant per person and
- * mailbox, whichever box gave it. The box is unticked; an unticked box
- * records nothing and withdraws nothing. No server-only imports.
+ * of purpose `promotional` (core `docs/contact-consents.md`), shared by the
+ * BFF and the browser. One grant per person and mailbox, whichever box gave
+ * it. The box is unticked; an unticked box records nothing and withdraws
+ * nothing. No server-only imports.
  */
 
 export const PROMOTIONAL_PURPOSE = "promotional";
 
 /**
  * The text version the box shows, sent with every grant. Core's
- * `tanitim-v1` until the Açık Rıza Metni (hub ticket 03) is approved; a new
+ * `tanitim-v1` until the Açık Rıza Metni is approved; a new
  * wording is a new version in core first.
  */
 export const PROMOTIONAL_TEXT_VERSION = "tanitim-v1";
@@ -21,7 +21,7 @@ export const PROMOTIONAL_TEXT = "SKY LAB'dan tanıtım içerikli e-postalar (ind
 export const PROMOTIONAL_TITLE = "Tanıtım içerikleri";
 
 /**
- * The Açık Rıza Metni (skylab-site, hub ticket 03). Core's
+ * The Açık Rıza Metni (published on skylab-site). Core's
  * `CONTACT_CONSENT_TEXT_URL` must name the same published file before the
  * consent record is switched on.
  */
@@ -29,7 +29,7 @@ export const CONSENT_TEXT_URL = "https://yildizskylab.com/acik-riza-metni.pdf";
 
 /**
  * Where the box was ticked: `self`, the communication preferences, the
- * only place Account Center shows it (the box after signup, hub ticket 05,
+ * only place Account Center shows it (the box after signup
  * was dropped on 2026-10-24).
  */
 export const PROMOTIONAL_SOURCES = ["self"] as const;

@@ -26,7 +26,7 @@ import { skyPassWalletServiceFor } from "@/server/skypass-wallet/service";
  * writes the pass to Google), so they need the exact configured origin and
  * the session-bound CSRF proof, like the club-profile writes.
  *
- * Asking for a save link also needs Sudo mode (Yusuf, 2026-10-09): the link
+ * Asking for a save link also needs Sudo mode: the link
  * puts a working door credential with the person's name on whichever Google
  * account saves it first, so a borrowed or hijacked session must not be
  * enough. It is a local `my.` gate (no SPI call), so any fresh proof counts,
