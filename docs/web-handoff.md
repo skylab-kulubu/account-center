@@ -1,6 +1,6 @@
 # Web handoff: Account Center'ın payı
 
-SkyApp'in WebView'ında `my.yildizskylab.com`'u oturum açık açması **Web handoff**'tur (ADR-0048). Mekanizma Keycloak'taki `sky-handoff` sağlayıcısındadır; Account Center bu yolda aracı değil, sıradan bir **Handoff target**'tır: kendi OIDC girişini yapar ve uygulamanın token'ını, handoff kodunu ya da kanıt başlığını hiç görmez. Uçların, hata nedenlerinin ve hedef özniteliklerinin tam sözleşmesi Keycloak deposundadır ([`docs/sky-handoff-api.md`](https://github.com/skylab-kulubu/e-skylab-keycloak/blob/main/docs/sky-handoff-api.md)); bu belge yalnız Account Center'ın davranışını yazar.
+SkyApp'in WebView'ında `my.yildizskylab.com`'u oturum açık açması **Web handoff**'tur ([ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md)). Mekanizma Keycloak'taki `sky-handoff` sağlayıcısındadır; Account Center bu yolda aracı değil, sıradan bir **Handoff target**'tır: kendi OIDC girişini yapar ve uygulamanın token'ını, handoff kodunu ya da kanıt başlığını hiç görmez. Uçların, hata nedenlerinin ve hedef özniteliklerinin tam sözleşmesi Keycloak deposundadır ([`docs/sky-handoff-api.md`](https://github.com/skylab-kulubu/e-skylab-keycloak/blob/main/docs/sky-handoff-api.md)); bu belge yalnız Account Center'ın davranışını yazar.
 
 Eski **native handoff** (Account Center'ın `POST /v1/native-handoff`, `GET /handoff` ve `POST /internal/v1/native-handoff/redeem` uçları, `sky-native-handoff` Keycloak authenticator'ı, HMAC/mTLS köprüsü) kaldırıldı; [aşağıda](#kaldırılan-native-handoff).
 
@@ -33,7 +33,7 @@ Eski **native handoff** (Account Center'ın `POST /v1/native-handoff`, `GET /han
 
 ## Kaldırılan native handoff
 
-Native handoff, ADR-0048 ile Web handoff'a bırakıldı ve Account Center'dan söküldü (account-center#41 ve #51):
+Native handoff, [ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md) ile Web handoff'a bırakıldı ve Account Center'dan söküldü (account-center#41 ve #51):
 
 - `POST /v1/native-handoff`, `GET /handoff` ve `POST /internal/v1/native-handoff/redeem` uç olarak yoktur. Proxy, ilk ikisini giriş yönlendirmesinden muaf tutar: eski bir SkyApp sürümü ya da kalmış bir handoff bağlantısı WebView'ında bir giriş formu değil, oturumsuz da `404` görür. Üçüncüsü dahil `/internal/*` her istekte oturumdan önce gövdesiz `404` alır ([kenar güveni](auth-edge-trust.md#public-yol-sınırı-internal-ve-well-known)). `pnpm test:retired-handoff` ve `pnpm test:edge-paths` bunu CI'da üretim derlemesiyle çalışan sunucuya karşı doğrular.
 - PAR'a `sky_native_handoff` konmaz; `NATIVE_BRIDGE_HMAC_SECRET` ve `NATIVE_BRIDGE_MTLS_CLIENT_SHA256` okunmaz.
@@ -44,4 +44,4 @@ Native handoff, ADR-0048 ile Web handoff'a bırakıldı ve Account Center'dan s�
 
 - [Keycloak sözleşmesi: oturum ömrü ve claim'ler](keycloak-26.7.4-contract.md#oturum-ömrü-claimleri)
 - [Mimari: oturum ve çerezler](architecture.md#oturum-ve-çerezler)
-- ADR-0048, "SkyApp-to-web handoff lives in Keycloak, not in Account center" (`skylab-kulubu/e-skylab`, `docs/adr/`).
+- [ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md), "SkyApp-to-web handoff lives in Keycloak, not in Account center" (`skylab-kulubu/e-skylab`, `docs/adr/`).

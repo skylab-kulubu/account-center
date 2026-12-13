@@ -28,7 +28,7 @@ async function problemMessage(response: Response) {
 
 /**
  * The student-card row of the club profile. A bound card can be removed
- * here (KVKK s6 §5.11): core clears the stored chip UID; binding stays in
+ * here: core clears the stored chip UID; binding stays in
  * sky-app. The UID itself never reaches the browser.
  */
 export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: boolean; csrfToken: string }) {

@@ -3,7 +3,7 @@
  * complaint suppressed it, skynotify-backend `GET /v1/me/email-delivery`). The
  * BFF matches SkyNotify's addresses against the person's Primary, School and
  * Personal e-mail and hands the browser only these kinds: never SkyNotify's
- * addresses or dates. Only the panel lifts a suppression (ADR 0073 karar 7),
+ * addresses or dates. Only the panel lifts a suppression (ADR 0073),
  * so the page offers no action of its own.
  */
 export const UNDELIVERABLE_EMAIL_KINDS = ["primary", "school", "personal"] as const;

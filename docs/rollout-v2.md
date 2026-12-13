@@ -44,7 +44,7 @@ K2'den sonra eski `{account}` kümesi yalnız geçiş için kabul ediliyordu. Pr
 5. **Doğrulama.** `/api/health` ve `/api/ready` `200`; çalışan imajın digest'i; `GET /internal/x` ve `GET /handoff` `404`; `GET /.well-known/assetlinks.json` değişkenler tanımlıysa `200`, değilse `404`; `my.`'de çıkış yapıp yeniden giriş. Loglarda `oidc_login_failed`, `account_access_gate` (`unavailable`/`blocked`) ve `auth_prune_failed` izlenir.
 6. **Keycloak değişikliği** ayrı depodadır (`e-skylab-keycloak`): her yayın fiziksel Touch ID kanıtı ister (`keycloak-production` ortam değişkenleri ve issue #1 yorumu), yayından sonra çoğu zaman sunucuda uzlaştırıcı iki kez koşar (ikincisi no-op olmalı). Hesap Merkezi'ni etkileyen yerler: token claim'leri ve audience'ları, passkey RP ID, SPI sürümü.
 
-Ortam değişkenleri Dokploy uygulamasındadır (gizli değerler OpenBao referansıdır, ADR-0049); repoya gizli değer girmez. Tam liste ve biçimler: [README, ortam değişkenleri](../README.md#ortam-değişkenleri).
+Ortam değişkenleri Dokploy uygulamasındadır (gizli değerler OpenBao referansıdır, [ADR 0049](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0049-secrets-live-in-openbao-and-services-hold-references.md)); repoya gizli değer girmez. Tam liste ve biçimler: [README, ortam değişkenleri](../README.md#ortam-değişkenleri).
 
 ### Bakım işi
 
