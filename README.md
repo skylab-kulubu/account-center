@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/Next.js-16.4.6-000000?style=flat-square&logo=nextdotjs" alt="Next.js 16.4.6" />
     <img src="https://img.shields.io/badge/React-19.3.1-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19.3.1" />
     <img src="https://img.shields.io/badge/TypeScript-5.9.3-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9.3" />
-    <img src="https://img.shields.io/badge/Node.js-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22" />
+    <img src="https://img.shields.io/badge/Node.js-26-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 26" />
     <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 18" />
     <img src="https://img.shields.io/badge/Keycloak-26.7.4-4D4D4D?style=flat-square&logo=keycloak" alt="Keycloak 26.7.4" />
   </p>
@@ -144,8 +144,8 @@ flowchart LR
 
 | Alan | Seçim | Sürüm (repodan) |
 | --- | --- | --- |
-| Çalışma ortamı | Node.js, `node:22-alpine` (digest sabit) | 22 (`.nvmrc`, `engines >=22`) |
-| Paket yöneticisi | pnpm (Corepack) | 12.3.4 |
+| Çalışma ortamı | Node.js, `node:26-alpine` (digest sabit) | 26 (`.nvmrc`, `engines >=26`) |
+| Paket yöneticisi | pnpm (Corepack 0.37.0; Node 25+ Corepack içermez) | 12.3.4 |
 | Çatı | Next.js App Router, `output: "standalone"`, webpack derlemesi | 16.4.6 |
 | Arayüz | React, Tailwind CSS, lucide-react | 19.3.1, 4.3.3, 1.55.0 |
 | Tasarım sistemi | `@skylab-kulubu/skylcn-ui` (npm) | ^0.3.0 |
@@ -287,7 +287,7 @@ Hesap Merkezi RabbitMQ'ya bağlanmaz; olay yayımlamaz ve tüketmez. Kişinin ya
 
 ## Yerel geliştirme
 
-Gereksinimler: Node.js 22, pnpm 12.3.4 (`corepack enable`), PostgreSQL 17 ya da 18; erişim engelini denemek için Redis 7.4.
+Gereksinimler: Node.js 26, pnpm 12.3.4 (`npm install -g corepack@0.37.0 && corepack enable`), PostgreSQL 17 ya da 18; erişim engelini denemek için Redis 7.4.
 
 ```bash
 pnpm install

@@ -156,7 +156,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.3.4
-          runtime: node@22
+          runtime: node@26
           cache: true
           require-lockfile: true
       - name: Start isolated access-gate Redis
@@ -254,7 +254,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.3.4
-          runtime: node@22
+          runtime: node@26
           cache: true
           require-lockfile: true
       - name: Start isolated access-gate Redis
@@ -323,7 +323,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.3.4
-          runtime: node@22
+          runtime: node@26
           cache: true
           require-lockfile: true
       - run: pnpm install --frozen-lockfile
