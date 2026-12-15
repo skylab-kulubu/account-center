@@ -61,6 +61,9 @@ class DisabledAccountAccessGate implements AccountAccessGate {
   }
 }
 
+/** The deadline is counted in this many timers, one after the other; see `BoundedRedisReads.deadline`. */
+const DEADLINE_SLICES = 4;
+
 class BoundedRedisReads implements RedisReads {
   private connection?: Promise<void>;
 
@@ -69,13 +72,30 @@ class BoundedRedisReads implements RedisReads {
     private readonly timeoutMs: number,
   ) {}
 
+  /**
+   * Rejects when Redis has not answered within the deadline. Time this process spends blocked (a
+   * long render, a garbage collection) is not Redis's: after it, Node runs the timers that are due
+   * before it reads a reply that has already arrived, so one timer for the whole deadline would
+   * turn a healthy Redis into "unavailable" and the person's page into a 503. Counted in slices, a
+   * block uses up one of them at most and the reply is read during the rest. A Redis that does not
+   * answer is still given up on after the configured time.
+   */
   private async deadline<T>(operation: () => Promise<T>) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
         operation(),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error("Account access Redis deadline exceeded.")), this.timeoutMs);
+          let slices = DEADLINE_SLICES;
+          const slice = () => {
+            if (slices === 0) {
+              reject(new Error("Account access Redis deadline exceeded."));
+              return;
+            }
+            slices -= 1;
+            timer = setTimeout(slice, this.timeoutMs / DEADLINE_SLICES);
+          };
+          slice();
         }),
       ]);
     } finally {
@@ -121,8 +141,8 @@ export function createAccountAccessGate(config: AccountAccessGateConfig): Accoun
     enableOfflineQueue: false,
     maxRetriesPerRequest: 0,
     retryStrategy: () => null,
+    // No commandTimeout: it is a single timer too. BoundedRedisReads bounds every read.
     connectTimeout: config.operationTimeoutMs,
-    commandTimeout: config.operationTimeoutMs,
     ...(config.tls
       ? {
           tls: {
