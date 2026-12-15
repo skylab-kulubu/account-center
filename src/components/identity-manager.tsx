@@ -97,7 +97,7 @@ export const identityCopy = {
         "Bağlantı kalıcıdır; kaldırılamaz.",
       ],
       confirm: "Devam et",
-      redirecting: "Yönlendiriliyor",
+      redirecting: "Microsoft’a yönlendiriliyorsun",
     },
     unexpectedAnswer: "Yönlendirilemedi. Yeniden dene.",
     notices: {

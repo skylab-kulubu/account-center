@@ -55,7 +55,10 @@ export const securityCopy = {
   remove: {
     button: "Kaldır",
     title: (kind: string) => `${kind} kaldırılsın mı?`,
-    body: (label: string) => `“${label}”`,
+    passkeyEffect: (label: string) => `“${label}” ile artık giriş yapamazsın.`,
+    lastTotpEffect: "Parolayla girişte artık kod istenmez.",
+    /** Another verification app stays, so the password sign-in still asks for a code. */
+    totpEffect: (label: string) => `“${label}” kodları artık girişte geçmez.`,
     lastPasskey: "Bu son passkey’in ve parolan yok. Geriye yalnız YTÜ hesabınla giriş kalır.",
     confirm: "Kaldır",
     removed: (kind: string) => `${kind} kaldırıldı.`,
@@ -143,12 +146,16 @@ function RemoveDialog({
   onConfirm: () => void;
 }) {
   const kind = securityCopy[section].kind;
+  const name = credentialName(credential, kind);
+  const effect = section === "passkeys"
+    ? securityCopy.remove.passkeyEffect(name)
+    : payload.totp.length === 1 ? securityCopy.remove.lastTotpEffect : securityCopy.remove.totpEffect(name);
   const lastPasskeyWithoutPassword = section === "passkeys" &&
     !payload.password &&
     payload.passkeys.length === 1;
   return (
     <TaskDialog
-      description={securityCopy.remove.body(credentialName(credential, kind))}
+      description={effect}
       onDismiss={onCancel}
       pending={pending}
       title={securityCopy.remove.title(kind)}

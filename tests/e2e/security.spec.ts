@@ -560,6 +560,7 @@ test("removing credentials confirms first, warns about the last passkey without 
   const totpRow = page.getByRole("button", { name: "Telefon", exact: true });
   await openRemoval(page, "Telefon");
   const totpDialog = page.getByRole("dialog", { name: "Doğrulama uygulaması kaldırılsın mı?" });
+  await expect(totpDialog).toContainText("Parolayla girişte artık kod istenmez.");
   await expect(totpDialog).toBeVisible();
   await expect(totpDialog.getByRole("note")).toHaveCount(0);
   for (let index = 0; index < 4; index += 1) {
@@ -582,6 +583,7 @@ test("removing credentials confirms first, warns about the last passkey without 
   await expect(details).toContainText("Bu cihaz · Telefon / QR");
   await details.getByRole("button", { name: "Kaldır" }).click();
   const passkeyDialog = page.getByRole("dialog", { name: "Passkey kaldırılsın mı?" });
+  await expect(passkeyDialog).toContainText("“MacBook” ile artık giriş yapamazsın.");
   await expect(passkeyDialog.getByRole("note")).toContainText("Bu son passkey’in ve parolan yok");
   await expect(passkeyDialog.getByRole("button", { name: "Kaldır" })).toBeEnabled();
   await passkeyDialog.getByRole("button", { name: "Kaldır" }).click();

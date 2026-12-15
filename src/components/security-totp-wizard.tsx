@@ -25,6 +25,7 @@ export type TotpSetup = {
 
 export const totpCopy = {
   title: "Doğrulama uygulaması ekle",
+  effect: "Parolayla girişte kod da istenir.",
   starting: "Kurulum hazırlanıyor",
   scan: "Doğrulama uygulamanla bu QR kodu tara.",
   manualLead: "Kurulum anahtarı:",
@@ -206,7 +207,7 @@ export function TotpSetupWizard({
   };
 
   return (
-    <TaskDialog onDismiss={onCancel} pending={pending} title={totpCopy.title}>
+    <TaskDialog description={totpCopy.effect} onDismiss={onCancel} pending={pending} title={totpCopy.title}>
       {stage === "starting" ? (
         <TaskBody>
           <div className="flex justify-center py-8 text-sm text-muted-foreground">
