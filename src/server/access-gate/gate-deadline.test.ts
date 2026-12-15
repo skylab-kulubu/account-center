@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 import { ACCOUNT_ACCESS_CONTRACT_VALUE } from "@/server/access-gate/contract";
@@ -9,26 +10,33 @@ const DEADLINE_MS = 200;
 
 /**
  * A Redis in a thread of its own, so it answers while this thread is blocked. It speaks just
- * enough of the protocol for the gate; with `silent`, it connects but never answers a read.
+ * enough of the protocol for the gate. Only the first connection can stall.
  */
 const redisThread = `
   const net = require("node:net");
   const { parentPort, workerData } = require("node:worker_threads");
   const bulk = (value) => "$" + Buffer.byteLength(value) + "\\r\\n" + value + "\\r\\n";
-  const server = net.createServer((socket) => socket.on("data", (chunk) => {
-    for (const [, name] of chunk.toString().matchAll(/\\*\\d+\\r\\n\\$\\d+\\r\\n([a-z]+)\\r\\n/gi)) {
-      const command = name.toLowerCase();
-      if (command !== "mget" && command !== "get") socket.write("+OK\\r\\n");
-      else if (!workerData.silent) socket.write(command === "get" ? bulk(workerData.contract) : "*2\\r\\n" + bulk(workerData.contract) + "$-1\\r\\n");
-    }
-  }));
+  let connections = 0;
+  parentPort.on("message", () => parentPort.postMessage(connections));
+  const server = net.createServer((socket) => {
+    const stall = ++connections === 1 && workerData.stall;
+    if (stall) socket.once("end", () => parentPort.postMessage("released"));
+    socket.on("data", (chunk) => {
+      if (stall === "handshake") return;
+      for (const [, name] of chunk.toString().matchAll(/\\*\\d+\\r\\n\\$\\d+\\r\\n([a-z]+)\\r\\n/gi)) {
+        const command = name.toLowerCase();
+        if (command !== "mget" && command !== "get") socket.write("+OK\\r\\n");
+        else if (!stall) socket.write(command === "get" ? bulk(workerData.contract) : "*2\\r\\n" + bulk(workerData.contract) + "$-1\\r\\n");
+      }
+    });
+  });
   server.listen(0, "127.0.0.1", () => parentPort.postMessage(server.address().port));
 `;
 
 let thread: Worker | undefined;
 
-async function gateOn(options: { silent: boolean }) {
-  thread = new Worker(redisThread, { eval: true, workerData: { ...options, contract: ACCOUNT_ACCESS_CONTRACT_VALUE } });
+async function gateOn(stall?: "handshake" | "read") {
+  thread = new Worker(redisThread, { eval: true, workerData: { stall, contract: ACCOUNT_ACCESS_CONTRACT_VALUE } });
   const port = await new Promise<number>((resolve, reject) => {
     thread!.once("message", resolve);
     thread!.once("error", reject);
@@ -60,7 +68,7 @@ describe("the gate's deadline", () => {
     { when: "before the question leaves", turns: 0 },
     { when: "while the answer is on its way", turns: 20 },
   ])("is not used up by a blocked event loop ($when)", async ({ turns }) => {
-    const gate = await gateOn({ silent: false });
+    const gate = await gateOn();
     await expect(gate.ready()).resolves.toBe(true);
 
     const decision = gate.decide("subject");
@@ -69,12 +77,24 @@ describe("the gate's deadline", () => {
     await expect(decision).resolves.toBe("active");
   });
 
-  it("still closes on a Redis that does not answer, in about the configured time", async () => {
-    const gate = await gateOn({ silent: true });
+  it.each(["handshake", "read"] as const)("fails closed on a stalled %s and recovers on the next request", async (stall) => {
+    const gate = await gateOn(stall);
+    const released = once(thread!, "message");
     const started = performance.now();
-    await expect(gate.decide("subject")).resolves.toBe("unavailable");
+    const decision = gate.decide("subject");
+    const concurrent = gate.ready();
+    await expect(decision).resolves.toBe("unavailable");
     const elapsed = performance.now() - started;
     expect(elapsed).toBeGreaterThanOrEqual(DEADLINE_MS - 20);
     expect(elapsed).toBeLessThan(5 * DEADLINE_MS);
+
+    // Immediately start a new connection. The other timeout and the old socket's close
+    // must not interrupt it or cause the next decision to open a third connection.
+    await expect(gate.ready()).resolves.toBe(true);
+    await expect(concurrent).resolves.toBe(false);
+    await expect(released).resolves.toEqual(["released"]);
+    await expect(gate.decide("subject")).resolves.toBe("active");
+    thread!.postMessage("connections");
+    await expect(once(thread!, "message")).resolves.toEqual([2]);
   });
 });

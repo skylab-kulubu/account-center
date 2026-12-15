@@ -68,9 +68,27 @@ class BoundedRedisReads implements RedisReads {
   private connection?: Promise<void>;
 
   constructor(
-    private readonly redis: Redis,
+    private redis: Redis,
     private readonly timeoutMs: number,
   ) {}
+
+  private connect(redis: Redis) {
+    redis.on("error", () => {
+      // Decisions are returned as unavailable. Never log connection material here.
+    });
+    redis.once("end", () => this.discard(redis));
+    return redis.connect();
+  }
+
+  private discard(redis: Redis) {
+    // A timeout can leave ioredis waiting for AUTH or CLIENT even after TCP connected.
+    // Disconnect is asynchronous. Give the next request its own lazy client so neither
+    // the old socket's end event nor a concurrent timeout can reset the new connection.
+    if (this.redis !== redis) return;
+    this.redis = redis.duplicate();
+    this.connection = undefined;
+    if (redis.status !== "end") redis.disconnect();
+  }
 
   /**
    * Rejects when Redis has not answered within the deadline. Time this process spends blocked (a
@@ -80,15 +98,18 @@ class BoundedRedisReads implements RedisReads {
    * block uses up one of them at most and the reply is read during the rest. A Redis that does not
    * answer is still given up on after the configured time.
    */
-  private async deadline<T>(operation: () => Promise<T>) {
+  private async deadline<T>(read: (redis: Redis) => Promise<T>) {
+    const redis = this.redis;
+    const connected = this.connection ??= this.connect(redis);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        operation(),
+        connected.then(() => read(redis)),
         new Promise<never>((_, reject) => {
           let slices = DEADLINE_SLICES;
           const slice = () => {
             if (slices === 0) {
+              this.discard(redis);
               reject(new Error("Account access Redis deadline exceeded."));
               return;
             }
@@ -103,26 +124,12 @@ class BoundedRedisReads implements RedisReads {
     }
   }
 
-  private async connected() {
-    if (this.redis.status === "ready") return;
-    this.connection ??= this.redis.connect().finally(() => {
-      this.connection = undefined;
-    });
-    await this.connection;
-  }
-
   mget(...keys: string[]) {
-    return this.deadline(async () => {
-      await this.connected();
-      return this.redis.mget(...keys);
-    });
+    return this.deadline((redis) => redis.mget(...keys));
   }
 
   get(key: string) {
-    return this.deadline(async () => {
-      await this.connected();
-      return this.redis.get(key);
-    });
+    return this.deadline((redis) => redis.get(key));
   }
 }
 
@@ -153,9 +160,6 @@ export function createAccountAccessGate(config: AccountAccessGateConfig): Accoun
           },
         }
       : {}),
-  });
-  redis.on("error", () => {
-    // Decisions are returned as unavailable; never log connection material here.
   });
   return new RedisAccountAccessGate(
     new BoundedRedisReads(redis, config.operationTimeoutMs),

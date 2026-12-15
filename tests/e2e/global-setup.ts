@@ -133,6 +133,7 @@ async function warmAuthenticatedPages(baseURL: string, paths: string[]) {
 /** The erasure-mode server compiles the same routes again; only the deletion flow runs there. */
 const erasurePages = ["/login?loggedOut=1", "/delete-account", "/account-deletion", "/api/account/deletion/status"];
 const erasureMutations = [
+  "/api/auth/session/refresh",
   "/api/account/deletion",
   "/api/account/deletion/prepare",
   "/api/account/sudo/methods",
