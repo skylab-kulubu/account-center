@@ -163,7 +163,6 @@ export function PasswordForm({
         />
         <span>
           <strong>Diğer cihazlardan çıkış yap</strong>
-          <small>Bu cihazda oturumun açık kalır.</small>
         </span>
       </label>
       <div className="security-panel__actions">

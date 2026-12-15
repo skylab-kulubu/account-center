@@ -42,7 +42,7 @@ function withRetry(problem: CommunicationPreferencesProblem, seconds: number | n
   return seconds === null ? problem : { ...problem, retryAfterSeconds: seconds };
 }
 
-export function toCommunicationPreferencesProblem(error: unknown): CommunicationPreferencesProblem {
+export function toCommunicationPreferencesProblem(error: unknown, failedTitle = "Tercihler yüklenemedi"): CommunicationPreferencesProblem {
   if (error instanceof CommunicationPreferencesInputError || error instanceof RequestBodyError) {
     if (error instanceof RequestBodyError && error.status === 413) {
       return {
@@ -59,14 +59,14 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
       detail: "Sayfayı yenile.",
     };
   }
-  if (!(error instanceof CoreCommunicationPreferencesError)) return toAccountProblem(error);
+  if (!(error instanceof CoreCommunicationPreferencesError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "off":
       return communicationPreferencesOffProblem;
     case "teams_unavailable":
       return withRetry({
         type: `${PROBLEM_BASE}communication-preferences-teams-unavailable`,
-        title: "Ekipler yüklenemedi",
+        title: failedTitle,
         status: 503,
         detail: "Biraz sonra yeniden dene.",
         code: "communication_preference_teams_unavailable",
@@ -97,7 +97,7 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
     case "contract":
       return {
         type: `${PROBLEM_BASE}communication-preferences-contract`,
-        title: "Tercihler yüklenemedi",
+        title: failedTitle,
         status: 502,
         detail: "Sayfayı yenile.",
       };
@@ -112,7 +112,7 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}communication-preferences-core-unavailable`,
-        title: "Tercihler yüklenemedi",
+        title: failedTitle,
         status: 503,
         detail: "Biraz sonra yeniden dene.",
       };

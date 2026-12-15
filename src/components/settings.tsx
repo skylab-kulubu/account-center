@@ -48,7 +48,7 @@ export function SettingsGroup({ title, description, children }: { title: string;
 
 type SettingsRowProps = {
   title: string;
-  description: string;
+  description?: string;
   icon?: ReactNode;
   href?: string;
   trailing?: ReactNode;
@@ -61,7 +61,7 @@ export function SettingsRow({ title, description, icon, href, trailing, tone = "
       {icon ? <span className="settings-row__icon">{icon}</span> : null}
       <span className="settings-row__copy">
         <strong>{title}</strong>
-        <small>{description}</small>
+        {description ? <small>{description}</small> : null}
       </span>
       {trailing ? <div className="settings-row__trailing">{trailing}</div> : null}
       {!trailing && href ? <ChevronRight className="settings-row__chevron" aria-hidden="true" size={19} /> : null}

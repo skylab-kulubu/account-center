@@ -39,21 +39,19 @@ export const securityCopy = {
   contract: { title: "Güvenlik ayarları yüklenemedi", detail: "Sayfayı yenile." },
   password: {
     title: "Parola",
-    none: "Parola belirlersen kullanıcı adın ya da e-postanla da giriş yapabilirsin.",
     change: "Parolayı değiştir",
     set: "Parola belirle",
   },
   totp: {
     title: "Doğrulama uygulaması",
     empty: "Doğrulama uygulaması yok",
-    emptyHint: "Eklersen parolayla girişte kod da istenir.",
     add: "Doğrulama uygulaması ekle",
     kind: "Doğrulama uygulaması",
   },
   passkeys: {
     title: "Passkey’ler",
     empty: "Passkey yok",
-    emptyHint: "Parmak izi, yüz tanıma ya da cihaz kilidiyle giriş yap.",
+    emptyHint: "Parmak izi, yüz tanıma ya da cihaz kilidiyle giriş.",
     add: "Passkey ekle",
     unsupported: "Bu tarayıcı passkey desteklemiyor; başka bir tarayıcı dene.",
     kind: "Passkey",
@@ -61,8 +59,8 @@ export const securityCopy = {
   remove: {
     button: "Kaldır",
     title: (kind: string) => `${kind} kaldırılsın mı?`,
-    body: (label: string) => `“${label}” artık girişte kullanılamaz.`,
-    lastPasskey: "Bu son passkey’in ve parolan yok; kaldırırsan yalnız YTÜ hesabınla giriş yapabilirsin.",
+    body: (label: string) => `“${label}”`,
+    lastPasskey: "Bu son passkey’in ve parolan yok. Geriye yalnız YTÜ hesabınla giriş kalır.",
     confirm: "Kaldır",
     removed: (kind: string) => `${kind} kaldırıldı.`,
     notFound: "Bu yöntem zaten kaldırılmış.",
@@ -380,7 +378,6 @@ export function SecurityManager() {
           <span className="settings-row__icon"><KeyRound aria-hidden="true" size={19} /></span>
           <span className="settings-row__copy">
             <strong>{securityCopy.password.title}</strong>
-            {payload.password ? null : <small>{securityCopy.password.none}</small>}
           </span>
           <div className="settings-row__trailing security-row-actions">
             <StatusBadge tone={payload.password ? "positive" : "warning"}>
@@ -415,7 +412,6 @@ export function SecurityManager() {
             <span className="settings-row__icon"><Smartphone aria-hidden="true" size={19} /></span>
             <span className="settings-row__copy">
               <strong>{securityCopy.totp.empty}</strong>
-              <small>{securityCopy.totp.emptyHint}</small>
             </span>
           </div>
         ) : payload.totp.map((row) => (

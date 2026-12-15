@@ -54,7 +54,7 @@ export default async function CommunicationPreferencesPage({
             {data.primaryEmail
               ? <>Birincil adresin: <strong>{data.primaryEmail}</strong>.</>
               : "Birincil adresin kullanılır."}{" "}
-            Mezun olunca okul adresin kapanır; kişisel adresini birincil yap.{" "}
+            Mezun olunca okul adresin kapanır.{" "}
             <Link href="/email">E-posta ayarları</Link>
           </p>
         </div>

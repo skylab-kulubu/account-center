@@ -33,7 +33,7 @@ export function InboxNotice({ problem }: { problem: Problem }) {
     // released a new login would not change that, so nothing is offered but the sentence.
     return (
       <Notice icon={BellOff} title={problem.title} tone="info">
-        {problem.detail}
+        {problem.detail || undefined}
       </Notice>
     );
   }
@@ -48,7 +48,7 @@ export function InboxNotice({ problem }: { problem: Problem }) {
       title={problem.title}
       tone={off ? "info" : "warning"}
     >
-      {problem.detail}
+      {problem.detail || undefined}
     </Notice>
   );
 }

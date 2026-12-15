@@ -49,7 +49,7 @@ const copy = {
   methodsUnavailable: "Doğrulama yöntemleri yüklenemedi. Yeniden dene.",
   network: "Bağlantı kurulamadı. Yeniden dene.",
   unexpected: "Doğrulama tamamlanamadı. Yeniden dene.",
-  csrfRenewed: "Sayfa yenilendi. Yeniden dene.",
+  csrfRenewed: "Doğrulama tamamlanamadı. Yeniden dene.",
   passkeyUnsupported: "Bu tarayıcı passkey desteklemiyor; başka bir yöntem seç.",
   passkeyCancelled: "Passkey ile doğrulanmadı. Yeniden dene.",
   passkeyFailed: "Passkey ile doğrulanamadı. Yeniden dene.",
@@ -58,7 +58,6 @@ const copy = {
   tooMany: "Çok fazla deneme yaptın.",
   waitPrefix: "Yeniden denemek için bekle:",
   fallbackLead: "Hesabında parola, passkey ya da doğrulama uygulaması yok.",
-  fallbackDetail: "YTÜ hesabınla doğrulayabilirsin.",
 } as const;
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -189,7 +188,7 @@ export function SudoDialog({
   onVerified,
   onDismiss,
   title = "Kimliğini doğrula",
-  description = "Devam etmek için bir yöntem seç.",
+  description,
 }: SudoDialogProps) {
   const router = useRouter();
   const baseId = useId();
@@ -441,7 +440,7 @@ export function SudoDialog({
       <DialogContent className="sudo-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <DialogBody className="account-dialog__body">
           {loading ? (
@@ -461,7 +460,7 @@ export function SudoDialog({
           ) : methods && methods.methods.length === 0 ? (
             <div className="sudo-dialog__fallback">
               <p><strong>{copy.fallbackLead}</strong></p>
-              <p>{methods.fallback === "microsoft" ? copy.fallbackDetail : "Yönetim ekibine yaz."}</p>
+              {methods.fallback === "microsoft" ? null : <p>Yönetim ekibine yaz.</p>}
               {methods.fallback === "microsoft" ? <form action="/api/account/sudo/reauthenticate" method="post">
                 <input type="hidden" name="csrfToken" value={methods.csrfToken} />
                 <input type="hidden" name="returnTo" value={returnTo} />
@@ -578,7 +577,7 @@ export function SudoDialog({
                         <form className="sudo-form" onSubmit={(event) => void submitSecret(event, "email-code")}>
                           <div className="sudo-field">
                             <label htmlFor={`${baseId}-email-code`}>E-postadaki kod</label>
-                            <small id={`${baseId}-email-hint`}>6 haneli kod.</small>
+                            <small id={`${baseId}-email-hint`}>Kodu kimseyle paylaşma.</small>
                             <input ref={emailInput} id={`${baseId}-email-code`} name="code" type="text" inputMode="numeric"
                               autoComplete="one-time-code" aria-describedby={`${baseId}-email-hint`} maxLength={20}
                               required disabled={busy} value={code} onChange={(event) => setCode(event.currentTarget.value)} />
@@ -596,9 +595,6 @@ export function SudoDialog({
                   </div>
                 ) : (
                   <div className="sudo-form">
-                    <p className="sudo-panel__hint">
-                      Cihazının kilidiyle onayla.
-                    </p>
                     <Button type="button" autoFocus={autoFocusPanel} disabled={busy} onClick={() => void runPasskey()} size="lg" variant="solid">
                       {pending ? <ActionProgress label="Passkey bekleniyor" /> : (
                         <><Fingerprint aria-hidden="true" size={16} />Passkey ile doğrula</>

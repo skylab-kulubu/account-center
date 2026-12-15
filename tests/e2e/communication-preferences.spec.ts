@@ -113,10 +113,8 @@ test("the preferences screen writes each switch to core under its own category",
 
     await test.step("the master switch closes everything and gives every choice back", async () => {
       const master = page.getByRole("switch", { name: "Duyuru ve haber e-postaları" });
-      await expect(master).toHaveAccessibleDescription("Aşağıda açık olan kaynaklardan gelir.");
       await savePreference(page, () => master.click());
       await expect(page.getByText(/Tümü kapalı/)).toBeVisible();
-      await expect(master).toHaveAccessibleDescription("Hiçbir duyuru ve haber e-postası gelmez.");
       await expect(page.getByRole("status").filter({ hasText: "Duyuru ve haber e-postaları kapatıldı." })).toBeVisible();
       await savePreference(page, () => master.click());
       await expect(page.getByText(/Tümü kapalı/)).toHaveCount(0);
@@ -160,7 +158,7 @@ test("a mail's link opens the screen on its row, through the root address core l
   await page.goto(`/?kanal=email&kategori=team%3A${teams.airlab}%3Aduyuru`);
 
   await expect(page).toHaveURL(`${baseUrl}/communication-preferences?kanal=email&kategori=team%3A${teams.airlab}%3Aduyuru`);
-  await expect(page.getByText("“AIRLAB · Duyurular” aşağıda vurgulandı.", { exact: false })).toBeVisible();
+  await expect(page.getByText("E-postandaki tercih: “AIRLAB · Duyurular”", { exact: false })).toBeVisible();
   await expect(page.locator("tr[data-focused]")).toContainText("AIRLAB");
 });
 

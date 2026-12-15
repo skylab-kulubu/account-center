@@ -305,7 +305,6 @@ test("username change: confirmation dialog, 428 → sudo dialog → success, the
   await expect(confirmation).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(0);
   await expect(confirmation).toContainText("Yeni kullanıcı adın: ada.byron");
-  await expect(confirmation).toContainText("Giriş yaparken yeni adını kullanacaksın.");
   await expect(confirmation).toContainText("Eski adın boşa çıkar ve başkası alabilir.");
   await expect(confirmation).toContainText("Kullanıcı adını 14 günde bir değiştirebilirsin.");
   expect(attempts).toHaveLength(0);
@@ -438,7 +437,6 @@ test("YTÜ link: the consequences dialog, the start call, the Keycloak round tri
 
   await gotoIdentity(page);
   const dialog = await openYtuDialog(page);
-  await expect(dialog).toContainText("YTÜ Microsoft hesabınla giriş yapacaksın.");
   await expect(dialog).toContainText("Adın ve okul e-postan YTÜ hesabından gelir; buradan değiştirilemez.");
   await expect(dialog).toContainText("Okul e-postan, giriş yaptığın YTÜ hesabındaki adres olur.");
   await expect(dialog).toContainText("Bağlantı kalıcıdır; kaldırılamaz.");

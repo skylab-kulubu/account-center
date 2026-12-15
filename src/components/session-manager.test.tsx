@@ -73,7 +73,7 @@ describe("SessionManager", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
     const dialog = screen.getByRole("alertdialog", { name: "Çıkış yap" });
-    expect(within(dialog).getByText(/cihazından çıkış yapılacak/i)).toBeVisible();
+    expect(within(dialog).getByText("iPhone · iOS · 26.0")).toBeVisible();
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith(
@@ -156,7 +156,7 @@ describe("SessionManager", () => {
     expect(await screen.findByText("Hesap bilgileri yüklenemedi")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
 
-    expect(await screen.findByText("Cihaz yok")).toBeInTheDocument();
+    expect(await screen.findByText("Oturum açık cihaz yok")).toBeInTheDocument();
     expect(request).toHaveBeenCalledTimes(2);
   });
 
@@ -164,7 +164,7 @@ describe("SessionManager", () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(sessionsResponse())
       .mockResolvedValueOnce(json({
-        title: "Hesap bilgileri yüklenemedi",
+        title: "Çıkış yapılamadı",
         detail: "Biraz sonra yeniden dene.",
       }, 503));
     render(<SessionManager />);
@@ -174,10 +174,10 @@ describe("SessionManager", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
     // The refusal is said where it was asked, and the dialog stays until the person leaves it.
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Biraz sonra yeniden dene.");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Çıkış yapılamadı Biraz sonra yeniden dene.");
     expect(screen.getByRole("alertdialog")).toBe(dialog);
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toHaveFocus());
-    expect(screen.getByText("iPhone · iOS · 26.0")).toBeInTheDocument();
+    expect(screen.getByText("iPhone · iOS · 26.0", { selector: ".session-card strong" })).toBeInTheDocument();
   });
 
   it("tells a network failure inside the dialog too", async () => {

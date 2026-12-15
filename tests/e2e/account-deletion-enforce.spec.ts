@@ -100,7 +100,7 @@ async function confirmDeletion(page: Page) {
   await page.getByRole("button", { name: "Devam et" }).click();
   expect((await prepare).status()).toBe(200);
 
-  const confirmation = page.getByLabel("Onay metni");
+  const confirmation = page.getByLabel(/Onaylamak için/);
   await expect(confirmation).toBeVisible();
   // What the deletion cannot reach is said on the confirmation itself.
   await expect(page.getByRole("listitem").filter({ hasText: "şifreli yedeklerde en çok 90 gün" })).toBeVisible();
@@ -138,7 +138,7 @@ test("deletes with the Sudo mode proof alone, without a Keycloak step", async ({
 
   await gotoDeletePage(page);
   // The confirmation text is unreachable before the intent and Sudo mode.
-  await expect(page.getByLabel("Onay metni")).toHaveCount(0);
+  await expect(page.getByLabel(/Onaylamak için/)).toHaveCount(0);
 
   await confirmDeletion(page);
   await expect(page).toHaveURL(/\/account-deletion$/);
@@ -185,7 +185,7 @@ test("the receipt from prepare never starts a deletion before the typed confirma
   const prepare = page.waitForResponse((response) => response.url().endsWith("/api/account/deletion/prepare"));
   await page.getByRole("button", { name: "Devam et" }).click();
   expect((await prepare).status()).toBe(200);
-  await expect(page.getByLabel("Onay metni")).toBeVisible();
+  await expect(page.getByLabel(/Onaylamak için/)).toBeVisible();
 
   // Same site, now holding the receipt: the public status page, and a
   // direct read of its endpoint.
@@ -219,7 +219,7 @@ test("the receipt from prepare never starts a deletion before the typed confirma
     expect(await coreIntakes(inspector, fixture.subject)).toEqual([]);
 
     // The probes left the pending confirmation intact: typing it still deletes.
-    const confirmation = page.getByLabel("Onay metni");
+    const confirmation = page.getByLabel(/Onaylamak için/);
     const submit = page.getByRole("button", { name: "Hesabı sil" });
     await expect(async () => {
       await confirmation.fill("HESABIMI SİL");
@@ -253,7 +253,7 @@ test("asks for Sudo mode again when core refuses the proof, and changes nothing"
   await expect(page.getByRole("status")).toContainText("hesabında değişiklik yapılmadı");
   // Back at the start: the next attempt goes through Sudo mode before any confirmation.
   await expect(page.getByRole("button", { name: "Devam et" })).toBeVisible();
-  await expect(page.getByLabel("Onay metni")).toHaveCount(0);
+  await expect(page.getByLabel(/Onaylamak için/)).toHaveCount(0);
 
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
   try {

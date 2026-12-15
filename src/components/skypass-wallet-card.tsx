@@ -270,7 +270,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           tab.location.replace(saveUrl);
           setFeedback({
             tone: "success",
-            message: "Google Cüzdan yeni sekmede açıldı; pası orada kaydet.",
+            message: "Google Cüzdan yeni sekmede açıldı.",
           });
         }
       } finally {
@@ -323,13 +323,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           </span>
           <span className="settings-row__copy">
             <strong>SkyPass</strong>
-            <small>
-              {off
-                ? "Google Cüzdan şu anda kullanılamıyor."
-                : issued
-                  ? "Yeni telefona eklemek için yeniden ekle."
-                  : "Google Cüzdan’a eklenmedi."}
-            </small>
+            {off ? <small>Google Cüzdan şu anda kullanılamıyor.</small> : null}
           </span>
           <StatusBadge tone={issued ? "positive" : "neutral"}>{issued ? "Etkin" : "Yok"}</StatusBadge>
         </span>
@@ -374,7 +368,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
         )}
         {issued ? <small className="wallet-card__note">
           <Smartphone aria-hidden="true" size={14} />
-          Telefonunu kaybettiysen pası kaldır; eski telefondaki kodlar geçersiz olur.
+          Telefonunu kaybettiysen pası kaldır.
         </small> : null}
       </div>
       <ConfirmDialog
@@ -387,7 +381,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
         title="Pas Google Cüzdan’dan kaldırılsın mı?"
         description="Telefonundaki SkyPass kodları kapıyı açmaz olur."
         actionLabel="Pası kaldır"
-        stallMessage="Yanıt gelmedi. Sonuç gelince burada görünür."
+        stallMessage="Yanıt gecikti; istek sürüyor."
         destructive
         pending={pending === "revoke"}
         onAction={() => void revoke()}

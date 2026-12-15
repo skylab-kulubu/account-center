@@ -65,7 +65,6 @@ export const identityCopy = {
     missing: "Tanımlı değil",
     locked: "Yanlışsa yönetim ekibine yaz.",
     lockedBadge: "YTÜ hesabından",
-    editable: "YTÜ hesabını bağlayınca adın oradan gelir.",
     edit: "Düzenle",
     formTitle: "Adı düzenle",
     hint: `En fazla ${MAX_PERSON_NAME_LENGTH} karakter; < > & " gibi işaretler kullanılamaz.`,
@@ -93,7 +92,6 @@ export const identityCopy = {
       title: "Kullanıcı adın değişsin mi?",
       lead: (username: string) => `Yeni kullanıcı adın: ${username}`,
       consequences: [
-        "Giriş yaparken yeni adını kullanacaksın.",
         "Eski adın boşa çıkar ve başkası alabilir.",
         "Kullanıcı adını 14 günde bir değiştirebilirsin.",
       ],
@@ -109,11 +107,9 @@ export const identityCopy = {
         ? schoolEmail
         : "Adın ve okul e-postan YTÜ hesabından gelir.",
     unverified: "YTÜ hesabın bağlı değil",
-    unverifiedDetail: "Bağlayınca adın ve okul e-postan YTÜ hesabından gelir.",
     link: "YTÜ hesabını bağla",
     confirm: {
       title: "YTÜ hesabın bağlansın mı?",
-      lead: "YTÜ Microsoft hesabınla giriş yapacaksın.",
       consequences: [
         "Adın ve okul e-postan YTÜ hesabından gelir; buradan değiştirilemez.",
         "Okul e-postan, giriş yaptığın YTÜ hesabındaki adres olur.",
@@ -166,7 +162,6 @@ export const identityCopy = {
     schoolMissing: "Kayıtlı değil",
     schoolBadge: "YTÜ hesabından gelir",
     manage: "E-posta ayarları",
-    manageDetail: "Kişisel e-posta ekle, birincil adresi seç.",
   },
 } as const;
 
@@ -714,7 +709,6 @@ function YtuLinkDialog({
       <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
         <DialogHeader>
           <DialogTitle>{identityCopy.ytu.confirm.title}</DialogTitle>
-          <DialogDescription>{identityCopy.ytu.confirm.lead}</DialogDescription>
         </DialogHeader>
         <DialogBody className="account-dialog__body">
           <ul className="security-hints identity-consequences">
@@ -869,7 +863,6 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
   const visibleNotices = notices.filter((notice) => !notice.assertsLink || payload.verifiedYtu);
   const cooldown = payload.usernameChangeAvailableAt ? describeCooldown(new Date(payload.usernameChangeAvailableAt)) : null;
   const cooldownId = `${rowId}-cooldown`;
-  const emailManageId = `${rowId}-email`;
 
   return (
     <>
@@ -889,7 +882,7 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           <span className="settings-row__icon"><UserRound aria-hidden="true" size={19} /></span>
           <span className="settings-row__copy">
             <strong>{fullName(payload) ?? identityCopy.name.missing}</strong>
-            <small>{payload.nameLocked ? identityCopy.name.locked : identityCopy.name.editable}</small>
+            {payload.nameLocked ? <small>{identityCopy.name.locked}</small> : null}
           </span>
           <div className="settings-row__trailing security-row-actions">
             {payload.nameLocked ? (
@@ -970,9 +963,7 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           <span className="settings-row__icon"><GraduationCap aria-hidden="true" size={19} /></span>
           <span className="settings-row__copy">
             <strong>{payload.verifiedYtu ? identityCopy.ytu.verified : identityCopy.ytu.unverified}</strong>
-            <small>
-              {payload.verifiedYtu ? identityCopy.ytu.verifiedDetail(payload.schoolEmail) : identityCopy.ytu.unverifiedDetail}
-            </small>
+            {payload.verifiedYtu ? <small>{identityCopy.ytu.verifiedDetail(payload.schoolEmail)}</small> : null}
           </span>
           <div className="settings-row__trailing security-row-actions">
             {payload.verifiedYtu ? (
@@ -1021,11 +1012,10 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           trailing={<StatusBadge>{identityCopy.email.schoolBadge}</StatusBadge>}
         />
         <div className="security-group-actions">
-          <Link className="security-action email-link-action" href="/email" aria-describedby={emailManageId}>
+          <Link className="security-action email-link-action" href="/email">
             <Mail aria-hidden="true" size={15} />
             {identityCopy.email.manage}
           </Link>
-          <small id={emailManageId} className="security-group-actions__hint">{identityCopy.email.manageDetail}</small>
         </div>
       </SettingsGroup>
 

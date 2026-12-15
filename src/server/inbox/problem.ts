@@ -14,11 +14,11 @@ export const inboxDisabledProblem: InboxProblem = {
   type: `${PROBLEM_BASE}inbox-disabled`,
   title: "Bildirimler kullanılamıyor",
   status: 503,
-  detail: "Bildirimler burada görünmez.",
+  detail: "",
   code: "inbox_disabled",
 };
 
-export function toInboxProblem(error: unknown): InboxProblem {
+export function toInboxProblem(error: unknown, failedTitle = "Bildirimler yüklenemedi"): InboxProblem {
   if (error instanceof InboxInputError) {
     return {
       type: `${PROBLEM_BASE}inbox-invalid`,
@@ -27,7 +27,7 @@ export function toInboxProblem(error: unknown): InboxProblem {
       detail: "Sayfayı yenile.",
     };
   }
-  if (!(error instanceof SkyNotifyInboxError)) return toAccountProblem(error);
+  if (!(error instanceof SkyNotifyInboxError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "unauthorized":
       return {
@@ -55,13 +55,13 @@ export function toInboxProblem(error: unknown): InboxProblem {
         type: `${PROBLEM_BASE}inbox-not-enabled`,
         title: "Bildirimler henüz açık değil",
         status: 503,
-        detail: "Açılınca burada görünür.",
+        detail: "",
         code: "inbox_not_enabled",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}inbox-contract`,
-        title: "Bildirimler yüklenemedi",
+        title: failedTitle,
         status: 502,
         detail: "Sayfayı yenile.",
       };
@@ -76,7 +76,7 @@ export function toInboxProblem(error: unknown): InboxProblem {
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}inbox-unavailable`,
-        title: "Bildirimler yüklenemedi",
+        title: failedTitle,
         status: 503,
         detail: "Biraz sonra yeniden dene.",
       };

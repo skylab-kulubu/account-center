@@ -302,7 +302,7 @@ describe("SkyPassWalletCard", () => {
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pası kaldır" }));
     act(() => vi.advanceTimersByTime(25_000));
 
-    expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonuç gelince burada görünür.");
+    expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Yanıt gecikti; istek sürüyor.");
   });
 
   it("keeps the pass shown as active when the revoke fails", async () => {

@@ -535,7 +535,7 @@ describe("e-mail BFF routes", () => {
       expect(limited.headers.get("retry-after")).toBe("540");
       await expect(limited.json()).resolves.toEqual({
         error: "code_limit",
-        detail: "Şu anda yeni kod gönderilemiyor. Biraz sonra yeniden dene.",
+        detail: "Saatte en fazla üç kod gönderilir.",
         retryAfter: 540,
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "rate_limited", addressAction: "change_request" }));

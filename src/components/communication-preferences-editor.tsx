@@ -300,7 +300,6 @@ export function CommunicationPreferencesEditor({
   const focusedMaster = useRef<HTMLDivElement>(null);
   const moveFocusToFeedback = useRef(false);
   const masterHeadingId = useId();
-  const masterDescriptionId = useId();
   const tableHeadingId = useId();
   const followHeadingId = useId();
 
@@ -415,9 +414,7 @@ export function CommunicationPreferencesEditor({
           </Notice>
         ) : null}
         {!feedback && focusText ? (
-          <Notice title="E-postadaki bağlantıdan geldin">
-            “{focusText}” aşağıda vurgulandı.
-          </Notice>
+          <Notice>E-postandaki tercih: “{focusText}”</Notice>
         ) : null}
       </div>
 
@@ -427,16 +424,8 @@ export function CommunicationPreferencesEditor({
         </div>
         <div className="preferences-master" data-focused={key === "master" || undefined} ref={focusedMaster}>
           <ToggleRow
-            aria-describedby={masterDescriptionId}
             aria-label="Duyuru ve haber e-postaları"
             checked={masterOn}
-            description={(
-              <span id={masterDescriptionId}>
-                {masterOn
-                  ? "Aşağıda açık olan kaynaklardan gelir."
-                  : "Hiçbir duyuru ve haber e-postası gelmez."}
-              </span>
-            )}
             disabled={busy}
             onCheckedChange={(checked) => toggle(MASTER_CATEGORY, "Duyuru ve haber e-postaları", checked)}
             title="Duyuru ve haber e-postaları"
@@ -450,7 +439,7 @@ export function CommunicationPreferencesEditor({
         </div>
         {!masterOn ? (
           <Notice className="preferences-master-off" icon={BellOff} tone="warning">
-            Tümü kapalı; aşağıdaki ayarlar korunur.
+            Tümü kapalı; seçimlerin korunur.
           </Notice>
         ) : null}
         <div className="preferences-table-frame" data-dimmed={!masterOn || undefined}>

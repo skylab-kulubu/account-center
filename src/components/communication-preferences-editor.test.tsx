@@ -93,13 +93,6 @@ describe("CommunicationPreferencesEditor", () => {
     expect(header).not.toHaveAccessibleName(/Varsayılana dön/);
   });
 
-  it("describes the master switch with its state line", () => {
-    renderEditor();
-
-    expect(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" }))
-      .toHaveAccessibleDescription("Aşağıda açık olan kaynaklardan gelir.");
-  });
-
   it("writes one switch on its own category and shows core's answer", async () => {
     renderEditor();
     const live = document.querySelector(".preferences-feedback__live");
@@ -181,7 +174,7 @@ describe("CommunicationPreferencesEditor", () => {
   it("highlights the row a mail's link names", () => {
     renderEditor(`team:${ids.airlab}:duyuru`);
 
-    expect(screen.getByText(/“AIRLAB · Duyurular” aşağıda vurgulandı/)).toBeInTheDocument();
+    expect(screen.getByText(/E-postandaki tercih: “AIRLAB · Duyurular”/)).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: /AIRLAB/ }).closest("tr")).toHaveAttribute("data-focused");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });

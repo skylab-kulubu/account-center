@@ -35,7 +35,7 @@ export type Feedback = {
 export const sharedCopy = {
   network: "Bağlantı kurulamadı. Yeniden dene.",
   unexpected: "İşlem tamamlanamadı. Yeniden dene.",
-  csrfRenewed: "Sayfa yenilendi. Yeniden dene.",
+  csrfRenewed: "İşlem tamamlanamadı. Yeniden dene.",
   tooMany: "Çok fazla deneme yaptın.",
   locked: "Hesabın geçici olarak kilitlendi.",
   waitPrefix: "Yeniden denemek için bekle:",

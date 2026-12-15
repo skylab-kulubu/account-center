@@ -118,9 +118,22 @@ describe("account session management routes", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toMatchObject({
-      title: "Hesap bilgileri yüklenemedi",
+      title: "Cihazlar yüklenemedi",
       instance: "/api/account/sessions",
     });
+  });
+
+  it("says the sign-out failed, not a read, when a revoke is unavailable", async () => {
+    routeMocks.revokeOtherSessions.mockRejectedValue(new KeycloakAccountUnavailableError());
+
+    const response = await DELETE_ALL(request("/api/account/sessions", {
+      method: "DELETE",
+      origin: "https://my.yildizskylab.com",
+      csrf: "session-bound-csrf",
+    }));
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({ title: "Çıkış yapılamadı", detail: "Biraz sonra yeniden dene." });
   });
 
   it("requires exact-origin CSRF before authenticating a revoke", async () => {

@@ -20,20 +20,19 @@ export type AccountProblem = {
   detail: string;
 };
 
-const contractProblem: AccountProblem = {
-  type: "https://my.yildizskylab.com/problems/identity-contract",
-  title: "Hesap bilgileri yüklenemedi",
-  status: 502,
-  detail: "Sayfayı yenile.",
-};
-
-export function toAccountProblem(error: unknown): AccountProblem {
+/** `failedTitle` names what failed; a route that writes passes its own ("Çıkış yapılamadı"). */
+export function toAccountProblem(error: unknown, failedTitle = "Hesap bilgileri yüklenemedi"): AccountProblem {
   if (
     error instanceof KeycloakAccountContractError ||
     error instanceof AccountAccessTokenContractError ||
     error instanceof KeycloakAccountForbiddenError
   ) {
-    return contractProblem;
+    return {
+      type: "https://my.yildizskylab.com/problems/identity-contract",
+      title: failedTitle,
+      status: 502,
+      detail: "Sayfayı yenile.",
+    };
   }
   if (
     error instanceof AccountReauthenticationRequiredError ||
@@ -50,7 +49,7 @@ export function toAccountProblem(error: unknown): AccountProblem {
   if (error instanceof KeycloakAccountUnavailableError) {
     return {
       type: "https://my.yildizskylab.com/problems/identity-unavailable",
-      title: "Hesap bilgileri yüklenemedi",
+      title: failedTitle,
       status: 503,
       detail: "Biraz sonra yeniden dene.",
     };
@@ -65,7 +64,7 @@ export function toAccountProblem(error: unknown): AccountProblem {
   }
   return {
     type: "https://my.yildizskylab.com/problems/account-read",
-    title: "Hesap bilgileri yüklenemedi",
+    title: failedTitle,
     status: 500,
     detail: "Bir sorun oluştu. Yeniden dene.",
   };

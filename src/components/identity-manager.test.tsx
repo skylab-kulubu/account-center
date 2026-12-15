@@ -137,7 +137,6 @@ describe("IdentityManager", () => {
     expect(await screen.findByRole("button", { name: "Düzenle" })).toBeEnabled();
     expect(screen.queryByText("YTÜ hesabından")).not.toBeInTheDocument();
     expect(screen.getByText("YTÜ hesabın bağlı değil")).toBeInTheDocument();
-    expect(screen.getByText("Bağlayınca adın ve okul e-postan YTÜ hesabından gelir.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
     expect(screen.queryByText("Yakında")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
@@ -258,7 +257,7 @@ describe("IdentityManager", () => {
       const form = await openNameForm();
       fireEvent.change(within(form).getByLabelText("Soyad"), { target: { value: "Byron" } });
       fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Sayfa yenilendi. Yeniden dene.");
+      expect(await within(form).findByRole("alert")).toHaveTextContent("İşlem tamamlanamadı. Yeniden dene.");
       await waitFor(() => expect(sudo.invalidateSudo).toHaveBeenCalled());
 
       fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
@@ -286,7 +285,6 @@ describe("IdentityManager", () => {
       const dialog = await screen.findByRole("dialog", { name: "Kullanıcı adın değişsin mi?" });
       expect(dialog).toHaveTextContent("Yeni kullanıcı adın: ada.lovelace");
       expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-        "Giriş yaparken yeni adını kullanacaksın.",
         "Eski adın boşa çıkar ve başkası alabilir.",
         "Kullanıcı adını 14 günde bir değiştirebilirsin.",
       ]);
@@ -409,7 +407,6 @@ describe("IdentityManager", () => {
         .mockResolvedValueOnce(json({ authorizationUrl }));
       const { container } = render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
       const dialog = await openYtuDialog();
-      expect(dialog).toHaveTextContent("YTÜ Microsoft hesabınla giriş yapacaksın.");
       expect(dialog).toHaveTextContent("Adın ve okul e-postan YTÜ hesabından gelir; buradan değiştirilemez.");
       expect(dialog).toHaveTextContent("Okul e-postan, giriş yaptığın YTÜ hesabındaki adres olur.");
       expect(dialog).toHaveTextContent("Bağlantı kalıcıdır; kaldırılamaz.");
@@ -522,7 +519,7 @@ describe("IdentityManager", () => {
       expect(within(dialog).getByRole("button", { name: "Devam et" })).toBeEnabled();
 
       proceed();
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Sayfa yenilendi. Yeniden dene.");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent("İşlem tamamlanamadı. Yeniden dene.");
       await waitFor(() => expect(sudo.invalidateSudo).toHaveBeenCalled());
 
       proceed();

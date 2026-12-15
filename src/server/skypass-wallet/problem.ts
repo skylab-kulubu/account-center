@@ -27,15 +27,15 @@ function withRetry(problem: SkyPassWalletProblem, seconds: number | null): SkyPa
   return seconds === null ? problem : { ...problem, retryAfterSeconds: seconds };
 }
 
-export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
-  if (!(error instanceof CoreSkyPassWalletError)) return toAccountProblem(error);
+export function toSkyPassWalletProblem(error: unknown, failedTitle = "Google Cüzdan açılamadı"): SkyPassWalletProblem {
+  if (!(error instanceof CoreSkyPassWalletError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "off":
       return skyPassWalletDisabledProblem;
     case "ended":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-pass-ended`,
-        title: "Pas hazırlanamadı",
+        title: failedTitle,
         status: 409,
         detail: "Yeniden dene.",
         code: "skypass_wallet_pass_ended",
@@ -51,7 +51,7 @@ export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
     case "google_unavailable":
       return withRetry({
         type: `${PROBLEM_BASE}skypass-wallet-google-unavailable`,
-        title: "Google Cüzdan açılamadı",
+        title: failedTitle,
         status: 502,
         detail: "Biraz sonra yeniden dene.",
         code: "skypass_google_wallet_unavailable",
@@ -74,7 +74,7 @@ export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
     case "contract":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-contract`,
-        title: "Google Cüzdan açılamadı",
+        title: failedTitle,
         status: 502,
         detail: "Sayfayı yenile.",
       };
@@ -82,14 +82,14 @@ export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-rejected`,
-        title: "Google Cüzdan açılamadı",
+        title: failedTitle,
         status: 400,
         detail: "Sayfayı yenile.",
       };
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-core-unavailable`,
-        title: "SkyPass yüklenemedi",
+        title: failedTitle,
         status: 503,
         detail: "Biraz sonra yeniden dene.",
       };

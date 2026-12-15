@@ -294,7 +294,7 @@ describe("SudoDialog", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Kimliğini doğrula" });
     const input = await within(dialog).findByLabelText("Parola", { selector: "input" });
-    expect(dialog).toHaveAttribute("aria-describedby");
+    expect(dialog).not.toHaveAttribute("aria-describedby");
 
     fireEvent.pointerDown(document.body);
     fireEvent.click(document.body);
@@ -334,7 +334,7 @@ describe("SudoDialog", () => {
 
     fireEvent.change(input, { target: { value: secretPassword } });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sayfa yenilendi"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Doğrulama tamamlanamadı"));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
     fireEvent.change(input, { target: { value: secretPassword } });
     fireEvent.submit(input.closest("form")!);

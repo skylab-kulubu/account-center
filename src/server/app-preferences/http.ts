@@ -36,15 +36,14 @@ export const appPreferencesDisabledProblem: AccountProblem = {
   detail: "Değişiklik yapılmadı.",
 };
 
-const invalidAppProblem: AccountProblem = {
-  type: `${PROBLEM_BASE}app-preferences-invalid`,
-  title: "Sıfırlanamadı",
-  status: 400,
-  detail: "Sayfayı yenile.",
-};
+const RESET_FAILED_TITLE = "Sıfırlanamadı";
 
-export function toAppPreferencesProblem(error: unknown): AccountProblem {
-  if (!(error instanceof CoreAppPreferencesError)) return toAccountProblem(error);
+function invalidAppProblem(title: string): AccountProblem {
+  return { type: `${PROBLEM_BASE}app-preferences-invalid`, title, status: 400, detail: "Sayfayı yenile." };
+}
+
+export function toAppPreferencesProblem(error: unknown, failedTitle = "Uygulama ayarları yüklenemedi"): AccountProblem {
+  if (!(error instanceof CoreAppPreferencesError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "unauthorized":
       return {
@@ -71,18 +70,18 @@ export function toAppPreferencesProblem(error: unknown): AccountProblem {
     case "contract":
       return {
         type: `${PROBLEM_BASE}app-preferences-contract`,
-        title: "Sıfırlanamadı",
+        title: failedTitle,
         status: 502,
         detail: "Sayfayı yenile.",
       };
     case "off":
     case "rejected":
     case "invalid_input":
-      return invalidAppProblem;
+      return invalidAppProblem(failedTitle);
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}app-preferences-core-unavailable`,
-        title: "Sıfırlanamadı",
+        title: failedTitle,
         status: 503,
         detail: "Biraz sonra yeniden dene.",
       };
@@ -123,13 +122,13 @@ export async function resetAppPreferences(request: NextRequest, app: string) {
   const sessionUse: SessionUse = authorization.value;
   const preferences = appPreferencesServiceFor(services);
   if (!preferences) return withRotatedHandle(problemResponse(request, appPreferencesDisabledProblem), sessionUse);
-  if (!isAppPreferenceApp(app)) return withRotatedHandle(problemResponse(request, invalidAppProblem), sessionUse);
+  if (!isAppPreferenceApp(app)) return withRotatedHandle(problemResponse(request, invalidAppProblem(RESET_FAILED_TITLE)), sessionUse);
 
   try {
     await preferences.reset(sessionUse.session, app);
     return withRotatedHandle(noStore(new NextResponse(null, { status: 204 })), sessionUse);
   } catch (error) {
-    const response = problemResponse(request, toAppPreferencesProblem(error));
+    const response = problemResponse(request, toAppPreferencesProblem(error, RESET_FAILED_TITLE));
     // A Keycloak-side 401 ends the local session like every account route; a core 401 only reports it.
     if (response.status === 401 && !(error instanceof CoreAppPreferencesError)) {
       try {

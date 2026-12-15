@@ -30,10 +30,10 @@ describe("account deletion UI", () => {
   it("asks for Sudo mode between the intent and the exact confirmation", async () => {
     const request = prepared("confirm");
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled reauthenticated={false} />);
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
 
     fireEvent.click(startButton());
-    const confirmation = await screen.findByLabelText(/onay metni/i);
+    const confirmation = await screen.findByLabelText(/onaylamak için/i);
     expect(sudo.ensureSudo).toHaveBeenCalled();
     expect(request).toHaveBeenCalledWith("/api/account/deletion/prepare", {
       method: "POST",
@@ -54,7 +54,7 @@ describe("account deletion UI", () => {
 
   it("says what backups and old addresses keep, as part of the confirmation", () => {
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled reauthenticated />);
-    const confirmation = screen.getByLabelText(/onay metni/i);
+    const confirmation = screen.getByLabelText(/onaylamak için/i);
     const limits = screen.getAllByRole("listitem");
 
     expect(limits.map((limit) => limit.textContent)).toEqual([
@@ -76,7 +76,7 @@ describe("account deletion UI", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/biraz sonra yeniden dene/i));
     expect(screen.queryByRole("button", { name: /keycloak/i })).not.toBeInTheDocument();
     expect(document.querySelector("form[action='/api/account/deletion/reauthenticate']")).toBeNull();
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
   });
 
   it("asks for another try when the proof still carries nothing core can verify", async () => {
@@ -95,7 +95,7 @@ describe("account deletion UI", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/kimliğini bir kez daha doğrulaman gerekiyor/i));
     expect(request).toHaveBeenCalledTimes(2);
     expect(sudo.ensureSudo).toHaveBeenLastCalledWith({ challenged: true });
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
   });
 
   it("says to try again shortly when the deletion service is unavailable", async () => {
@@ -121,7 +121,7 @@ describe("account deletion UI", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/kimliğin doğrulanmadı/i));
     expect(request).not.toHaveBeenCalled();
     expect(startButton()).toBeEnabled();
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
   });
 
   it("shows only allowlisted Turkish recovery feedback", () => {
@@ -149,7 +149,7 @@ describe("account deletion UI", () => {
     // sends the person back through the identity step.
     cleanup();
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled reauthenticated />);
-    expect(screen.getByLabelText(/onay metni/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/onaylamak için/i)).toBeInTheDocument();
 
     cleanup();
     render(
@@ -161,7 +161,7 @@ describe("account deletion UI", () => {
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent(/doğrulamanın süresi doldu/i);
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
     expect(startButton()).toBeEnabled();
 
     // Core refused the proof: nothing changed, and the person proves themselves again.
@@ -177,7 +177,7 @@ describe("account deletion UI", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /kimliğin doğrulanamadı; hesabında değişiklik yapılmadı/i,
     );
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
     expect(startButton()).toBeEnabled();
   });
 
@@ -185,7 +185,7 @@ describe("account deletion UI", () => {
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled={false} reauthenticated />);
     expect(screen.getByText("Hesap silme henüz açık değil")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/onaylamak için/i)).not.toBeInTheDocument();
   });
 
   it("server-renders the waiting page with its loader and without inline styles, which the page's CSP refuses", () => {

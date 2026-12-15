@@ -332,7 +332,7 @@ describe("club-profile BFF routes", () => {
         const body = await response.json();
         expect(body).toMatchObject({
           type: "https://my.yildizskylab.com/problems/club-profile-request-too-large",
-          title: "Dosya çok büyük",
+          title: "Kaydedilemedi",
           status: 413,
         });
         expect(body.title).not.toContain("Fotoğraf");
@@ -397,7 +397,7 @@ describe("club-profile BFF routes", () => {
       [new CoreProfileRejectedError(429), 429, "Çok fazla deneme"],
       [new CoreProfileRejectedError(400), 400, "Kaydedilemedi"],
       [new CoreProfileRejectedError(422), 400, "Kaydedilemedi"],
-      [new CoreProfileUnavailableError(), 503, "Kulüp profili yüklenemedi"],
+      [new CoreProfileUnavailableError(), 503, "Kaydedilemedi"],
       [new CoreProfileForbiddenError(), 403, "Bu işleme izin yok"],
     ])("maps a core write failure %s to %i", async (error, status, title) => {
       routeMocks.patchMe.mockRejectedValue(error);
@@ -517,7 +517,7 @@ describe("club-profile BFF routes", () => {
     it.each([
       [new CoreProfileRejectedError(413), 413, "Fotoğraf çok büyük"],
       [new CoreProfileRejectedError(415), 415, "Dosya türü desteklenmiyor"],
-      [new CoreProfileUnavailableError(), 503, "Kulüp profili yüklenemedi"],
+      [new CoreProfileUnavailableError(), 503, "Kaydedilemedi"],
     ])("maps a core upload failure %s to %i", async (error, status, title) => {
       routeMocks.uploadProfilePicture.mockRejectedValue(error);
 
@@ -560,7 +560,7 @@ describe("club-profile BFF routes", () => {
       routeMocks.deleteProfilePicture.mockRejectedValue(new CoreProfileUnavailableError());
       const response = await DELETE(deleteRequest());
       expect(response.status).toBe(503);
-      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profili yüklenemedi" });
+      await expect(response.json()).resolves.toMatchObject({ title: "Kaldırılamadı" });
     });
   });
 
@@ -604,7 +604,7 @@ describe("club-profile BFF routes", () => {
       routeMocks.deleteStudentCard.mockRejectedValue(new CoreProfileUnavailableError());
       const response = await DELETE_CARD(cardRequest());
       expect(response.status).toBe(503);
-      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profili yüklenemedi" });
+      await expect(response.json()).resolves.toMatchObject({ title: "Kaldırılamadı" });
       expect(routeMocks.getMe).not.toHaveBeenCalled();
     });
   });

@@ -252,7 +252,7 @@ describe("SecurityManager", () => {
       expect(qr.tagName).toBe("svg");
       expect(qr.getAttribute("aria-label")).not.toContain("secret");
       expect(screen.getByLabelText("Elle giriş anahtarı")).toHaveTextContent("OR4D E4DR NFXD KZTQ JZUF MSBS KR4G 2Z3B");
-      expect(screen.getByText(/^Uygulamanın gösterdiği 6 haneli kod\.$/)).toBeInTheDocument();
+      expect(screen.getByText("6 haneli")).toBeInTheDocument();
       expect(container.innerHTML).not.toContain(totpSetupFixture.otpauthUri);
       expect(sudo.ensureSudo).toHaveBeenCalled();
       const setup = recorded(request.mock.calls[1]!);
@@ -421,7 +421,7 @@ describe("SecurityManager", () => {
       fireEvent.click(trigger);
 
       const dialog = await screen.findByRole("dialog", { name: "Passkey kaldırılsın mı?" });
-      expect(within(dialog).getByText(/“MacBook” artık girişte kullanılamaz/)).toBeInTheDocument();
+      expect(within(dialog).getByText("“MacBook”")).toBeInTheDocument();
       expect(within(dialog).getByRole("note")).toHaveTextContent("Bu son passkey’in ve parolan yok");
       fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

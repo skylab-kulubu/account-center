@@ -3,7 +3,7 @@ import { Button, ErrorScenePage, Notice, TaskPage } from "@skylab-kulubu/skylcn-
 import { Background } from "@/components/background";
 import { normalizeReturnTo } from "@/server/auth/oidc-flow";
 
-export const metadata = { title: "Oturum aç" };
+export const metadata = { title: "Giriş yap" };
 
 export default async function LoginPage({
   searchParams,

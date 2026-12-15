@@ -122,7 +122,7 @@ function rejectedProblem(status: number): ClubProfileProblem {
   };
 }
 
-export function toClubProfileProblem(error: unknown): ClubProfileProblem {
+export function toClubProfileProblem(error: unknown, failedTitle = "Kulüp profili yüklenemedi"): ClubProfileProblem {
   if (error instanceof ClubProfileValidationError) {
     if (error.reason === "ytu_managed" && error.field !== "body") return ytuManagedProblem(error.field);
     return {
@@ -154,9 +154,9 @@ export function toClubProfileProblem(error: unknown): ClubProfileProblem {
     if (error.status === 413) {
       return {
         type: `${PROBLEM_BASE}club-profile-request-too-large`,
-        title: "Dosya çok büyük",
+        title: "Kaydedilemedi",
         status: 413,
-        detail: "Daha küçük bir dosya seç.",
+        detail: "Gönderilen bilgi çok büyük.",
       };
     }
     return {
@@ -169,7 +169,7 @@ export function toClubProfileProblem(error: unknown): ClubProfileProblem {
   if (error instanceof CoreProfileUnavailableError) {
     return {
       type: `${PROBLEM_BASE}club-profile-unavailable`,
-      title: "Kulüp profili yüklenemedi",
+      title: failedTitle,
       status: 503,
       detail: "Biraz sonra yeniden dene.",
     };
@@ -202,7 +202,7 @@ export function toClubProfileProblem(error: unknown): ClubProfileProblem {
   if (error instanceof CoreProfileContractError) {
     return {
       type: `${PROBLEM_BASE}club-profile-contract`,
-      title: "Kulüp profili yüklenemedi",
+      title: failedTitle,
       status: 502,
       detail: "Sayfayı yenile.",
     };
@@ -215,5 +215,5 @@ export function toClubProfileProblem(error: unknown): ClubProfileProblem {
       detail: "Bilgileri kontrol edip yeniden dene.",
     };
   }
-  return toAccountProblem(error);
+  return toAccountProblem(error, failedTitle);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock3, LockKeyhole, Trash2 } from "lucide-react";
+import { LockKeyhole, Trash2 } from "lucide-react";
 import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import { useSudo } from "@/components/sudo-provider";
 import { ACCOUNT_DELETION_BACKUP_RETENTION_DAYS } from "@/config/account-deletion";
@@ -46,6 +46,18 @@ const limits = [
   `Verilerin şifreli yedeklerde en çok ${ACCOUNT_DELETION_BACKUP_RETENTION_DAYS} gün daha kalır. Bu sürede bir yedekten geri dönülürse silme yeniden uygulanır.`,
   "Eski e-posta adreslerin saklanmaz. Bu yüzden yalnız eski bir adresinle kaydedilmiş veriler silinmeyebilir.",
 ] as const;
+
+/** What the person must know before deleting: it cannot be undone, and what it cannot reach. */
+function Irreversible() {
+  return (
+    <>
+      <strong>Bu işlem geri alınamaz.</strong>
+      <ul className="deletion-step__limits">
+        {limits.map((limit) => <li key={limit}>{limit}</li>)}
+      </ul>
+    </>
+  );
+}
 
 const errorFeedback: Record<AccountDeletionError, string> = {
   proof_expired: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
@@ -155,8 +167,7 @@ export function AccountDeletionConfirmation({
             <LockKeyhole size={18} />
           </span>
           <div>
-            <strong>Kimliğini doğrula</strong>
-            <p>Sonra onay metnini yazıp hesabını silersin.</p>
+            <Irreversible />
             <Button
               aria-busy={pending}
               disabled={pending}
@@ -181,17 +192,12 @@ export function AccountDeletionConfirmation({
           <Trash2 size={18} />
         </span>
         <div>
-          <strong>Son onay</strong>
-          <p>
-            Bu işlem geri alınamaz. Onaylamak için
-            {" "}<b>{CONFIRMATION}</b> yaz.
-          </p>
-          <ul className="deletion-step__limits">
-            {limits.map((limit) => <li key={limit}>{limit}</li>)}
-          </ul>
+          <Irreversible />
           <form action="/api/account/deletion" className="deletion-confirmation" method="post">
             <input type="hidden" name="csrfToken" value={csrfToken} />
-            <label htmlFor="account-deletion-confirmation">Onay metni</label>
+            <label htmlFor="account-deletion-confirmation">
+              Onaylamak için <b>{CONFIRMATION}</b> yaz
+            </label>
             <input
               autoComplete="off"
               id="account-deletion-confirmation"
@@ -210,9 +216,6 @@ export function AccountDeletionConfirmation({
               Hesabı sil
             </Button>
           </form>
-          <Notice className="mt-4" icon={Clock3} tone="info">
-            Doğrulaman kısa süre geçerli; süre dolarsa baştan başla.
-          </Notice>
         </div>
       </div>
     </>

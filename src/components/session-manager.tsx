@@ -308,8 +308,8 @@ export function SessionManager() {
 
   if (loading && !payload) {
     return (
-      <section className={`${framedStateCard} session-state`} aria-label="Oturumlar yükleniyor">
-        <ActionProgress label="Güvenli oturumların yükleniyor" size={72} />
+      <section className={`${framedStateCard} session-state`} aria-label="Cihazlar yükleniyor">
+        <ActionProgress label="Cihazlar yükleniyor" size={72} />
       </section>
     );
   }
@@ -362,15 +362,14 @@ export function SessionManager() {
         </section>
       ) : (
         <EmptyState
-          detail="Hiçbir cihazda oturum açık değil."
+          detail=""
           icon={MonitorSmartphone}
-          title="Cihaz yok"
+          title="Oturum açık cihaz yok"
         />
       )}
       <section className="session-actions" aria-labelledby="session-actions-title">
         <span>
           <strong id="session-actions-title">Diğer cihazlar</strong>
-          <small>Bu cihazda oturumun açık kalır.</small>
         </span>
         <Button
           type="button"
@@ -393,9 +392,7 @@ export function SessionManager() {
         open={confirmation !== null}
         onOpenChange={(open) => { if (!open) closeConfirmation(); }}
         title={confirmationTitle}
-        description={shownConfirmation?.kind === "one"
-          ? `${shownConfirmation.deviceName} cihazından çıkış yapılacak.`
-          : "Bu cihaz dışındaki bütün cihazlardan çıkış yapılacak."}
+        description={shownConfirmation?.kind === "one" ? shownConfirmation.deviceName : undefined}
         actionLabel={confirmationTitle}
         stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive

@@ -241,7 +241,7 @@ Terimler [e-skylab `CONTEXT.md`](https://github.com/skylab-kulubu/e-skylab/blob/
 | Verified YTÜ account | YTÜ Microsoft bağlantısı olan hesap; adı ve okul e-postası kilitli |
 | School / Personal / Primary e-mail | Okul, kodla kanıtlanmış kişisel ve postaların gittiği birincil adres |
 | Club e-mail | SkyMail'in atadığı kulüp adresi; burada salt okunur, birincil olamaz |
-| Permissions view | Takım, liderlik, yetki seviyesi ve uygulama yetkilerinin salt okunur görünümü |
+| Permissions view | Ekip, liderlik, yetki seviyesi ve uygulama yetkilerinin salt okunur görünümü |
 | Promotional consent | Kişi başına tek tanıtım izni (iletişim tercihlerinde) |
 | Account erasure | Core'un yönettiği hesap silme/anonimleştirme |
 | Web handoff | SkyApp'in WebView'da `my.`'yi oturum açık açması (Keycloak `sky-handoff`) |

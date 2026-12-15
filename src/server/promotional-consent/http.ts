@@ -48,7 +48,7 @@ export const promotionalConsentOffProblem: PromotionalConsentProblem = {
   code: "consents_unavailable",
 };
 
-export function toPromotionalConsentProblem(error: unknown): PromotionalConsentProblem {
+export function toPromotionalConsentProblem(error: unknown, failedTitle = "Tanıtım izni kaydedilemedi"): PromotionalConsentProblem {
   if (error instanceof PromotionalConsentInputError || error instanceof RequestBodyError) {
     return {
       type: `${PROBLEM_BASE}promotional-consent-invalid`,
@@ -57,7 +57,7 @@ export function toPromotionalConsentProblem(error: unknown): PromotionalConsentP
       detail: "Sayfayı yenile.",
     };
   }
-  if (!(error instanceof CoreConsentError)) return toAccountProblem(error);
+  if (!(error instanceof CoreConsentError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "off":
       return promotionalConsentOffProblem;

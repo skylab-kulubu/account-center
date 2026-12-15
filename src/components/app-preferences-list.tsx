@@ -155,7 +155,7 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
         ))}
         {items.length > 1 ? (
           <div className="settings-row" data-has-trailing="">
-            <span className="settings-row__copy"><small>Bütün uygulamalar varsayılan görünüme döner.</small></span>
+            <span className="settings-row__copy" />
             <div className="settings-row__trailing">
               <button className="security-action" data-tone="danger" type="button" onClick={() => open({ kind: "all" })}>
                 Tümünü sıfırla

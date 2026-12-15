@@ -127,7 +127,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
         title="Kart kaldırılsın mı?"
         description="Kartın çip numarası silinir; kapıda bu kartla giriş yapamazsın."
         actionLabel="Kartı kaldır"
-        stallMessage="Yanıt gelmedi. Sonuç gelince burada görünür."
+        stallMessage="Yanıt gecikti; istek sürüyor."
         destructive
         pending={pending}
         onAction={() => void remove()}

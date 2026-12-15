@@ -43,8 +43,8 @@ export const teamPageConsentOffProblem: TeamPageConsentProblem = {
   code: "consents_unavailable",
 };
 
-export function toTeamPageConsentProblem(error: unknown): TeamPageConsentProblem {
-  if (!(error instanceof CoreConsentError)) return toAccountProblem(error);
+export function toTeamPageConsentProblem(error: unknown, failedTitle = "Ekip sayfası ayarı kaydedilemedi"): TeamPageConsentProblem {
+  if (!(error instanceof CoreConsentError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "off":
       return teamPageConsentOffProblem;

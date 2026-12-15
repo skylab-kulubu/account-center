@@ -59,25 +59,21 @@ type FocusTarget =
 const LOGIN_HREF = "/login?returnTo=%2Fclub-profile";
 const PICTURE_ACCEPT = CLUB_PROFILE_PICTURE_TYPES.join(",");
 
-const fieldCopy: Readonly<Record<ClubProfileEditableField, { label: string; hint: string; placeholder: string }>> = {
+const fieldCopy: Readonly<Record<ClubProfileEditableField, { label: string; placeholder: string }>> = {
   university: {
     label: "Üniversite",
-    hint: "",
     placeholder: "Yıldız Teknik Üniversitesi",
   },
   faculty: {
     label: "Fakülte",
-    hint: "",
     placeholder: "Elektrik-Elektronik Fakültesi",
   },
   department: {
     label: "Bölüm",
-    hint: "",
     placeholder: "Bilgisayar Mühendisliği",
   },
   linkedin: {
     label: "LinkedIn bağlantısı",
-    hint: "Boş bırakırsan bağlantı kaldırılır.",
     placeholder: "https://www.linkedin.com/in/kullanici-adin",
   },
 };
@@ -476,7 +472,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
             <small>
               {selection
                 ? `${selection.file.name} · ${Math.max(1, Math.round(selection.file.size / 1_024))} KB`
-                : hasPicture ? "Kulüp uygulamalarında görünür." : "Eklersen kulüp uygulamalarında görünür."}
+                : "Kulüp uygulamalarında kullanılır."}
             </small>
             {selection ? <StatusBadge tone="warning">Yüklenmedi</StatusBadge> : null}
             {selectionError ? (
@@ -561,7 +557,6 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
           {editableFields.map((field) => {
             const Icon = fieldIcons[field];
             const inputId = `${idPrefix}-${field}`;
-            const hintId = `${inputId}-hint`;
             const errorId = `${inputId}-error`;
             const error = fieldErrors[field];
             return (
@@ -573,7 +568,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
                 <input
                   ref={(element) => { fieldRefs.current[field] = element; }}
                   id={inputId}
-                  aria-describedby={[error ? errorId : null, fieldCopy[field].hint ? hintId : null].filter(Boolean).join(" ") || undefined}
+                  aria-describedby={error ? errorId : undefined}
                   aria-invalid={error ? true : undefined}
                   autoComplete={field === "linkedin" ? "url" : "off"}
                   disabled={pending !== null}
@@ -591,7 +586,6 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
                   value={values[field]}
                 />
                 {error ? <span className="field__error" id={errorId} role="alert">{error}</span> : null}
-                {fieldCopy[field].hint ? <span className="field__hint" id={hintId}>{fieldCopy[field].hint}</span> : null}
               </div>
             );
           })}
@@ -626,9 +620,8 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
           focusAfterUpdate.current = { kind: "remove-trigger" };
         }}
         title="Fotoğraf kaldırılsın mı?"
-        description="Fotoğrafın kulüp uygulamalarından kaldırılır."
         actionLabel="Fotoğrafı kaldır"
-        stallMessage="Yanıt gelmedi. Sonuç gelince burada görünür."
+        stallMessage="Yanıt gecikti; istek sürüyor."
         destructive
         pending={pending === "remove"}
         onAction={() => void remove()}
