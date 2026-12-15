@@ -24,7 +24,7 @@ function prepared(step: string) {
   return vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ step }));
 }
 
-const startButton = () => screen.getByRole("button", { name: "Hesabımı silmek istiyorum" });
+const startButton = () => screen.getByRole("button", { name: "Devam et" });
 
 describe("account deletion UI", () => {
   it("asks for Sudo mode between the intent and the exact confirmation", async () => {
@@ -43,7 +43,7 @@ describe("account deletion UI", () => {
       headers: { "x-csrf-token": "session-csrf" },
     });
 
-    const submit = screen.getByRole("button", { name: "Hesabımı kalıcı olarak sil" });
+    const submit = screen.getByRole("button", { name: "Hesabı sil" });
     expect(submit).toBeDisabled();
     fireEvent.change(confirmation, { target: { value: "hesabımı sil" } });
     expect(submit).toBeDisabled();
@@ -73,7 +73,7 @@ describe("account deletion UI", () => {
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled reauthenticated={false} />);
 
     fireEvent.click(startButton());
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/kısa bir süre sonra yeniden dene/i));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/biraz sonra yeniden dene/i));
     expect(screen.queryByRole("button", { name: /keycloak/i })).not.toBeInTheDocument();
     expect(document.querySelector("form[action='/api/account/deletion/reauthenticate']")).toBeNull();
     expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("account deletion UI", () => {
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled reauthenticated={false} />);
 
     fireEvent.click(startButton());
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/hesap silme için ek doğrulama gerekiyor/i));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/kimliğini bir kez daha doğrulaman gerekiyor/i));
     expect(request).toHaveBeenCalledTimes(2);
     expect(sudo.ensureSudo).toHaveBeenLastCalledWith({ challenged: true });
     expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
@@ -107,7 +107,7 @@ describe("account deletion UI", () => {
 
     fireEvent.click(startButton());
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(
-      /hesabında hiçbir değişiklik yapılmadı; kısa bir süre sonra yeniden dene/i,
+      /hesabında değişiklik yapılmadı\. biraz sonra yeniden dene/i,
     ));
     expect(startButton()).toBeEnabled();
   });
@@ -118,7 +118,7 @@ describe("account deletion UI", () => {
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled reauthenticated={false} />);
 
     fireEvent.click(startButton());
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/kimlik doğrulaman tamamlanmadı/i));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/kimliğin doğrulanmadı/i));
     expect(request).not.toHaveBeenCalled();
     expect(startButton()).toBeEnabled();
     expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("account deletion UI", () => {
         reauthenticated={false}
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent(/doğrulama süren doldu/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/doğrulamanın süresi doldu/i);
 
     rerender(
       <AccountDeletionConfirmation
@@ -143,7 +143,7 @@ describe("account deletion UI", () => {
         reauthenticated={false}
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent(/kısa bir süre sonra yeniden dene/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/biraz sonra yeniden dene/i);
 
     // A proof cookie alone reopens the confirmation, but an expired sudo proof
     // sends the person back through the identity step.
@@ -160,7 +160,7 @@ describe("account deletion UI", () => {
         reauthenticated
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent(/kimlik doğrulaman geçerliliğini yitirdi/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/doğrulamanın süresi doldu/i);
     expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
     expect(startButton()).toBeEnabled();
 
@@ -175,7 +175,7 @@ describe("account deletion UI", () => {
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      /kimlik doğrulaman kabul edilmedi ya da süresi doldu\. hesabında hiçbir değişiklik yapılmadı/i,
+      /kimliğin doğrulanamadı; hesabında değişiklik yapılmadı/i,
     );
     expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
     expect(startButton()).toBeEnabled();
@@ -183,7 +183,7 @@ describe("account deletion UI", () => {
 
   it("stays inert with no start control while the flow is disabled", () => {
     render(<AccountDeletionConfirmation csrfToken="session-csrf" enabled={false} reauthenticated />);
-    expect(screen.getByText("Silme akışı henüz etkin değil")).toBeInTheDocument();
+    expect(screen.getByText("Hesap silme henüz açık değil")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/onay metni/i)).not.toBeInTheDocument();
   });
@@ -191,7 +191,7 @@ describe("account deletion UI", () => {
   it("server-renders the waiting page with its loader and without inline styles, which the page's CSP refuses", () => {
     const html = renderToString(<AccountDeletionStatus />);
 
-    expect(html).toContain("Silme isteğinin durumu alınıyor");
+    expect(html).toContain("Durum yükleniyor");
     expect(html).toContain('data-slot="skylab-loader"');
     expect(html).not.toMatch(/\sstyle="/);
   });
@@ -208,7 +208,7 @@ describe("account deletion UI", () => {
     }));
     render(<AccountDeletionStatus />);
 
-    const waiting = screen.getByRole("heading", { level: 1, name: "Silme isteğinin durumu alınıyor" });
+    const waiting = screen.getByRole("heading", { level: 1, name: "Durum yükleniyor" });
     expect(waiting.parentElement).toHaveAttribute("aria-busy", "true");
     expect(await screen.findByRole("heading", { level: 1, name: "Verilerin siliniyor" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -302,7 +302,7 @@ describe("account deletion UI", () => {
       }));
     render(<AccountDeletionStatus />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "İşlemi yeniden dene" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yeniden dene" }));
     await waitFor(() => expect(request).toHaveBeenLastCalledWith(
       "/api/account/deletion/status/retry",
       {
@@ -341,7 +341,7 @@ describe("account deletion UI", () => {
       { status: 503, headers: { "content-type": "application/json" } },
     ));
     const first = render(<AccountDeletionStatus />);
-    expect(await screen.findByRole("heading", { name: "Durum alınamadı" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Durum yüklenemedi" })).toBeInTheDocument();
     expect(first.container.textContent).not.toContain("upstream_internal_secret");
     first.unmount();
 
@@ -355,7 +355,7 @@ describe("account deletion UI", () => {
   // before an answer came. Saying nothing changed would be a guess.
   it("says the request may already be under way when its outcome cannot be verified", async () => {
     const honest = async () => {
-      expect(await screen.findByRole("heading", { name: "Durum doğrulanamadı" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Durum yüklenemedi" })).toBeInTheDocument();
       expect(screen.getByText(/silme isteğin işleme alınmış olabilir/i)).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Yeniden giriş yap" })).toHaveAttribute("href", "/login");
       expect(screen.getByRole("button", { name: "Yeniden kontrol et" })).toBeInTheDocument();

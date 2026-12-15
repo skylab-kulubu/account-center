@@ -37,7 +37,7 @@ export type ShellApp = Readonly<{
  */
 export const SELF_APP: ShellApp = {
   id: "account",
-  name: "Hesap merkezi",
+  name: "Hesap Merkezi",
   description: "Profil, giriş ve güvenlik",
   icon: "circle-user",
   url: "/",

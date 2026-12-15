@@ -22,7 +22,7 @@ function renderRow(initialLinked = true) {
 describe("StudentCardRow", () => {
   it("offers no removal while no card is bound", () => {
     renderRow(false);
-    expect(screen.getByText("Öğrenci kartı bağlı değil")).toBeInTheDocument();
+    expect(screen.getByText("Bağlı değil")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Kartı kaldır" })).not.toBeInTheDocument();
   });
 
@@ -31,19 +31,19 @@ describe("StudentCardRow", () => {
     renderRow();
 
     fireEvent.click(screen.getByRole("button", { name: "Kartı kaldır" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Kart kaydı kaldırılsın mı?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Kart kaldırılsın mı?" });
     expect(dialog).toHaveTextContent("çip numarası silinir");
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Kartı kaldır" }));
 
-    expect(await screen.findByText("Kart kaydı kaldırıldı.")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Kart kaldırıldı.")).toHaveAttribute("role", "status");
     expect(fetchMock).toHaveBeenCalledWith("/api/account/club-profile/student-card", expect.objectContaining({
       method: "DELETE",
       credentials: "same-origin",
       headers: { "x-csrf-token": "session-bound-csrf" },
     }));
-    expect(screen.getByText("Öğrenci kartı bağlı değil")).toBeInTheDocument();
+    expect(screen.getByText("Bağlı değil")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Kartı kaldır" })).not.toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
@@ -53,17 +53,17 @@ describe("StudentCardRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kartı kaldır" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /Vazgeç/ }));
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText("Öğrenci kartı bağlı")).toBeInTheDocument();
+    expect(screen.getByText("Bağlı")).toBeInTheDocument();
   });
 
   it("keeps the card shown as bound when the removal fails", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ title: "Kulüp profiline şu anda ulaşılamıyor" }), { status: 503 }));
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ title: "Kulüp profili yüklenemedi" }), { status: 503 }));
     renderRow();
     fireEvent.click(screen.getByRole("button", { name: "Kartı kaldır" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Kartı kaldır" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Kulüp profiline şu anda ulaşılamıyor");
-    expect(screen.getByText("Öğrenci kartı bağlı")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Kulüp profili yüklenemedi");
+    expect(screen.getByText("Bağlı")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kartı kaldır" })).toBeInTheDocument();
   });
 
@@ -75,7 +75,7 @@ describe("StudentCardRow", () => {
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Kartı kaldır" }));
     act(() => vi.advanceTimersByTime(25_000));
 
-    expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür.");
+    expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonuç gelince burada görünür.");
   });
 
   it("links to login when the session has ended", async () => {

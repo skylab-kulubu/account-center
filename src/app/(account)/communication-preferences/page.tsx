@@ -26,7 +26,6 @@ export default async function CommunicationPreferencesPage({
     <div className="page-stack">
       <AccountPageHeader route={route} />
 
-
       {state.status === "ready" ? (
         <CommunicationPreferencesEditor csrfToken={data.csrfToken} focusCategory={focusCategory} initial={state.value} />
       ) : (
@@ -45,7 +44,7 @@ export default async function CommunicationPreferencesPage({
 
       <section className="settings-section" aria-labelledby="preferences-address-heading">
         <div className="settings-section__heading">
-          <h2 id="preferences-address-heading">Postaların gittiği adres</h2>
+          <h2 id="preferences-address-heading">E-postaların gittiği adres</h2>
         </div>
         <div className="preferences-address">
           <span className="settings-row__icon" aria-hidden="true">
@@ -53,9 +52,9 @@ export default async function CommunicationPreferencesPage({
           </span>
           <p>
             {data.primaryEmail
-              ? <>Postalar birincil adresine gider: <strong>{data.primaryEmail}</strong>.</>
-              : "Postalar birincil e-posta adresine gider."}{" "}
-            Mezun olunca okul adresin kapanır; almaya devam etmek için kişisel adresini birincil yap.{" "}
+              ? <>E-postalar birincil adresine gider: <strong>{data.primaryEmail}</strong>.</>
+              : "E-postalar birincil adresine gider."}{" "}
+            Mezun olunca okul adresin kapanır; kişisel adresini birincil yap.{" "}
             <Link href="/email">E-posta ayarları</Link>
           </p>
         </div>

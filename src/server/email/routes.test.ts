@@ -350,7 +350,7 @@ describe("e-mail BFF routes", () => {
       routeMocks.dismiss.mockRejectedValue(new Error("connection refused"));
       const response = await dismiss({ nudge: "make-personal-primary" });
       expect(response.status).toBe(500);
-      expect(await response.json()).toEqual({ error: "unexpected", detail: "Beklenmeyen bir sorun oluştu. Değişiklik yapılmadı." });
+      expect(await response.json()).toEqual({ error: "unexpected", detail: "Bir sorun oluştu. Değişiklik yapılmadı." });
     });
   });
 
@@ -471,7 +471,7 @@ describe("e-mail BFF routes", () => {
       expect(school.status).toBe(400);
       await expect(school.json()).resolves.toEqual({
         error: "email_school_domain",
-        detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.",
+        detail: "Okul adresi kişisel e-posta olamaz.",
         field: "address",
       });
       expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({
@@ -487,7 +487,7 @@ describe("e-mail BFF routes", () => {
       expect(club.status).toBe(400);
       await expect(club.json()).resolves.toEqual({
         error: "email_club_domain",
-        detail: "Kulüp adresleri kişisel e-posta olamaz.",
+        detail: "Kulüp adresi kişisel e-posta olamaz.",
         field: "address",
       });
       expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({
@@ -513,7 +513,7 @@ describe("e-mail BFF routes", () => {
       expect(refused.status).toBe(400);
       await expect(refused.json()).resolves.toEqual({
         error: "invalid_address",
-        detail: "Bu adres kullanılamıyor: geçerli bir e-posta adresi değil ya da zaten hesabında kayıtlı.",
+        detail: "Bu adres kullanılamıyor; geçersiz ya da zaten kayıtlı.",
         field: "address",
       });
 
@@ -535,7 +535,7 @@ describe("e-mail BFF routes", () => {
       expect(limited.headers.get("retry-after")).toBe("540");
       await expect(limited.json()).resolves.toEqual({
         error: "code_limit",
-        detail: "Şu anda yeni doğrulama kodu istenemiyor: bir saatte en fazla üç kod gönderilir, kısa sürede yapılan hesap değişikliklerinin de bir sınırı var.",
+        detail: "Şu anda yeni kod gönderilemiyor. Biraz sonra yeniden dene.",
         retryAfter: 540,
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "rate_limited", addressAction: "change_request" }));
@@ -617,7 +617,7 @@ describe("e-mail BFF routes", () => {
         expect(response.status).toBe(400);
         await expect(response.json()).resolves.toEqual({
           error: "invalid_request",
-          detail: "Doğrulama kodu 6 rakamdan oluşur.",
+          detail: "Kod 6 haneli olmalı.",
           field: "code",
         });
         expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "invalid_code", addressAction: "confirm" }));
@@ -668,7 +668,7 @@ describe("e-mail BFF routes", () => {
       expect(club.status).toBe(400);
       await expect(club.json()).resolves.toEqual({
         error: "email_club_domain",
-        detail: "Kulüp adresleri kişisel e-posta olamaz.",
+        detail: "Kulüp adresi kişisel e-posta olamaz.",
         field: "address",
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "email_club_domain", addressAction: "confirm" }));

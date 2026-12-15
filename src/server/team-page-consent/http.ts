@@ -37,9 +37,9 @@ export type TeamPageConsentProblem = AccountProblem & { code?: string; retryAfte
 /** `CORE_API_URL` is unset, or core records no consents (`CONTACT_CONSENT_KEY` unset): the switch is not shown. */
 export const teamPageConsentOffProblem: TeamPageConsentProblem = {
   type: `${PROBLEM_BASE}team-page-consent-unavailable`,
-  title: "Ekip sayfası ayarı şu an kullanılamıyor",
+  title: "Ekip sayfası ayarı kullanılamıyor",
   status: 503,
-  detail: "Bu ortamda kapalı; hiçbir şey kaydedilmedi.",
+  detail: "Değişiklik yapılmadı.",
   code: "consents_unavailable",
 };
 
@@ -51,7 +51,7 @@ export function toTeamPageConsentProblem(error: unknown): TeamPageConsentProblem
     case "addresses_unavailable":
       return {
         type: `${PROBLEM_BASE}team-page-consent-addresses-unavailable`,
-        title: "Hesabın şu an okunamadı",
+        title: "Hesabın yüklenemedi",
         status: 503,
         detail: "Biraz sonra yeniden dene.",
         code: "consent_addresses_unavailable",
@@ -62,36 +62,36 @@ export function toTeamPageConsentProblem(error: unknown): TeamPageConsentProblem
         type: `${PROBLEM_BASE}team-page-consent-reauthentication`,
         title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun core erişimi doğrulanamadı; ayarın değişmedi.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
       return {
         type: `${PROBLEM_BASE}team-page-consent-forbidden`,
         title: "Ekip sayfası ayarı bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Core bu hesap için ayarı yazmadı.",
+        detail: "Değişiklik yapılmadı.",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}team-page-consent-contract`,
-        title: "Ekip sayfası ayarı: beklenmeyen yanıt",
+        title: "Ekip sayfası ayarı kaydedilemedi",
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "rejected":
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}team-page-consent-rejected`,
-        title: "Ekip sayfası ayarı değiştirilemedi",
+        title: "Ekip sayfası ayarı kaydedilemedi",
         status: 400,
-        detail: "Sayfayı yenileyip yeniden dene; ayarın değişmedi.",
+        detail: "Sayfayı yenile.",
       };
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}team-page-consent-core-unavailable`,
-        title: "Ekip sayfası ayarına şu anda ulaşılamıyor",
+        title: "Ekip sayfası ayarı kaydedilemedi",
         status: 503,
-        detail: "Ayarın değişmedi. Biraz sonra yeniden dene.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }

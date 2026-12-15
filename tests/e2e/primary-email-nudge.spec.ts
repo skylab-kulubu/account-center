@@ -129,7 +129,7 @@ test("on /email the nudge preselects the personal address and saving still runs 
   await nudge.getByRole("button", { name: "Kişisel adresi birincil yap" }).click();
   const group = page.getByRole("group", { name: "Birincil e-posta" });
   await expect(group.getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
-  const save = page.getByRole("button", { name: "Birincil adresi kaydet" });
+  const save = page.getByRole("button", { name: "Kaydet", exact: true });
   await expect(save).toBeFocused();
   await expect(save).toBeInViewport();
   expect(primaryCalls).toEqual([]);
@@ -139,7 +139,7 @@ test("on /email the nudge preselects the personal address and saving still runs 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("textbox", { name: "Parola" }).fill(sudoPassword);
   await dialog.getByRole("button", { name: "Doğrula" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Birincil adresin güncellendi" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Birincil adres güncellendi" })).toBeVisible();
   await expect(nudge).toHaveCount(0);
   expect(primaryCalls).toEqual([{ which: "personal" }, { which: "personal" }]);
   expect(errors).toEqual([]);

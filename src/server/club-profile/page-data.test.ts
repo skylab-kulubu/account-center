@@ -156,7 +156,7 @@ describe("loadClubProfilePage", () => {
 
     const data = await loadClubProfilePage();
 
-    expect(data.clubProfile).toMatchObject({ status: "problem", problem: { status: 503, title: "Kulüp profiline şu anda ulaşılamıyor" } });
+    expect(data.clubProfile).toMatchObject({ status: "problem", problem: { status: 503, title: "Kulüp profili yüklenemedi" } });
     expect(data.identity).toEqual({
       ok: true,
       value: {
@@ -186,7 +186,7 @@ describe("loadClubProfilePage", () => {
     const data = await loadClubProfilePage();
 
     expect(data.clubProfile).toMatchObject({ status: "problem", problem: { status: 503 } });
-    expect(data.identity).toMatchObject({ ok: false, problem: { status: 503, title: "Kimlik hizmetine şu anda ulaşılamıyor" } });
+    expect(data.identity).toMatchObject({ ok: false, problem: { status: 503, title: "Hesap bilgileri yüklenemedi" } });
   });
 
   it("asks for a fresh login when the session token cannot be refreshed", async () => {

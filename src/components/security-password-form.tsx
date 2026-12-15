@@ -13,12 +13,12 @@ import type { EnsureSudo } from "@/lib/security-client";
 const MAX_PASSWORD_LENGTH = 1_024;
 
 export const passwordCopy = {
-  mismatch: "Parolalar birbiriyle aynı değil.",
-  policyLead: "Yeni parola realm kurallarına uymuyor.",
+  mismatch: "Parolalar eşleşmiyor.",
+  policyLead: "Bu parola kurallara uymuyor:",
   hints: ["En az 8 karakter", "Kullanıcı adın ya da e-posta adresin olamaz"],
-  changed: "Parolan değiştirildi.",
+  changed: "Parola değiştirildi.",
   set: "Parola belirlendi.",
-  othersLoggedOut: "Diğer cihazlardaki oturumlar kapatıldı.",
+  othersLoggedOut: "Diğer cihazlarda çıkış yapıldı.",
 } as const;
 
 type PasswordFormProps = {
@@ -162,8 +162,8 @@ export function PasswordForm({
           onChange={(event) => setLogoutOthers(event.currentTarget.checked)}
         />
         <span>
-          <strong>Diğer cihazlardaki oturumları kapat</strong>
-          <small>Bu cihazdaki oturumun açık kalır.</small>
+          <strong>Diğer cihazlarda çıkış yap</strong>
+          <small>Bu cihazda oturumun açık kalır.</small>
         </span>
       </label>
       <div className="security-panel__actions">
@@ -176,7 +176,7 @@ export function PasswordForm({
           size="lg"
           variant="solid"
         >
-          {pending ? <ActionProgress label="Kaydediliyor" /> : "Parolayı kaydet"}
+          {pending ? <ActionProgress label="Kaydediliyor" /> : "Kaydet"}
         </Button>
       </div>
     </form>

@@ -31,16 +31,16 @@ const PROBLEM_BASE = "https://my.yildizskylab.com/problems/";
 
 export const appPreferencesDisabledProblem: AccountProblem = {
   type: `${PROBLEM_BASE}app-preferences-disabled`,
-  title: "Uygulama ayarları bu ortamda kapalı",
+  title: "Uygulama ayarları kullanılamıyor",
   status: 503,
-  detail: "Hiçbir şey değişmedi.",
+  detail: "Değişiklik yapılmadı.",
 };
 
 const invalidAppProblem: AccountProblem = {
   type: `${PROBLEM_BASE}app-preferences-invalid`,
-  title: "İstek okunamadı",
+  title: "Sıfırlanamadı",
   status: 400,
-  detail: "Sayfayı yenileyip yeniden dene.",
+  detail: "Sayfayı yenile.",
 };
 
 export function toAppPreferencesProblem(error: unknown): AccountProblem {
@@ -51,7 +51,7 @@ export function toAppPreferencesProblem(error: unknown): AccountProblem {
         type: `${PROBLEM_BASE}app-preferences-reauthentication`,
         title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun core erişimi doğrulanamadı; ayarların değişmedi.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
     case "subject_inactive":
@@ -59,32 +59,32 @@ export function toAppPreferencesProblem(error: unknown): AccountProblem {
         type: `${PROBLEM_BASE}app-preferences-forbidden`,
         title: "Uygulama ayarları bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Ayarların değişmedi.",
+        detail: "Değişiklik yapılmadı.",
       };
     case "rate_limited":
       return {
         type: `${PROBLEM_BASE}app-preferences-rate-limited`,
-        title: "Çok fazla istek",
+        title: "Çok fazla deneme yaptın",
         status: 429,
         detail: "Bir dakika sonra yeniden dene.",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}app-preferences-contract`,
-        title: "Uygulama ayarları: beklenmeyen yanıt",
+        title: "Sıfırlanamadı",
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "off":
     case "rejected":
     case "invalid_input":
-      return { ...invalidAppProblem, title: "Core isteği kabul etmedi" };
+      return invalidAppProblem;
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}app-preferences-core-unavailable`,
-        title: "Uygulama ayarlarına şu anda ulaşılamıyor",
+        title: "Sıfırlanamadı",
         status: 503,
-        detail: "Ayarların değişmedi. Biraz sonra yeniden dene.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }

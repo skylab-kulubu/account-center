@@ -83,12 +83,12 @@ export type SudoGrantPayload = {
 };
 
 const copy = {
-  invalidRequest: "İstek anlaşılamadı. Sayfayı yenileyip yeniden dene.",
-  unavailable: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden dene.",
-  contract: "Kimlik hizmetinin yanıtı desteklenen sürümle eşleşmedi. Doğrulama yapılmadı.",
-  unexpected: "Beklenmeyen bir sorun oluştu. Doğrulama yapılmadı.",
+  invalidRequest: "Bir sorun oluştu. Sayfayı yenile.",
+  unavailable: "Şu anda yapılamıyor. Biraz sonra yeniden dene.",
+  contract: "Bir sorun oluştu. Kimliğin doğrulanmadı.",
+  unexpected: "Bir sorun oluştu. Kimliğin doğrulanmadı.",
   tooManyAttempts: "Çok fazla deneme yaptın. Biraz sonra yeniden dene.",
-  methodAvailable: "Hesabında parola, passkey ya da doğrulama uygulaması var; kimliğini onlarla doğrula. Microsoft ile yeniden doğrulama yalnız hiçbiri olmayanlar içindir.",
+  methodAvailable: "Parolan, passkey’in ya da doğrulama uygulamanla doğrula.",
 } as const;
 
 class SudoRequestError extends Error {

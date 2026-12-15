@@ -8,7 +8,7 @@ import type { AccountRoute } from "@/config/account-routes";
  * The page's title and the way back. A page under a section links back to its section on every
  * screen (Google Account's back link). A section's own page links back to the home list only on a
  * phone, where there is no side menu (Meta's Accounts Center); the link is hidden on wide screens.
- * On a phone the link is the arrow alone, a 44 px target, and keeps its name for screen readers.
+ * On a phone the link is the arrow alone, a 44 px target; screen readers hear "Geri: <section>".
  */
 export function AccountPageHeader({ route }: { route: AccountRoute }) {
   const parent = route.section !== route.href ? accountSection(route.section) : null;
@@ -18,7 +18,12 @@ export function AccountPageHeader({ route }: { route: AccountRoute }) {
   return (
     <header className="page-header">
       {back ? (
-        <Link className="page-header__back" data-phone-only={back.phoneOnly || undefined} href={back.href}>
+        <Link
+          aria-label={`Geri: ${back.label}`}
+          className="page-header__back"
+          data-phone-only={back.phoneOnly || undefined}
+          href={back.href}
+        >
           <ChevronLeft className="page-header__back-chevron" aria-hidden="true" size={18} />
           <ArrowLeft className="page-header__back-arrow" aria-hidden="true" size={22} />
           <span className="page-header__back-label">{back.label}</span>

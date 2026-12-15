@@ -118,7 +118,7 @@ describe("account session management routes", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toMatchObject({
-      title: "Kimlik hizmetine şu anda ulaşılamıyor",
+      title: "Hesap bilgileri yüklenemedi",
       instance: "/api/account/sessions",
     });
   });

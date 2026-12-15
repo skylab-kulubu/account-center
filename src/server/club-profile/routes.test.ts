@@ -187,7 +187,7 @@ describe("club-profile BFF routes", () => {
       expect(response.headers.get("content-type")).toBe("application/problem+json");
       await expect(response.json()).resolves.toMatchObject({
         type: "https://my.yildizskylab.com/problems/club-profile-disabled",
-        title: "Kulüp profili bu ortamda kapalı",
+        title: "Kulüp profili kullanılamıyor",
         instance: "/api/account/club-profile",
       });
       expect(routeMocks.getMe).not.toHaveBeenCalled();
@@ -204,9 +204,9 @@ describe("club-profile BFF routes", () => {
     });
 
     it.each([
-      [new CoreProfileUnavailableError(), 503, "Kulüp profiline şu anda ulaşılamıyor"],
-      [new CoreProfileContractError(), 502, "Kulüp profili: beklenmeyen yanıt"],
-      [new CoreProfileForbiddenError(), 403, "Kulüp profili işlemine izin verilmedi"],
+      [new CoreProfileUnavailableError(), 503, "Kulüp profili yüklenemedi"],
+      [new CoreProfileContractError(), 502, "Kulüp profili yüklenemedi"],
+      [new CoreProfileForbiddenError(), 403, "Bu işleme izin yok"],
       [new CoreProfileNotFoundError(), 404, "Kulüp profili bulunamadı"],
     ])("maps %s to a no-store problem without upstream detail", async (error, status, title) => {
       routeMocks.getMe.mockRejectedValue(error);
@@ -332,7 +332,7 @@ describe("club-profile BFF routes", () => {
         const body = await response.json();
         expect(body).toMatchObject({
           type: "https://my.yildizskylab.com/problems/club-profile-request-too-large",
-          title: "İstek çok büyük",
+          title: "Dosya çok büyük",
           status: 413,
         });
         expect(body.title).not.toContain("Fotoğraf");
@@ -395,10 +395,10 @@ describe("club-profile BFF routes", () => {
 
     it.each([
       [new CoreProfileRejectedError(429), 429, "Çok fazla deneme"],
-      [new CoreProfileRejectedError(400), 400, "Core isteği kabul etmedi"],
-      [new CoreProfileRejectedError(422), 400, "Core isteği kabul etmedi"],
-      [new CoreProfileUnavailableError(), 503, "Kulüp profiline şu anda ulaşılamıyor"],
-      [new CoreProfileForbiddenError(), 403, "Kulüp profili işlemine izin verilmedi"],
+      [new CoreProfileRejectedError(400), 400, "Kaydedilemedi"],
+      [new CoreProfileRejectedError(422), 400, "Kaydedilemedi"],
+      [new CoreProfileUnavailableError(), 503, "Kulüp profili yüklenemedi"],
+      [new CoreProfileForbiddenError(), 403, "Bu işleme izin yok"],
     ])("maps a core write failure %s to %i", async (error, status, title) => {
       routeMocks.patchMe.mockRejectedValue(error);
 
@@ -415,7 +415,7 @@ describe("club-profile BFF routes", () => {
       const response = await PATCH(patchRequest({ faculty: "Makine Fakültesi" }));
 
       expect(response.status).toBe(503);
-      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profili bu ortamda kapalı" });
+      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profili kullanılamıyor" });
       expect(routeMocks.authenticateMutation).toHaveBeenCalledTimes(1);
     });
   });
@@ -517,7 +517,7 @@ describe("club-profile BFF routes", () => {
     it.each([
       [new CoreProfileRejectedError(413), 413, "Fotoğraf çok büyük"],
       [new CoreProfileRejectedError(415), 415, "Dosya türü desteklenmiyor"],
-      [new CoreProfileUnavailableError(), 503, "Kulüp profiline şu anda ulaşılamıyor"],
+      [new CoreProfileUnavailableError(), 503, "Kulüp profili yüklenemedi"],
     ])("maps a core upload failure %s to %i", async (error, status, title) => {
       routeMocks.uploadProfilePicture.mockRejectedValue(error);
 
@@ -560,7 +560,7 @@ describe("club-profile BFF routes", () => {
       routeMocks.deleteProfilePicture.mockRejectedValue(new CoreProfileUnavailableError());
       const response = await DELETE(deleteRequest());
       expect(response.status).toBe(503);
-      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profiline şu anda ulaşılamıyor" });
+      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profili yüklenemedi" });
     });
   });
 
@@ -604,7 +604,7 @@ describe("club-profile BFF routes", () => {
       routeMocks.deleteStudentCard.mockRejectedValue(new CoreProfileUnavailableError());
       const response = await DELETE_CARD(cardRequest());
       expect(response.status).toBe(503);
-      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profiline şu anda ulaşılamıyor" });
+      await expect(response.json()).resolves.toMatchObject({ title: "Kulüp profili yüklenemedi" });
       expect(routeMocks.getMe).not.toHaveBeenCalled();
     });
   });

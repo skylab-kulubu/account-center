@@ -56,8 +56,11 @@ const challenge = { error: "sudo_required", reason: "missing", methods: ["passwo
 
 /** The page-level completion notice (progress indicators also use `role="status"`). */
 async function findNotice() {
-  const heading = await screen.findByText("İşlem tamamlandı");
-  return heading.closest<HTMLElement>("[role='status']")!;
+  return await waitFor(() => {
+    const notice = document.querySelector<HTMLElement>(".security-notice[role='status']");
+    if (!notice) throw new Error("No completion notice yet");
+    return notice;
+  });
 }
 
 beforeEach(() => {
@@ -100,9 +103,9 @@ describe("SecurityManager", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload({ password: false, totp: [], passkeys: [] })));
     render(<SecurityManager />);
     expect(await screen.findByRole("button", { name: "Parola belirle" })).toBeInTheDocument();
-    expect(screen.getByText("Tanımlı değil")).toBeInTheDocument();
-    expect(screen.getByText("Tanımlı bir doğrulama uygulaması yok.")).toBeInTheDocument();
-    expect(screen.getByText("Kayıtlı bir passkey yok.")).toBeInTheDocument();
+    expect(screen.getByText("Yok")).toBeInTheDocument();
+    expect(screen.getByText("Doğrulama uygulaması yok")).toBeInTheDocument();
+    expect(screen.getByText("Passkey yok")).toBeInTheDocument();
   });
 
   it("shows a retryable card when the inventory cannot be read and redirects on 401", async () => {
@@ -113,7 +116,7 @@ describe("SecurityManager", () => {
     render(<SecurityManager />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Güvenlik ayarları yüklenemedi");
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Güvenlik ayarları: beklenmeyen yanıt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Güvenlik ayarları yüklenemedi");
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login?returnTo=%2Fsecurity"));
     expect(request).toHaveBeenCalledTimes(3);
@@ -132,7 +135,7 @@ describe("SecurityManager", () => {
       const form = await screen.findByRole("form", { name: "Parolayı değiştir" });
       const password = within(form).getByLabelText("Yeni parola");
       const confirmation = within(form).getByLabelText("Yeni parola (tekrar)");
-      const logoutOthers = within(form).getByRole("checkbox", { name: /Diğer cihazlardaki oturumları kapat/ });
+      const logoutOthers = within(form).getByRole("checkbox", { name: /Diğer cihazlarda çıkış yap/ });
       expect(password).toHaveAttribute("type", "password");
       expect(password).toHaveAttribute("autocomplete", "new-password");
       expect(logoutOthers).toBeChecked();
@@ -141,13 +144,13 @@ describe("SecurityManager", () => {
 
       fireEvent.change(password, { target: { value: "correct horse battery" } });
       fireEvent.change(confirmation, { target: { value: "correct horse batter" } });
-      expect(within(form).getByText("Parolalar birbiriyle aynı değil.")).toBeInTheDocument();
-      expect(within(form).getByRole("button", { name: "Parolayı kaydet" })).toBeDisabled();
+      expect(within(form).getByText("Parolalar eşleşmiyor.")).toBeInTheDocument();
+      expect(within(form).getByRole("button", { name: "Kaydet" })).toBeDisabled();
       fireEvent.change(confirmation, { target: { value: "correct horse battery" } });
-      fireEvent.click(within(form).getByRole("button", { name: "Parolayı kaydet" }));
+      fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
 
       const status = await findNotice();
-      expect(status).toHaveTextContent("Parolan değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.");
+      expect(status).toHaveTextContent("Parola değiştirildi. Diğer cihazlarda çıkış yapıldı.");
       await waitFor(() => expect(status).toHaveFocus());
       const posted = recorded(request.mock.calls[1]!);
       expect(posted.url).toBe("/api/account/security/password");
@@ -176,14 +179,14 @@ describe("SecurityManager", () => {
       const form = await screen.findByRole("form", { name: "Parola belirle" });
       fireEvent.change(within(form).getByLabelText("Yeni parola"), { target: { value: "short-one" } });
       fireEvent.change(within(form).getByLabelText("Yeni parola (tekrar)"), { target: { value: "short-one" } });
-      fireEvent.click(within(form).getByRole("button", { name: "Parolayı kaydet" }));
+      fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
 
       expect(await within(form).findByRole("alert")).toHaveTextContent("Geçersiz Şifre: En az 12 karakter uzunluğunda olmalı.");
-      expect(within(form).getByText("Yeni parola realm kurallarına uymuyor.")).toBeInTheDocument();
+      expect(within(form).getByText("Bu parola kurallara uymuyor:")).toBeInTheDocument();
       expect(within(form).getByText("En az 8 karakter")).toBeInTheDocument();
       expect(within(form).getByLabelText("Yeni parola")).toHaveAttribute("aria-invalid", "true");
       expect(within(form).getByLabelText("Yeni parola (tekrar)")).toHaveValue("");
-      expect(screen.queryByText("İşlem tamamlandı")).not.toBeInTheDocument();
+      expect(document.querySelector(".security-notice")).toBeNull();
     });
 
     it("retries once after a 428 challenge and explains the Microsoft-only gap", async () => {
@@ -197,8 +200,8 @@ describe("SecurityManager", () => {
       const form = await screen.findByRole("form", { name: "Parolayı değiştir" });
       fireEvent.change(within(form).getByLabelText("Yeni parola"), { target: { value: "correct horse battery" } });
       fireEvent.change(within(form).getByLabelText("Yeni parola (tekrar)"), { target: { value: "correct horse battery" } });
-      fireEvent.click(within(form).getByRole("button", { name: "Parolayı kaydet" }));
-      expect(await findNotice()).toHaveTextContent("Parolan değiştirildi.");
+      fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
+      expect(await findNotice()).toHaveTextContent("Parola değiştirildi.");
       expect(sudo.ensureSudo).toHaveBeenLastCalledWith({ challenged: true });
       expect(request.mock.calls.filter((call) => call[0] === "/api/account/security/password")).toHaveLength(2);
 
@@ -217,9 +220,9 @@ describe("SecurityManager", () => {
       const setForm = await screen.findByRole("form", { name: "Parola belirle" });
       fireEvent.change(within(setForm).getByLabelText("Yeni parola"), { target: { value: "correct horse battery" } });
       fireEvent.change(within(setForm).getByLabelText("Yeni parola (tekrar)"), { target: { value: "correct horse battery" } });
-      fireEvent.click(within(setForm).getByRole("button", { name: "Parolayı kaydet" }));
+      fireEvent.click(within(setForm).getByRole("button", { name: "Kaydet" }));
       expect(await within(setForm).findByRole("alert"))
-        .toHaveTextContent("Doğrulaman tamamlandı ama güvenlik işlemi için ek doğrulama gerekiyor; yeniden dene.");
+        .toHaveTextContent("Kimliğini bir kez daha doğrulaman gerekiyor. Yeniden dene.");
       expect(sudo.ensureSudo).toHaveBeenLastCalledWith({ challenged: true });
       expect(retried.mock.calls.filter((call) => call[0] === "/api/account/security/password")).toHaveLength(2);
     });
@@ -249,7 +252,7 @@ describe("SecurityManager", () => {
       expect(qr.tagName).toBe("svg");
       expect(qr.getAttribute("aria-label")).not.toContain("secret");
       expect(screen.getByLabelText("Elle giriş anahtarı")).toHaveTextContent("OR4D E4DR NFXD KZTQ JZUF MSBS KR4G 2Z3B");
-      expect(screen.getByText(/6 haneli kod üretir; kod 30 saniyede bir yenilenir/)).toBeInTheDocument();
+      expect(screen.getByText(/^Uygulamanın gösterdiği 6 haneli kod\.$/)).toBeInTheDocument();
       expect(container.innerHTML).not.toContain(totpSetupFixture.otpauthUri);
       expect(sudo.ensureSudo).toHaveBeenCalled();
       const setup = recorded(request.mock.calls[1]!);
@@ -276,7 +279,7 @@ describe("SecurityManager", () => {
         .mockResolvedValueOnce(json(payload()))
         .mockResolvedValueOnce(json(totpSetupFixture))
         .mockResolvedValueOnce(json({ error: "invalid_code", detail: "Kod yanlış. Uygulamandaki güncel kodu gir." }, 400))
-        .mockResolvedValueOnce(json({ error: "setup_expired", detail: "Kurulumun süresi doldu. Baştan başla." }, 400))
+        .mockResolvedValueOnce(json({ error: "setup_expired", detail: "Kurulumun süresi doldu; baştan başla." }, 400))
         .mockResolvedValueOnce(json({ ...totpSetupFixture, setupHandle: "second-handle" }));
       render(<SecurityManager />);
       fireEvent.click(await screen.findByRole("button", { name: "Doğrulama uygulaması ekle" }));
@@ -287,7 +290,7 @@ describe("SecurityManager", () => {
       fireEvent.change(label, { target: { value: "Telefon" } });
       fireEvent.change(code, { target: { value: "000000" } });
       fireEvent.click(screen.getByRole("button", { name: "Doğrula ve ekle" }));
-      expect(await screen.findByText("Aynı adda bir doğrulama uygulaması zaten var. Başka bir ad seç.")).toBeInTheDocument();
+      expect(await screen.findByText("Bu adda bir doğrulama uygulaması var; başka bir ad seç.")).toBeInTheDocument();
       expect(request).toHaveBeenCalledTimes(2);
 
       fireEvent.change(label, { target: { value: "Tablet" } });
@@ -298,7 +301,7 @@ describe("SecurityManager", () => {
 
       fireEvent.change(code, { target: { value: "111111" } });
       fireEvent.click(screen.getByRole("button", { name: "Doğrula ve ekle" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("Kurulumun süresi doldu. Baştan başla.");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Kurulumun süresi doldu; baştan başla.");
       expect(recorded(request.mock.calls[3]!).body).toMatchObject({ setupHandle: totpSetupFixture.setupHandle });
       expect(screen.queryByRole("img")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Baştan başla" }));
@@ -314,7 +317,7 @@ describe("SecurityManager", () => {
       render(<SecurityManager />);
       const add = await screen.findByRole("button", { name: "Passkey ekle" });
       expect(add).toBeDisabled();
-      expect(add).toHaveAccessibleDescription(/Bu tarayıcı passkey eklemeyi desteklemiyor/);
+      expect(add).toHaveAccessibleDescription(/Bu tarayıcı passkey desteklemiyor/);
     });
 
     it("registers a passkey: label, sudo, options, platform ceremony, register", async () => {
@@ -349,7 +352,7 @@ describe("SecurityManager", () => {
       const label = within(dialog).getByLabelText("Passkey adı");
       fireEvent.change(label, { target: { value: "MacBook" } });
       fireEvent.click(within(dialog).getByRole("button", { name: "Passkey oluştur" }));
-      expect(await within(dialog).findByText("Aynı adda bir passkey zaten var. Başka bir ad seç.")).toBeInTheDocument();
+      expect(await within(dialog).findByText("Bu adda bir passkey var; başka bir ad seç.")).toBeInTheDocument();
       expect(create).not.toHaveBeenCalled();
 
       fireEvent.change(label, { target: { value: "iPhone" } });
@@ -397,7 +400,7 @@ describe("SecurityManager", () => {
       const dialog = await screen.findByRole("dialog", { name: "Passkey ekle" });
       fireEvent.change(within(dialog).getByLabelText("Passkey adı"), { target: { value: "Yeni" } });
       fireEvent.click(within(dialog).getByRole("button", { name: "Passkey oluştur" }));
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Passkey oluşturma tamamlanmadı ya da zaman aşımına uğradı.");
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Passkey oluşturulmadı.");
       fireEvent.click(within(dialog).getByRole("button", { name: "Passkey oluştur" }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("Passkey doğrulaması izin verilmeyen bir adresten yapıldı.");
     });
@@ -418,8 +421,8 @@ describe("SecurityManager", () => {
       fireEvent.click(trigger);
 
       const dialog = await screen.findByRole("dialog", { name: "Passkey kaldırılsın mı?" });
-      expect(within(dialog).getByText(/“MacBook” kaldırılacak/)).toBeInTheDocument();
-      expect(within(dialog).getByRole("note")).toHaveTextContent("Bu, hesabındaki son passkey.");
+      expect(within(dialog).getByText(/“MacBook” ile artık giriş yapamazsın/)).toBeInTheDocument();
+      expect(within(dialog).getByRole("note")).toHaveTextContent("Bu son passkey’in ve parolan yok");
       fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(trigger).toHaveFocus();
@@ -430,7 +433,7 @@ describe("SecurityManager", () => {
       const deletion = recorded(request.mock.calls[1]!);
       expect(deletion.url).toBe(`/api/account/security/credentials/${passkeyReference}`);
       expect(deletion.init).toMatchObject({ method: "DELETE", headers: { "x-csrf-token": csrfToken } });
-      expect(screen.getByText("Kayıtlı bir passkey yok.")).toBeInTheDocument();
+      expect(screen.getByText("Passkey yok")).toBeInTheDocument();
     });
 
     it("does not warn when a password exists and refreshes on a vanished credential", async () => {
@@ -448,7 +451,7 @@ describe("SecurityManager", () => {
       await act(async () => {
         fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
       });
-      expect(screen.getByText("Tanımlı bir doğrulama uygulaması yok.")).toBeInTheDocument();
+      expect(screen.getByText("Doğrulama uygulaması yok")).toBeInTheDocument();
     });
   });
 });

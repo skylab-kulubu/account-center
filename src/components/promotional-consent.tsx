@@ -19,19 +19,19 @@ type Problem = { title: string; detail: string; status: number };
 
 const networkProblem: Problem = {
   title: "Bağlantı kurulamadı",
-  detail: "İsteğin sunucuya ulaşmadı; iznin değişmedi. Yeniden dene.",
+  detail: "İzin değişmedi. Yeniden dene.",
   status: 0,
 };
 
 const fallbackProblem: Problem = {
   title: "İzin kaydedilemedi",
-  detail: "İznin değişmedi. Biraz sonra yeniden dene.",
+  detail: "Biraz sonra yeniden dene.",
   status: 500,
 };
 
 const contractProblem: Problem = {
-  title: "Tanıtım izni: beklenmeyen yanıt",
-  detail: "Sayfayı yenileyip yeniden dene.",
+  title: "İzin kaydedilemedi",
+  detail: "Sayfayı yenile.",
   status: 502,
 };
 
@@ -103,7 +103,7 @@ export function PromotionalConsentSection({ initial, csrfToken, returnTo }: Sect
       <div className="settings-section__heading">
         <h2 id={headingId}>{PROMOTIONAL_TITLE}</h2>
         <p>
-          <a href={CONSENT_TEXT_URL} rel="noopener noreferrer" target="_blank">Açık Rıza Metni</a>
+          <a href={CONSENT_TEXT_URL} rel="noopener noreferrer" target="_blank">Açık rıza metni</a>
           {" · "}
           <a href={PRIVACY_NOTICE_URL} rel="noopener noreferrer" target="_blank">KVKK aydınlatma metni</a>
         </p>
@@ -125,7 +125,7 @@ export function PromotionalConsentSection({ initial, csrfToken, returnTo }: Sect
         </Notice>
       ) : null}
       {state === null ? (
-        <Notice tone="warning">Tanıtım izni okunamadı. Sayfayı yenileyip yeniden dene.</Notice>
+        <Notice tone="warning">Tanıtım izni yüklenemedi. Sayfayı yenile.</Notice>
       ) : (
         <ToggleRow
           aria-label={PROMOTIONAL_TEXT}

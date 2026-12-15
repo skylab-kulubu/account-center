@@ -26,17 +26,16 @@ export type TotpSetup = {
 export const totpCopy = {
   title: "Doğrulama uygulaması ekle",
   starting: "Kurulum hazırlanıyor",
-  scan: "Doğrulama uygulamanla (Google Authenticator, 1Password, Microsoft Authenticator gibi) bu QR kodu tara.",
-  manualLead: "Kodu okutamıyorsan anahtarı elle gir:",
+  scan: "Doğrulama uygulamanla bu QR kodu tara.",
+  manualLead: "Tarayamıyorsan bu anahtarı gir:",
   qrLabel: "Doğrulama uygulaması kurulumu için QR kodu",
-  labelHint: "Bu uygulamayı listede tanımanı sağlar; örneğin “Telefon”.",
-  codeHint: "Uygulamanın gösterdiği güncel kodu gir.",
+  labelHint: "Örneğin “Telefon”.",
+  codeHint: (digits: number) => `Uygulamanın gösterdiği ${digits} haneli kod.`,
   added: "Doğrulama uygulaması eklendi.",
-  expired: "Kurulumun süresi doldu. Baştan başla.",
+  expired: "Kurulumun süresi doldu; baştan başla.",
   restart: "Baştan başla",
-  duplicate: "Aynı adda bir doğrulama uygulaması zaten var. Başka bir ad seç.",
-  setupFailed: "Kurulum başlatılamadı.",
-  policyLead: (digits: number, period: number) => `Uygulama ${digits} haneli kod üretir; kod ${period} saniyede bir yenilenir.`,
+  duplicate: "Bu adda bir doğrulama uygulaması var; başka bir ad seç.",
+  setupFailed: "Kurulum başlatılamadı. Yeniden dene.",
 } as const;
 
 function parseSetup(value: unknown): TotpSetup | null {
@@ -244,8 +243,7 @@ export function TotpSetupWizard({
                 <code className="security-secret" translate="no" aria-label="Elle giriş anahtarı">{groupSecret(setup.secret)}</code>
               </p>
               <small className="security-totp__policy">
-                {totpCopy.policyLead(setup.policy.digits, setup.policy.period)}{" "}
-                Kurulum {expiryFormatter.format(new Date(setup.expiresAt))}’e kadar geçerli.
+                Son geçerlilik saati: {expiryFormatter.format(new Date(setup.expiresAt))}
               </small>
             </li>
             <li>
@@ -273,7 +271,7 @@ export function TotpSetupWizard({
               </div>
               <div className="sudo-field">
                 <label htmlFor={`${baseId}-code`}>Uygulamadaki kod</label>
-                <small id={`${baseId}-code-hint`}>{totpCopy.codeHint}</small>
+                <small id={`${baseId}-code-hint`}>{totpCopy.codeHint(setup.policy.digits)}</small>
                 <input
                   id={`${baseId}-code`}
                   name="code"

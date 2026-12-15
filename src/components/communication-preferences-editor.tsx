@@ -34,19 +34,19 @@ const kindLabels: Readonly<Record<NewsKind, string>> = { duyuru: "Duyurular", ha
 
 const networkProblem: SafeProblem = {
   title: "Bağlantı kurulamadı",
-  detail: "İsteğin sunucuya ulaşmadı; tercihlerin değişmedi. İnternet bağlantını kontrol edip yeniden dene.",
+  detail: "İnternet bağlantını kontrol edip yeniden dene.",
   status: 0,
 };
 
 const fallbackProblem: SafeProblem = {
   title: "Tercih kaydedilemedi",
-  detail: "Tercihlerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+  detail: "Biraz sonra yeniden dene.",
   status: 500,
 };
 
 const contractProblem: SafeProblem = {
-  title: "İletişim tercihleri: beklenmeyen yanıt",
-  detail: "Sayfayı yenileyip yeniden dene.",
+  title: "Tercih kaydedilemedi",
+  detail: "Sayfayı yenile.",
   status: 502,
 };
 
@@ -111,7 +111,7 @@ function focusKey(category: string | null) {
 }
 
 function focusLabel(category: string, view: CommunicationPreferencesView, names: Map<string, string>) {
-  if (category === MASTER_CATEGORY) return "Duyuru ve haber postaları";
+  if (category === MASTER_CATEGORY) return "Duyuru ve haber e-postaları";
   const kind = category.endsWith(":haber") ? "haber" : "duyuru";
   const groupId = categoryGroupId(category);
   const source = groupId === null ? "Kulüp geneli" : names.get(groupId);
@@ -241,7 +241,7 @@ function TeamRows({ rows, followed, focusKey: key, focusRef, names, disabled, on
         focused={key === row.groupId}
         hidden={row.hidden}
         hint={row.hidden
-          ? "Artık görünmeyen bir ekip; yalnız kaldırılabilir."
+          ? "Artık görünmüyor; yalnız kaldırılabilir."
           : row.code && row.code !== row.displayName ? row.displayName : undefined}
         key={row.groupId}
         kinds={row.kinds}
@@ -380,7 +380,7 @@ export function CommunicationPreferencesEditor({
     if (!team) return;
     void apply(
       NEWS_KINDS.map((kind) => ({ category: teamCategory(team.groupId, kind), enabled: true })),
-      `${team.code || team.displayName} takip ediliyor; duyuruları ve haberleri açık.`,
+      `${team.code || team.displayName} takip ediliyor.`,
       { focusFeedback: true },
     ).then((saved) => {
       if (saved) setFollowChoice(null);
@@ -390,7 +390,7 @@ export function CommunicationPreferencesEditor({
   const unfollow = (row: PreferenceTeamRow) =>
     void apply(
       forgetTree(row),
-      row.hidden ? "Gizli ekip için kalan ayar silindi." : `${rowLabel(row)} artık takip edilmiyor.`,
+      row.hidden ? "Gizli ekip kaldırıldı." : `${rowLabel(row)} takip edilmiyor.`,
       { focusFeedback: true },
     );
 
@@ -415,31 +415,31 @@ export function CommunicationPreferencesEditor({
           </Notice>
         ) : null}
         {!feedback && focusText ? (
-          <Notice title="Postadaki bağlantıdan geldin">
-            “{focusText}” satırı aşağıda vurgulandı. Yalnız bu kategoriyi kapatmak diğer postalarını etkilemez.
+          <Notice title="E-postadaki bağlantıdan geldin">
+            “{focusText}” aşağıda vurgulandı.
           </Notice>
         ) : null}
       </div>
 
       <section className="settings-section" aria-labelledby={masterHeadingId}>
         <div className="settings-section__heading">
-          <h2 id={masterHeadingId}>Ana anahtar</h2>
+          <h2 id={masterHeadingId}>Tümü</h2>
         </div>
         <div className="preferences-master" data-focused={key === "master" || undefined} ref={focusedMaster}>
           <ToggleRow
             aria-describedby={masterDescriptionId}
-            aria-label="Duyuru ve haber postaları"
+            aria-label="Duyuru ve haber e-postaları"
             checked={masterOn}
             description={(
               <span id={masterDescriptionId}>
                 {masterOn
-                  ? "Açık: aşağıda açık olan kaynaklardan duyuru ve haber postası alırsın."
-                  : "Kapalı: hiçbir duyuru ve haber postası gelmez."}
+                  ? "Aşağıda açık olan kaynaklardan gelir."
+                  : "Hiçbir duyuru ve haber e-postası gelmez."}
               </span>
             )}
             disabled={busy}
-            onCheckedChange={(checked) => toggle(MASTER_CATEGORY, "Duyuru ve haber postaları", checked)}
-            title="Duyuru ve haber postaları"
+            onCheckedChange={(checked) => toggle(MASTER_CATEGORY, "Duyuru ve haber e-postaları", checked)}
+            title="Duyuru ve haber e-postaları"
           />
         </div>
       </section>
@@ -450,12 +450,12 @@ export function CommunicationPreferencesEditor({
         </div>
         {!masterOn ? (
           <Notice className="preferences-master-off" icon={BellOff} tone="warning">
-            Ana anahtar kapalı: aşağıdaki ayarlar şu an bir şey göndermez ama korunur.
+            Tümü kapalı; aşağıdaki ayarlar korunur.
           </Notice>
         ) : null}
         <div className="preferences-table-frame" data-dimmed={!masterOn || undefined}>
           <table aria-busy={busy || undefined} className="preferences-table">
-            <caption className="sr-only">Duyuru ve haber postası tercihlerin, kaynak kaynak</caption>
+            <caption className="sr-only">Duyuru ve haber e-postası tercihleri</caption>
             <thead>
               <tr>
                 <th scope="col">Kaynak</th>
@@ -473,7 +473,7 @@ export function CommunicationPreferencesEditor({
                 disabled={busy}
                 focusRef={key === "club" ? focusedRow : undefined}
                 focused={key === "club"}
-                hint="Tüm üyelere giden postalar"
+                hint="Tüm üyelere gidenler"
                 kinds={view.club}
                 label="Kulüp geneli"
                 names={names}
@@ -495,7 +495,7 @@ export function CommunicationPreferencesEditor({
                   followed={false}
                   rows={view.teams}
                 />
-              ) : <EmptyRow>Henüz bir ekibin yok.</EmptyRow>}
+              ) : <EmptyRow>Ekibin yok.</EmptyRow>}
             </tbody>
             <tbody>
               <GroupHeading>Takip ettiğim ekipler</GroupHeading>
@@ -511,7 +511,7 @@ export function CommunicationPreferencesEditor({
                   followed
                   rows={view.following}
                 />
-              ) : <EmptyRow>Henüz bir ekip takip etmiyorsun.</EmptyRow>}
+              ) : <EmptyRow>Takip ettiğin ekip yok.</EmptyRow>}
             </tbody>
           </table>
         </div>
@@ -520,7 +520,7 @@ export function CommunicationPreferencesEditor({
       <section className="settings-section" aria-labelledby={followHeadingId}>
         <div className="settings-section__heading">
           <h2 id={followHeadingId}>Ekip takip et</h2>
-          <p>Takip ettiğin ekiplerin yalnız herkese ve tüm üyelere açık duyuruları gelir.</p>
+          <p>Yalnız herkese ve tüm üyelere açık duyurular gelir.</p>
         </div>
         {view.followable.length ? (
           <div className="preferences-follow">
@@ -528,7 +528,7 @@ export function CommunicationPreferencesEditor({
               aria-label="Takip edilecek ekip"
               className="preferences-follow__input"
               disabled={busy}
-              emptyText="Bu adla görünen bir ekip yok."
+              emptyText="Ekip bulunamadı."
               items={view.followable.map((team) => ({
                 value: team.groupId,
                 label: team.code && team.code !== team.displayName ? `${team.code} · ${team.displayName}` : team.displayName,

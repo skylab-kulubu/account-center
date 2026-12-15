@@ -50,7 +50,7 @@ async function resetOne(app: string, csrfToken: string) {
       headers: { "x-csrf-token": csrfToken },
     });
   } catch {
-    throw new ResetFailure("Bağlantı kurulamadı. İnternet bağlantını kontrol edip yeniden dene.");
+    throw new ResetFailure("Bağlantı kurulamadı. Yeniden dene.");
   }
   if (response.status !== 204) throw new ResetFailure(await problemTitle(response), response.status === 401);
 }
@@ -169,7 +169,7 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
         onOpenChange={(next) => { if (!next) setTarget(null); }}
         title={question}
         actionLabel={shown?.kind === "all" ? "Tümünü sıfırla" : "Sıfırla"}
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonucu sayfayı yenileyince görürsün."
+        stallMessage="Yanıt gelmedi. Sonucu görmek için sayfayı yenile."
         destructive
         onAction={reset}
         failureMessage={failureText}

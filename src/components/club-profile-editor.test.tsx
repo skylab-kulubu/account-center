@@ -113,7 +113,7 @@ describe("ClubProfileEditor form", () => {
       body: JSON.stringify({ faculty: "Makine Fakültesi", linkedin: "" }),
     })));
     const feedback = await screen.findByRole("status");
-    expect(feedback).toHaveTextContent("Kulüp bilgilerin kaydedildi.");
+    expect(feedback).toHaveTextContent("Kaydedildi.");
     await waitFor(() => expect(feedback).toHaveFocus());
     expect(screen.getByLabelText("Fakülte")).toHaveValue("Makine Fakültesi");
     expect(screen.getByLabelText("LinkedIn bağlantısı")).toHaveValue("");
@@ -131,7 +131,7 @@ describe("ClubProfileEditor form", () => {
     fireEvent.change(screen.getByLabelText("Bölüm"), { target: { value: "Matematik Mühendisliği" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
 
-    expect((await screen.findByText(/Bilgilerin zaten güncel/)).closest("[role='status']")).not.toBeNull();
+    expect((await screen.findByText(/Değişiklik yok\./)).closest("[role='status']")).not.toBeNull();
     expect(screen.getByLabelText("Bölüm")).toHaveValue("Matematik Mühendisliği");
     expect(screen.getByRole("button", { name: "Kaydet" })).toHaveAttribute("aria-disabled", "true");
   });
@@ -144,7 +144,7 @@ describe("ClubProfileEditor form", () => {
     fireEvent.change(linkedin, { target: { value: "http://www.linkedin.com/in/ada" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("https:// ile başlamalı");
+    expect(screen.getByRole("alert")).toHaveTextContent("ile başlamalı");
     expect(linkedin).toHaveAttribute("aria-invalid", "true");
     expect(linkedin).toHaveFocus();
     expect(request).not.toHaveBeenCalled();
@@ -182,7 +182,7 @@ describe("ClubProfileEditor form", () => {
 
   it("reports a core outage without losing the typed values", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(problem({
-      title: "Kulüp profiline şu anda ulaşılamıyor",
+      title: "Kulüp profili yüklenemedi",
       detail: "Core hizmeti yanıt vermedi. Kulüp profilin değişmedi; kısa bir süre sonra yeniden deneyebilirsin.",
     }, 503));
     renderEditor();
@@ -191,7 +191,7 @@ describe("ClubProfileEditor form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Kulüp profiline şu anda ulaşılamıyor");
+    expect(alert).toHaveTextContent("Kulüp profili yüklenemedi");
     expect(alert).toHaveTextContent("Kulüp profilin değişmedi");
     expect(screen.getByLabelText("Bölüm")).toHaveValue("Matematik");
     expect(screen.queryByRole("link", { name: "Yeniden giriş yap" })).not.toBeInTheDocument();
@@ -218,8 +218,8 @@ describe("ClubProfileEditor form", () => {
     fireEvent.change(screen.getByLabelText("Bölüm"), { target: { value: "Matematik" } });
     fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Kulüp profili: beklenmeyen yanıt");
-    expect(screen.getByRole("alert")).toHaveTextContent("Sayfayı yenileyip yeniden dene.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Kaydedilemedi");
+    expect(screen.getByRole("alert")).toHaveTextContent("Sayfayı yenile.");
     expect(screen.getByLabelText("Bölüm")).toHaveValue("Matematik");
   });
 });
@@ -255,7 +255,7 @@ describe("ClubProfileEditor for a YTÜ-linked person", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith("/api/account/club-profile", expect.objectContaining({
       body: JSON.stringify({ linkedin: "https://www.linkedin.com/in/ada-2026" }),
     })));
-    expect(await screen.findByRole("status")).toHaveTextContent("Kulüp bilgilerin kaydedildi.");
+    expect(await screen.findByRole("status")).toHaveTextContent("Kaydedildi.");
   });
 
   it("reports a refused YTÜ field as a banner since the field has no input", async () => {
@@ -278,7 +278,7 @@ describe("ClubProfileEditor picture", () => {
   it("shows the current picture with replace and remove actions", () => {
     renderEditor();
 
-    expect(screen.getByRole("img", { name: "Mevcut profil fotoğrafın" })).toHaveAttribute("src", profile.profilePictureUrl!);
+    expect(screen.getByRole("img", { name: "Profil fotoğrafı" })).toHaveAttribute("src", profile.profilePictureUrl!);
     expect(screen.getByText("Fotoğraf yüklü")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fotoğrafı değiştir" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fotoğrafı kaldır" })).toBeInTheDocument();
@@ -288,7 +288,7 @@ describe("ClubProfileEditor picture", () => {
   it("falls back to the empty avatar when the browser cannot load the picture, keeping the remove action", () => {
     renderEditor();
 
-    fireEvent.error(screen.getByRole("img", { name: "Mevcut profil fotoğrafın" }));
+    fireEvent.error(screen.getByRole("img", { name: "Profil fotoğrafı" }));
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText("Fotoğraf yüklü")).toBeInTheDocument();
@@ -299,7 +299,7 @@ describe("ClubProfileEditor picture", () => {
     renderEditor({ ...profile, profilePictureUrl: null });
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.getByText("Henüz fotoğraf yok")).toBeInTheDocument();
+    expect(screen.getByText("Fotoğraf yok")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fotoğraf seç" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fotoğrafı kaldır" })).not.toBeInTheDocument();
   });
@@ -309,12 +309,12 @@ describe("ClubProfileEditor picture", () => {
     renderEditor();
 
     fireEvent.change(fileInput(), { target: { files: [pictureFile("vector.svg", "image/svg+xml")] } });
-    expect(screen.getByRole("alert")).toHaveTextContent("Bu dosya türü desteklenmiyor");
+    expect(screen.getByRole("alert")).toHaveTextContent("PNG, JPEG ya da WebP seç.");
     expect(screen.queryByRole("button", { name: "Fotoğrafı yükle" })).not.toBeInTheDocument();
 
     const oversize = new File([new Uint8Array(CLUB_PROFILE_PICTURE_MAX_BYTES + 1)], "big.png", { type: "image/png" });
     fireEvent.change(fileInput(), { target: { files: [oversize] } });
-    expect(screen.getByRole("alert")).toHaveTextContent("5 MB sınırını aşıyor");
+    expect(screen.getByRole("alert")).toHaveTextContent("5 MB’den büyük");
     expect(screen.queryByRole("button", { name: "Fotoğrafı yükle" })).not.toBeInTheDocument();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
@@ -327,8 +327,8 @@ describe("ClubProfileEditor picture", () => {
 
     fireEvent.change(fileInput(), { target: { files: [pictureFile()] } });
 
-    expect(screen.getByRole("img", { name: "Seçtiğin fotoğrafın önizlemesi" })).toHaveAttribute("src", "blob:preview-url");
-    expect(screen.getByText("Önizleme, henüz yüklenmedi")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Yeni fotoğraf önizlemesi" })).toHaveAttribute("src", "blob:preview-url");
+    expect(screen.getByText("Yüklenmedi")).toBeInTheDocument();
     expect(screen.getByText(/me\.png/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fotoğrafı kaldır" })).not.toBeInTheDocument();
     expect(request).not.toHaveBeenCalled();
@@ -348,8 +348,8 @@ describe("ClubProfileEditor picture", () => {
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(pngBytes);
 
     const feedback = await screen.findByRole("status");
-    expect(feedback).toHaveTextContent("Profil fotoğrafın güncellendi.");
-    expect(screen.getByRole("img", { name: "Mevcut profil fotoğrafın" })).toHaveAttribute("src", uploaded.profilePictureUrl);
+    expect(feedback).toHaveTextContent("Fotoğraf güncellendi.");
+    expect(screen.getByRole("img", { name: "Profil fotoğrafı" })).toHaveAttribute("src", uploaded.profilePictureUrl);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-url");
     expect(screen.getByRole("button", { name: "Fotoğrafı değiştir" })).toBeInTheDocument();
   });
@@ -359,7 +359,7 @@ describe("ClubProfileEditor picture", () => {
     fireEvent.change(fileInput(), { target: { files: [pictureFile()] } });
     fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
 
-    expect(screen.getByRole("img", { name: "Mevcut profil fotoğrafın" })).toHaveAttribute("src", profile.profilePictureUrl!);
+    expect(screen.getByRole("img", { name: "Profil fotoğrafı" })).toHaveAttribute("src", profile.profilePictureUrl!);
     expect(screen.queryByRole("button", { name: "Fotoğrafı yükle" })).not.toBeInTheDocument();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview-url");
   });
@@ -385,7 +385,7 @@ describe("ClubProfileEditor picture", () => {
     const trigger = screen.getByRole("button", { name: "Fotoğrafı kaldır" });
     trigger.focus();
     fireEvent.click(trigger);
-    const dialog = screen.getByRole("alertdialog", { name: "Profil fotoğrafını kaldır" });
+    const dialog = screen.getByRole("alertdialog", { name: "Fotoğraf kaldırılsın mı?" });
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toHaveFocus());
     expect(request).not.toHaveBeenCalled();
 
@@ -403,7 +403,7 @@ describe("ClubProfileEditor picture", () => {
     try {
       fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Fotoğrafı kaldır" }));
       act(() => vi.advanceTimersByTime(25_000));
-      expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür.");
+      expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonuç gelince burada görünür.");
     } finally {
       vi.useRealTimers();
     }
@@ -414,7 +414,7 @@ describe("ClubProfileEditor picture", () => {
     renderEditor();
 
     fireEvent.click(screen.getByRole("button", { name: "Fotoğrafı kaldır" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Profil fotoğrafını kaldır" });
+    const dialog = screen.getByRole("alertdialog", { name: "Fotoğraf kaldırılsın mı?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Fotoğrafı kaldır" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith("/api/account/club-profile/picture", expect.objectContaining({
@@ -422,17 +422,17 @@ describe("ClubProfileEditor picture", () => {
       headers: { "x-csrf-token": "session-bound-csrf" },
     })));
     const feedback = await screen.findByRole("status");
-    expect(feedback).toHaveTextContent("Profil fotoğrafın kaldırıldı.");
+    expect(feedback).toHaveTextContent("Fotoğraf kaldırıldı.");
     await waitFor(() => expect(feedback).toHaveFocus());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.getByText("Henüz fotoğraf yok")).toBeInTheDocument();
+    expect(screen.getByText("Fotoğraf yok")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fotoğrafı kaldır" })).not.toBeInTheDocument();
   });
 
   it("keeps the picture and reports the problem when the removal fails", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(problem({
-      title: "Kulüp profiline şu anda ulaşılamıyor",
+      title: "Kulüp profili yüklenemedi",
       detail: "Core hizmeti yanıt vermedi.",
     }, 503));
     renderEditor();
@@ -440,9 +440,9 @@ describe("ClubProfileEditor picture", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fotoğrafı kaldır" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Fotoğrafı kaldır" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Kulüp profiline şu anda ulaşılamıyor");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Kulüp profili yüklenemedi");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("img", { name: "Mevcut profil fotoğrafın" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Profil fotoğrafı" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Fotoğrafı kaldır" })).toHaveFocus());
   });
 });

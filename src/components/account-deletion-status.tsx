@@ -173,20 +173,20 @@ export function AccountDeletionStatus() {
 
   let page: Omit<TaskPageProps, "align" | "className" | "children"> & { body?: TaskPageProps["children"] };
   if (view.kind === "loading") {
-    page = { title: "Silme isteğinin durumu alınıyor", loading: true };
+    page = { title: "Durum yükleniyor", loading: true };
   } else if (view.kind === "missing") {
     page = {
       icon: ShieldCheck,
       tone: "brand",
       title: "Silme isteği bulunamadı",
-      description: "Bu tarayıcıda geçerli bir silme isteği yok veya durum bağlantısının süresi dolmuş.",
+      description: "Bu tarayıcıda silme isteği yok ya da bağlantının süresi doldu.",
     };
   } else if (view.kind === "unknown") {
     page = {
       icon: AlertTriangle,
       tone: "warning",
-      title: "Durum doğrulanamadı",
-      description: "Silme isteğin işleme alınmış olabilir. Durumu yeniden kontrol edebilir ya da yeniden giriş yapabilirsin.",
+      title: "Durum yüklenemedi",
+      description: "Silme isteğin işleme alınmış olabilir.",
       actions: (
         <>
           {recheckButton}
@@ -200,8 +200,8 @@ export function AccountDeletionStatus() {
     page = {
       icon: AlertTriangle,
       tone: "warning",
-      title: "Durum alınamadı",
-      description: "Silme isteğin değişmedi. Kısa bir süre sonra yeniden kontrol edebilirsin.",
+      title: "Durum yüklenemedi",
+      description: "Biraz sonra yeniden kontrol et.",
       actions: recheckButton,
     };
   } else {
@@ -231,7 +231,7 @@ export function AccountDeletionStatus() {
       actions: status === "manual_intervention" && !awaitingManualStep ? (
         <Button aria-busy={retrying} disabled={retrying} onClick={() => void retry()} size="lg" type="button" variant="outline">
           <RefreshCw aria-hidden="true" />
-          {retrying ? "Yeniden deneniyor…" : "İşlemi yeniden dene"}
+          {retrying ? "Yeniden deneniyor…" : "Yeniden dene"}
         </Button>
       ) : undefined,
     };

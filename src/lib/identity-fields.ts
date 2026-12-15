@@ -73,7 +73,7 @@ export function personNameMessage(field: PersonNameField, reason: PersonNameReas
     case "too_long":
       return `${label} en fazla ${MAX_PERSON_NAME_LENGTH} karakter olabilir.`;
     case "invisible_characters":
-      return `${label} görünmez, biçimlendirme ya da kontrol karakteri içeremez.`;
+      return `${label} geçersiz karakter içeriyor.`;
     case "prohibited_characters":
       return `${label} şu karakterleri içeremez: < > & " $ % ! # ? § ; * ~ / \\ | ^ = [ ] { } ( ) \``;
   }

@@ -25,8 +25,8 @@ test("keeps every deletion endpoint inert while account erasure is off", async (
     const page = await api.get("/delete-account");
     expect(page.status()).toBe(200);
     const html = await page.text();
-    expect(html).toContain("Silme akışı henüz etkin değil");
-    expect(html).not.toContain("Hesabımı silmek istiyorum");
+    expect(html).toContain("Hesap silme henüz açık değil");
+    expect(html).not.toContain("Devam et");
     expect(html).not.toContain("Onay metni");
 
     for (const path of [

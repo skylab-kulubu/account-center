@@ -292,7 +292,7 @@ describe("AccountShell app launcher", () => {
   const APP = {
     admin: { id: "admin", name: "Yönetim", description: "Üyeler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" },
     mail: { id: "mail", name: "Mail", description: "Kulüp e-postası", icon: "mail", url: "https://mail.yildizskylab.com" },
-    account: { id: "account", name: "Hesap merkezi", description: "Profil, giriş ve güvenlik", icon: "circle-user", url: "https://my.yildizskylab.com" },
+    account: { id: "account", name: "Hesap Merkezi", description: "Profil, giriş ve güvenlik", icon: "circle-user", url: "https://my.yildizskylab.com" },
   };
 
   beforeEach(() => {
@@ -342,7 +342,7 @@ describe("AccountShell app launcher", () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       "YönetimÜyeler ve etkinlikler",
       "MailKulüp e-postası",
-      "Hesap merkezi (şu an)Profil, giriş ve güvenlik",
+      "Hesap Merkezi (şu an)Profil, giriş ve güvenlik",
     ]);
     expect(rows[0]).toHaveAttribute("href", "https://admin.yildizskylab.com");
     expect(rows[1]).toHaveAttribute("href", "https://mail.yildizskylab.com");

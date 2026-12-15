@@ -12,9 +12,9 @@ const PROBLEM_BASE = "https://my.yildizskylab.com/problems/";
 /** `SKYNOTIFY_API_URL` is unset in this environment. */
 export const inboxDisabledProblem: InboxProblem = {
   type: `${PROBLEM_BASE}inbox-disabled`,
-  title: "Bildirimler bu ortamda kapalı",
+  title: "Bildirimler kullanılamıyor",
   status: 503,
-  detail: "Bu ortamda Notify bağlantısı tanımlı değil; bildirimler burada görünmez.",
+  detail: "Bildirimler burada görünmez.",
   code: "inbox_disabled",
 };
 
@@ -22,9 +22,9 @@ export function toInboxProblem(error: unknown): InboxProblem {
   if (error instanceof InboxInputError) {
     return {
       type: `${PROBLEM_BASE}inbox-invalid`,
-      title: "İstek okunamadı",
+      title: "Bildirimler güncellenemedi",
       status: 400,
-      detail: "İstek beklenen biçimde değil. Sayfayı yenileyip yeniden dene.",
+      detail: "Sayfayı yenile.",
     };
   }
   if (!(error instanceof SkyNotifyInboxError)) return toAccountProblem(error);
@@ -32,53 +32,53 @@ export function toInboxProblem(error: unknown): InboxProblem {
     case "unauthorized":
       return {
         type: `${PROBLEM_BASE}inbox-reauthentication`,
-        title: "Bildirimler için yeniden giriş yapman gerekiyor",
+        title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun Notify erişimi doğrulanamadı. Yeniden giriş yapmak sorunu genellikle çözer.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
       return {
         type: `${PROBLEM_BASE}inbox-forbidden`,
         title: "Bildirimler bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Notify bu hesabın bildirimlerini göstermedi; hesabın silinmeye alınmış olabilir.",
+        detail: "Sorun sürerse yönetim ekibine yaz.",
       };
     case "not_found":
       return {
         type: `${PROBLEM_BASE}inbox-item-not-found`,
         title: "Bildirim bulunamadı",
         status: 404,
-        detail: "Bildirim silinmiş ya da süresi dolmuş olabilir. Sayfayı yenile.",
+        detail: "Sayfayı yenile.",
       };
     case "not_enabled":
       return {
         type: `${PROBLEM_BASE}inbox-not-enabled`,
         title: "Bildirimler henüz açık değil",
         status: 503,
-        detail: "Bildirimler açıldığında burada görünür.",
+        detail: "Açılınca burada görünür.",
         code: "inbox_not_enabled",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}inbox-contract`,
-        title: "Bildirimler: beklenmeyen yanıt",
+        title: "Bildirimler yüklenemedi",
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "rejected":
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}inbox-rejected`,
-        title: "Notify isteği kabul etmedi",
+        title: "Bildirimler güncellenemedi",
         status: 400,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}inbox-unavailable`,
-        title: "Bildirimlere şu anda ulaşılamıyor",
+        title: "Bildirimler yüklenemedi",
         status: 503,
-        detail: "Notify yanıt vermedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }

@@ -94,7 +94,7 @@ describe("SkyPassWalletCard", () => {
     renderCard(true);
 
     expect(screen.queryByRole("button", { name: "Google Cüzdana ekle" })).not.toBeInTheDocument();
-    expect(screen.getByText("Google Cüzdan iPhone’da yok; Apple Cüzdan desteği daha sonra gelecek.")).toBeInTheDocument();
+    expect(screen.getByText("Google Cüzdan iPhone’da yok.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Cüzdandan kaldır/ })).toBeInTheDocument();
   });
 
@@ -153,7 +153,7 @@ describe("SkyPassWalletCard", () => {
     const condensed = addButton().querySelector("source");
     expect(condensed).toHaveAttribute("srcset", "/google-wallet/tr_add_to_google_wallet_badge.svg");
     expect(condensed).toHaveAttribute("media", "(max-width: 359px)");
-    expect(screen.getByText("Pas yok")).toBeInTheDocument();
+    expect(screen.getByText("Yok")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cüzdandan kaldır/ })).not.toBeInTheDocument();
   });
 
@@ -174,7 +174,7 @@ describe("SkyPassWalletCard", () => {
       headers: { "x-csrf-token": "session-bound-csrf" },
     }));
     expect(await screen.findByText(/Google Cüzdan yeni sekmede açıldı/)).toBeInTheDocument();
-    expect(screen.getByText("Pas etkin")).toBeInTheDocument();
+    expect(screen.getByText("Etkin")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Cüzdandan kaldır/ })).toBeInTheDocument();
     expect(document.body.innerHTML).not.toContain("gp/v/save");
     expect(storageWrites).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe("SkyPassWalletCard", () => {
 
     fireEvent.click(addButton());
 
-    expect(await screen.findByText(/Google Cüzdan sekmesi kapatıldı/)).toBeInTheDocument();
+    expect(await screen.findByText(/Google Cüzdan sekmesi kapandı/)).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
     expect(tab.location.replace).not.toHaveBeenCalled();
     await waitFor(() => expect(addButton()).toHaveFocus());
@@ -231,15 +231,15 @@ describe("SkyPassWalletCard", () => {
 
     fireEvent.click(addButton());
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Google Cüzdan: beklenmeyen yanıt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Google Cüzdan açılamadı");
     expect(tab.close).toHaveBeenCalled();
     expect(tab.location.replace).not.toHaveBeenCalled();
-    expect(screen.getByText("Pas yok")).toBeInTheDocument();
+    expect(screen.getByText("Yok")).toBeInTheDocument();
   });
 
   it.each([
     [409, { title: "Pas hazırlanırken sona erdi", detail: "Bağlantı verilmedi.", code: "skypass_wallet_pass_ended" }, /Pas hazırlanırken sona erdi/],
-    [429, { title: "Çok fazla deneme", detail: "Biraz bekle.", code: "skypass_wallet_rate_limited", retryAfterSeconds: 42 }, /Yaklaşık 42 saniye sonra/],
+    [429, { title: "Çok fazla deneme", detail: "Biraz bekle.", code: "skypass_wallet_rate_limited", retryAfterSeconds: 42 }, /42 saniye sonra yeniden dene/],
     [502, { title: "Google Cüzdan yanıt vermedi", detail: "Biraz sonra yeniden dene.", code: "skypass_google_wallet_unavailable" }, /Google Cüzdan yanıt vermedi/],
   ])("closes the pending tab and explains a %i", async (status, body, text) => {
     fetchMock.mockResolvedValue(problem(body, status));
@@ -260,7 +260,7 @@ describe("SkyPassWalletCard", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Google Cüzdan şu anda kullanılamıyor");
     expect(screen.queryByRole("button", { name: "Google Cüzdana ekle" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Google Cüzdan şu anda kapalı/)).toBeInTheDocument();
+    expect(screen.getByText("Google Cüzdan şu anda kullanılamıyor.")).toBeInTheDocument();
   });
 
   it("offers a new login on 401 and reports a network failure", async () => {
@@ -289,7 +289,7 @@ describe("SkyPassWalletCard", () => {
       method: "DELETE",
       headers: { "x-csrf-token": "session-bound-csrf" },
     }));
-    expect(screen.getByText("Pas yok")).toBeInTheDocument();
+    expect(screen.getByText("Yok")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(openMock).not.toHaveBeenCalled();
   });
@@ -302,7 +302,7 @@ describe("SkyPassWalletCard", () => {
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pası kaldır" }));
     act(() => vi.advanceTimersByTime(25_000));
 
-    expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür.");
+    expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonuç gelince burada görünür.");
   });
 
   it("keeps the pass shown as active when the revoke fails", async () => {
@@ -312,7 +312,7 @@ describe("SkyPassWalletCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Cüzdandan kaldır/ }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pası kaldır" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Yaklaşık 20 saniye sonra/);
-    expect(screen.getByText("Pas etkin")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/20 saniye sonra yeniden dene/);
+    expect(screen.getByText("Etkin")).toBeInTheDocument();
   });
 });

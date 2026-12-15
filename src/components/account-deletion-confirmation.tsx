@@ -30,10 +30,10 @@ export type AccountDeletionError =
 type Step = "intent" | "confirm";
 
 const copy = {
-  sudoCancelled: "Kimlik doğrulaman tamamlanmadı. Hesabında hiçbir değişiklik yapılmadı.",
-  spiTokenRequired: "Doğrulaman tamamlandı ama hesap silme için ek doğrulama gerekiyor. Hesabında hiçbir değişiklik yapılmadı; yeniden dene.",
-  unavailable: "Hesap silme işlemi şu anda başlatılamıyor. Hesabında hiçbir değişiklik yapılmadı; kısa bir süre sonra yeniden dene.",
-  sessionEnded: "Oturumun sona ermiş görünüyor. Sayfayı yenileyip yeniden dene.",
+  sudoCancelled: "Kimliğin doğrulanmadı; hesabında değişiklik yapılmadı.",
+  spiTokenRequired: "Kimliğini bir kez daha doğrulaman gerekiyor. Yeniden dene.",
+  unavailable: "Hesap silme şu anda başlatılamıyor; hesabında değişiklik yapılmadı. Biraz sonra yeniden dene.",
+  sessionEnded: "Oturumunun süresi doldu. Sayfayı yenile.",
 } as const;
 
 /**
@@ -48,10 +48,10 @@ const limits = [
 ] as const;
 
 const errorFeedback: Record<AccountDeletionError, string> = {
-  proof_expired: "Doğrulama süren doldu veya silme onayın geçersizdi. Devam etmek için kimliğini yeniden doğrula.",
+  proof_expired: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
   deletion_unavailable: copy.unavailable,
-  sudo_required: "Kimlik doğrulaman geçerliliğini yitirdi. Devam etmek için kimliğini yeniden doğrula.",
-  sudo_rejected: "Silme isteğin için kimlik doğrulaman kabul edilmedi ya da süresi doldu. Hesabında hiçbir değişiklik yapılmadı. Devam etmek için kimliğini yeniden doğrula.",
+  sudo_required: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
+  sudo_rejected: "Kimliğin doğrulanamadı; hesabında değişiklik yapılmadı. Yeniden dene.",
 };
 
 /**
@@ -140,8 +140,7 @@ export function AccountDeletionConfirmation({
       <>
         {feedbackNote}
         <div className="deletion-step" data-tone="muted">
-          <strong>Silme akışı henüz etkin değil</strong>
-          <span>Hazırlıklar bitince buradan başlatabileceksin.</span>
+          <strong>Hesap silme henüz açık değil</strong>
         </div>
       </>
     );
@@ -156,12 +155,8 @@ export function AccountDeletionConfirmation({
             <LockKeyhole size={18} />
           </span>
           <div>
-            <strong>Önce silmek istediğini onayla</strong>
-            <p>
-              Devam ettiğinde kim olduğunu parolan, passkey&apos;in ya da doğrulama kodunla
-              kanıtlaman istenir; ardından onay metnini yazarsın. Bu adımların hepsi
-              tamamlanmadan hesabında hiçbir değişiklik yapılmaz.
-            </p>
+            <strong>Kimliğini doğrula</strong>
+            <p>Sonra onay metnini yazıp hesabını silersin.</p>
             <Button
               aria-busy={pending}
               disabled={pending}
@@ -170,7 +165,7 @@ export function AccountDeletionConfirmation({
               size="lg"
               variant="solid"
             >
-              Hesabımı silmek istiyorum
+              Devam et
             </Button>
           </div>
         </div>
@@ -188,7 +183,7 @@ export function AccountDeletionConfirmation({
         <div>
           <strong>Son onay</strong>
           <p>
-            Bu işlem geri alınamaz. Devam etmek için aşağıdaki alana büyük harflerle
+            Bu işlem geri alınamaz. Onaylamak için
             {" "}<b>{CONFIRMATION}</b> yaz.
           </p>
           <ul className="deletion-step__limits">
@@ -212,11 +207,11 @@ export function AccountDeletionConfirmation({
               size="lg"
               variant="destructive"
             >
-              Hesabımı kalıcı olarak sil
+              Hesabı sil
             </Button>
           </form>
           <Notice className="mt-4" icon={Clock3} tone="info">
-            Kimlik doğrulaman kısa süre geçerlidir. Süre dolarsa bu adımı yeniden başlatman gerekir.
+            Doğrulaman kısa süre geçerli; süre dolarsa baştan başla.
           </Notice>
         </div>
       </div>

@@ -217,13 +217,13 @@ test("password change stays on my.: sudo dialog, 428 retry, policy rejection, th
   const form = page.getByRole("form", { name: "Parolayı değiştir" });
   await expect(form).toBeVisible();
   await expect(form.getByLabel("Yeni parola", { exact: true })).toBeFocused();
-  await expect(form.getByRole("checkbox", { name: /Diğer cihazlardaki oturumları kapat/ })).toBeChecked();
+  await expect(form.getByRole("checkbox", { name: /Diğer cihazlarda çıkış yap/ })).toBeChecked();
   await form.getByLabel("Yeni parola", { exact: true }).fill("short-one");
   await form.getByLabel("Yeni parola (tekrar)").fill("short-on");
-  await expect(form.getByText("Parolalar birbiriyle aynı değil.")).toBeVisible();
-  await expect(form.getByRole("button", { name: "Parolayı kaydet" })).toBeDisabled();
+  await expect(form.getByText("Parolalar eşleşmiyor.")).toBeVisible();
+  await expect(form.getByRole("button", { name: "Kaydet", exact: true })).toBeDisabled();
   await form.getByLabel("Yeni parola (tekrar)").fill("short-one");
-  await form.getByRole("button", { name: "Parolayı kaydet" }).click();
+  await form.getByRole("button", { name: "Kaydet", exact: true }).click();
   // 428 → the dialog opens again (the local memory is dropped) → the same body is retried → policy rejection.
   await completeSudoDialog(page);
   await expect(form.getByRole("alert")).toContainText("Geçersiz Şifre: En az 12 karakter uzunluğunda olmalı.");
@@ -233,11 +233,11 @@ test("password change stays on my.: sudo dialog, 428 retry, policy rejection, th
 
   await form.getByLabel("Yeni parola", { exact: true }).fill(newPassword);
   await form.getByLabel("Yeni parola (tekrar)").fill(newPassword);
-  await form.getByRole("checkbox", { name: /Diğer cihazlardaki oturumları kapat/ }).uncheck();
-  await form.getByRole("button", { name: "Parolayı kaydet" }).click();
-  const notice = page.getByRole("status").filter({ hasText: "İşlem tamamlandı" });
-  await expect(notice).toContainText("Parolan değiştirildi.");
-  await expect(notice).not.toContainText("Diğer cihazlardaki oturumlar kapatıldı.");
+  await form.getByRole("checkbox", { name: /Diğer cihazlarda çıkış yap/ }).uncheck();
+  await form.getByRole("button", { name: "Kaydet", exact: true }).click();
+  const notice = page.getByRole("status").filter({ hasText: "Parola değiştirildi." });
+  await expect(notice).toBeVisible();
+  await expect(notice).not.toContainText("Diğer cihazlarda çıkış yapıldı.");
   await expect(notice).toBeFocused();
   await expect(form).toBeHidden();
 
@@ -310,7 +310,7 @@ test("verification app setup draws the QR on the page and accepts an RFC 6238 co
   });
 
   await gotoSecurity(page);
-  await expect(page.getByText("Tanımlı bir doğrulama uygulaması yok.")).toBeVisible();
+  await expect(page.getByText("Doğrulama uygulaması yok", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Doğrulama uygulaması ekle" }).click();
   await completeSudoDialog(page);
 
@@ -334,7 +334,7 @@ test("verification app setup draws the QR on the page and accepts an RFC 6238 co
 
   await code.fill(totp(base32Decode(shownSecret), currentStep()));
   await page.getByRole("button", { name: "Doğrula ve ekle" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "İşlem tamamlandı" })).toContainText("Doğrulama uygulaması eklendi.");
+  await expect(page.getByRole("status").filter({ hasText: "Doğrulama uygulaması eklendi." })).toBeVisible();
   await expect(page.getByText("Telefon", { exact: true })).toBeVisible();
   await expect(qr).toBeHidden();
 
@@ -459,11 +459,11 @@ test("passkey registration converts the relayed options for navigator.credential
   await expect(page.getByRole("main")).toHaveCount(0);
   await dialog.getByLabel("Passkey adı").fill("MacBook");
   await dialog.getByRole("button", { name: "Passkey oluştur" }).click();
-  await expect(dialog.getByText("Aynı adda bir passkey zaten var. Başka bir ad seç.")).toBeVisible();
+  await expect(dialog.getByText("Bu adda bir passkey var; başka bir ad seç.")).toBeVisible();
   await dialog.getByLabel("Passkey adı").fill("iPhone");
   await dialog.getByRole("button", { name: "Passkey oluştur" }).click();
   await completeSudoDialog(page);
-  await expect(page.getByRole("status").filter({ hasText: "İşlem tamamlandı" })).toContainText("Passkey eklendi.");
+  await expect(page.getByRole("status").filter({ hasText: "Passkey eklendi." })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("iPhone", { exact: true })).toBeVisible();
 
@@ -569,17 +569,17 @@ test("removing credentials confirms first, warns about the last passkey without 
   await totpDialog.getByRole("button", { name: "Kaldır" }).click();
   // The first mutation needs a proof: the real dialog opens with the verification-code tab.
   await completeSudoDialog(page, "totp");
-  await expect(page.getByRole("status").filter({ hasText: "İşlem tamamlandı" })).toContainText("Doğrulama uygulaması kaldırıldı.");
-  await expect(page.getByText("Tanımlı bir doğrulama uygulaması yok.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Doğrulama uygulaması kaldırıldı." })).toBeVisible();
+  await expect(page.getByText("Doğrulama uygulaması yok", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "MacBook — Kaldır" }).click();
   const passkeyDialog = page.getByRole("dialog", { name: "Passkey kaldırılsın mı?" });
-  await expect(passkeyDialog.getByRole("note")).toContainText("Bu, hesabındaki son passkey.");
+  await expect(passkeyDialog.getByRole("note")).toContainText("Bu son passkey’in ve parolan yok");
   await expect(passkeyDialog.getByRole("button", { name: "Kaldır" })).toBeEnabled();
   await passkeyDialog.getByRole("button", { name: "Kaldır" }).click();
   await expect(page.getByRole("dialog", { name: "Kimliğini doğrula" })).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "İşlem tamamlandı" })).toContainText("Passkey kaldırıldı.");
-  await expect(page.getByText("Kayıtlı bir passkey yok.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Passkey kaldırıldı." })).toBeVisible();
+  await expect(page.getByText("Passkey yok", { exact: true })).toBeVisible();
 
   expect(challenged).toBe(1);
   expect(deletions.map(({ path }) => path)).toEqual([

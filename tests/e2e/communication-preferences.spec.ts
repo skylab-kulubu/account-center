@@ -84,8 +84,8 @@ test("the preferences screen writes each switch to core under its own category",
   try {
     await page.goto("/communication-preferences");
     await expect(page.getByRole("heading", { level: 1, name: "İletişim tercihleri" })).toBeVisible();
-    await expect(page.getByText(/Postalar birincil adresine gider/)).toBeVisible();
-    const table = page.getByRole("table", { name: "Duyuru ve haber postası tercihlerin, kaynak kaynak" });
+    await expect(page.getByText(/E-postalar birincil adresine gider/)).toBeVisible();
+    const table = page.getByRole("table", { name: "Duyuru ve haber e-postası tercihleri" });
     await expect(table).toBeVisible();
     const back = page.getByRole("switch", { name: "BACK · Duyurular" });
     await expect(back).toBeChecked();
@@ -112,14 +112,14 @@ test("the preferences screen writes each switch to core under its own category",
     });
 
     await test.step("the master switch closes everything and gives every choice back", async () => {
-      const master = page.getByRole("switch", { name: "Duyuru ve haber postaları" });
-      await expect(master).toHaveAccessibleDescription(/^Açık:/);
+      const master = page.getByRole("switch", { name: "Duyuru ve haber e-postaları" });
+      await expect(master).toHaveAccessibleDescription("Aşağıda açık olan kaynaklardan gelir.");
       await savePreference(page, () => master.click());
-      await expect(page.getByText(/Ana anahtar kapalı/)).toBeVisible();
-      await expect(master).toHaveAccessibleDescription("Kapalı: hiçbir duyuru ve haber postası gelmez.");
-      await expect(page.getByRole("status").filter({ hasText: "Duyuru ve haber postaları kapatıldı." })).toBeVisible();
+      await expect(page.getByText(/Tümü kapalı/)).toBeVisible();
+      await expect(master).toHaveAccessibleDescription("Hiçbir duyuru ve haber e-postası gelmez.");
+      await expect(page.getByRole("status").filter({ hasText: "Duyuru ve haber e-postaları kapatıldı." })).toBeVisible();
       await savePreference(page, () => master.click());
-      await expect(page.getByText(/Ana anahtar kapalı/)).toHaveCount(0);
+      await expect(page.getByText(/Tümü kapalı/)).toHaveCount(0);
       await page.reload();
       await expect(page.getByRole("switch", { name: "BACK · Duyurular" })).not.toBeChecked();
       await expect(page.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();
@@ -160,7 +160,7 @@ test("a mail's link opens the screen on its row, through the root address core l
   await page.goto(`/?kanal=email&kategori=team%3A${teams.airlab}%3Aduyuru`);
 
   await expect(page).toHaveURL(`${baseUrl}/communication-preferences?kanal=email&kategori=team%3A${teams.airlab}%3Aduyuru`);
-  await expect(page.getByText("“AIRLAB · Duyurular” satırı aşağıda vurgulandı.", { exact: false })).toBeVisible();
+  await expect(page.getByText("“AIRLAB · Duyurular” aşağıda vurgulandı.", { exact: false })).toBeVisible();
   await expect(page.locator("tr[data-focused]")).toContainText("AIRLAB");
 });
 
@@ -176,7 +176,7 @@ test("the screen says the preferences are not on yet while core has no key", asy
 
     await page.goto("/communication-preferences");
 
-    await expect(page.getByText("İletişim tercihleri şu an kullanılamıyor")).toBeVisible();
+    await expect(page.getByText("İletişim tercihleri henüz açık değil")).toBeVisible();
     // Only the promotional box is left: it is core's consent record, not the preferences.
     await expect(page.getByRole("switch")).toHaveCount(1);
     await expect(page.getByRole("switch", { name: promotionalBox })).toBeVisible();
@@ -244,7 +244,7 @@ test("the promotional box is left out while core records no consents", async ({ 
 
     await page.goto("/communication-preferences");
 
-    await expect(page.getByRole("table", { name: "Duyuru ve haber postası tercihlerin, kaynak kaynak" })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Duyuru ve haber e-postası tercihleri" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tanıtım içerikleri" })).toHaveCount(0);
     await expect(page.getByRole("switch", { name: promotionalBox })).toHaveCount(0);
   } finally {

@@ -67,7 +67,7 @@ const permissionsFixture: PermissionsPageData = {
       { path: "/UYELER/ARGE/WEBLAB", name: "WebLab", role: "leader", roleLabel: "Lider", publicListing: true, doorScan: true },
       { path: "/UYELER/GECEKODU", name: "GECEKODU", role: "member", roleLabel: "Üye", publicListing: false, doorScan: false },
     ],
-    privileges: [{ kind: "board", label: "Yönetim Kurulu", description: "Yönetim Kurulu üyesi olarak kulüp kaynaklarını ekip sınırı olmadan yönetebilirsin." }],
+    privileges: [{ kind: "board", label: "Yönetim Kurulu", description: "Kulüp kaynaklarını ekip sınırı olmadan yönetebilirsin." }],
     applications: [
       {
         clientId: "core",
@@ -173,9 +173,9 @@ describe("Account REST-backed pages", () => {
       String(input) === "/api/account/email/delivery" ? { undeliverable: ["personal"] } : { primaryEmailNudge: null },
     ), { status: 200, headers: { "content-type": "application/json" } }));
     render(await OverviewPage());
-    const link = await screen.findByRole("link", { name: "Bir e-posta adresine posta ulaşmıyor." });
+    const link = await screen.findByRole("link", { name: "Adreslerinden birine e-posta ulaşmıyor." });
     expect(link).toHaveAttribute("href", "/email");
-    expect(link.closest("p")).toHaveTextContent(/^Bir e-posta adresine posta ulaşmıyor\.$/);
+    expect(link.closest("p")).toHaveTextContent(/^Adreslerinden birine e-posta ulaşmıyor\.$/);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledWith("/api/account/email/delivery", { cache: "no-store", credentials: "same-origin" });
   });
@@ -189,7 +189,7 @@ describe("Account REST-backed pages", () => {
     render(await OverviewPage());
     expect(await screen.findByRole("heading", { level: 1, name: "Ada Lovelace" })).toBeInTheDocument();
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith("/api/account/email/delivery", expect.anything()));
-    expect(screen.queryByText("Bir e-posta adresine posta ulaşmıyor.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Adreslerinden birine e-posta ulaşmıyor.")).not.toBeInTheDocument();
   });
 
   it("leads from the overview to every section and the pages people look for most", async () => {
@@ -268,9 +268,9 @@ describe("Account REST-backed pages", () => {
       ok: false,
       problem: {
         type: "https://my.yildizskylab.com/problems/identity-unavailable",
-        title: "Kimlik hizmetine şu anda ulaşılamıyor",
+        title: "Hesap bilgileri yüklenemedi",
         status: 503,
-        detail: "Hesap bilgilerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
       },
     } as unknown as typeof overview;
     try {
@@ -280,7 +280,7 @@ describe("Account REST-backed pages", () => {
       expect(titles).toHaveLength(1);
       expect(titles[0]).toHaveTextContent("Hesap Merkezi");
       expect(titles[0]!.closest("header")).toHaveAttribute("data-wide", "screen-reader");
-      expect(screen.getByText("Kimlik hizmetine şu anda ulaşılamıyor")).toBeInTheDocument();
+      expect(screen.getByText("Hesap bilgileri yüklenemedi")).toBeInTheDocument();
       const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
       expect(within(list).getByRole("link", { name: "Parola ve güvenlik" })).toHaveAttribute("href", "/security");
     } finally {
@@ -311,7 +311,7 @@ describe("Account REST-backed pages", () => {
     render(await PermissionsPage());
 
     expect(screen.getByRole("heading", { level: 1, name: "Yetkiler" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Takımlarım" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ekiplerim" })).toBeInTheDocument();
     expect(screen.getByText("WebLab")).toBeInTheDocument();
     expect(screen.getByText("Lider")).toBeInTheDocument();
     expect(screen.getByText("Ekip kapı taraması açık")).toBeInTheDocument();
@@ -346,9 +346,9 @@ describe("Account REST-backed pages", () => {
       ...permissionsFixture,
       teamsProblem: {
         type: "https://my.yildizskylab.com/problems/identity-unavailable",
-        title: "Kimlik hizmetine şu anda ulaşılamıyor",
+        title: "Hesap bilgileri yüklenemedi",
         status: 503,
-        detail: "Hesap bilgilerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
       },
       value: {
         ...permissionsFixture.value,
@@ -361,10 +361,10 @@ describe("Account REST-backed pages", () => {
     render(await PermissionsPage());
 
     const banner = screen.getByRole("status");
-    expect(banner).toHaveTextContent("Kimlik hizmetine şu anda ulaşılamıyor");
+    expect(banner).toHaveTextContent("Hesap bilgileri yüklenemedi");
     expect(banner).toHaveTextContent(/Uygulama yetkilerin aşağıda görünmeye devam eder/);
     expect(screen.getByRole("link", { name: "Yeniden dene" })).toHaveAttribute("href", "/permissions");
-    expect(screen.queryByText("Henüz bir takımda değilsin")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ekibin yok")).not.toBeInTheDocument();
     expect(screen.getByText("Kısa bağlantı oluşturma")).toBeInTheDocument();
     expect(screen.getByText("Kullanıcı")).toBeInTheDocument();
   });
@@ -377,12 +377,12 @@ describe("Account REST-backed pages", () => {
     });
     render(await PermissionsPage());
 
-    expect(screen.getByText("Henüz bir takımda değilsin")).toBeInTheDocument();
+    expect(screen.getByText("Ekibin yok")).toBeInTheDocument();
     expect(screen.getByText("Üye")).toBeInTheDocument();
-    expect(screen.getByText("Uygulama yetkisi tanımlı değil")).toBeInTheDocument();
+    expect(screen.getByText("Uygulama yetkin yok")).toBeInTheDocument();
     // Both empty sections keep the card frame of the rows they stand in for.
-    expect(screen.getByText("Henüz bir takımda değilsin").closest(".settings-group")).not.toBeNull();
-    expect(screen.getByText("Uygulama yetkisi tanımlı değil").closest(".settings-group")).not.toBeNull();
+    expect(screen.getByText("Ekibin yok").closest(".settings-group")).not.toBeNull();
+    expect(screen.getByText("Uygulama yetkin yok").closest(".settings-group")).not.toBeNull();
     expect(screen.queryByText("Rol kodları")).not.toBeInTheDocument();
     expect(screen.getByText("Grup yolları")).not.toBeVisible();
   });
@@ -394,7 +394,7 @@ describe("Account REST-backed pages", () => {
         type: "https://my.yildizskylab.com/problems/reauthentication-required",
         title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Kimlik oturumun yenilenemedi. Güvenli biçimde devam etmek için yeniden giriş yap.",
+        detail: "Oturumunun süresi doldu.",
       },
     });
     render(await PermissionsPage());
@@ -402,7 +402,7 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Yetkiler" })).toBeInTheDocument();
     expect(screen.getByText("Yeniden giriş yapman gerekiyor")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Yeniden giriş yap" })).toHaveAttribute("href", "/login?returnTo=%2Fpermissions");
-    expect(screen.queryByText("Takımlarım")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ekiplerim")).not.toBeInTheDocument();
     expect(document.querySelector("details")).toBeNull();
   });
 });

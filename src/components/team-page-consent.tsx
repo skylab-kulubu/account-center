@@ -14,19 +14,19 @@ type Problem = { title: string; detail: string; status: number };
 
 const networkProblem: Problem = {
   title: "Bağlantı kurulamadı",
-  detail: "İsteğin sunucuya ulaşmadı; ayarın değişmedi. Yeniden dene.",
+  detail: "Ayar değişmedi. Yeniden dene.",
   status: 0,
 };
 
 const fallbackProblem: Problem = {
   title: "Ayar kaydedilemedi",
-  detail: "Ayarın değişmedi. Biraz sonra yeniden dene.",
+  detail: "Biraz sonra yeniden dene.",
   status: 500,
 };
 
 const contractProblem: Problem = {
-  title: "Ekip sayfası ayarı: beklenmeyen yanıt",
-  detail: "Sayfayı yenileyip yeniden dene.",
+  title: "Ayar kaydedilemedi",
+  detail: "Sayfayı yenile.",
   status: 502,
 };
 
@@ -118,7 +118,7 @@ export function TeamPageConsentSection({ initial, csrfToken, returnTo }: Section
         </Notice>
       ) : null}
       {state === null ? (
-        <Notice tone="warning">Ekip sayfası ayarı okunamadı. Sayfayı yenileyip yeniden dene.</Notice>
+        <Notice tone="warning">Ekip sayfası ayarı yüklenemedi. Sayfayı yenile.</Notice>
       ) : (
         <ToggleRow
           aria-describedby={descriptionId}

@@ -104,7 +104,7 @@ describe("İletişim tercihleri page", () => {
     await renderPage();
     expect(screen.getByRole("link", { name: "Yeniden giriş yap" }))
       .toHaveAttribute("href", "/login?returnTo=%2Fcommunication-preferences");
-    expect(screen.getByText(/Postalar birincil e-posta adresine gider/)).toBeInTheDocument();
+    expect(screen.getByText(/E-postalar birincil adresine gider/)).toBeInTheDocument();
   });
 
   it("keeps the mail's row in the retry and login links", async () => {
@@ -131,7 +131,7 @@ describe("İletişim tercihleri page", () => {
     await renderPage();
     expect(screen.getByRole("heading", { level: 2, name: "Tanıtım içerikleri" })).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /tanıtım içerikli e-postalar/ })).not.toBeChecked();
-    expect(screen.getByRole("link", { name: "Açık Rıza Metni" })).toHaveAttribute("href", "https://yildizskylab.com/acik-riza-metni.pdf");
+    expect(screen.getByRole("link", { name: "Açık rıza metni" })).toHaveAttribute("href", "https://yildizskylab.com/acik-riza-metni.pdf");
     cleanup();
 
     vi.mocked(loadCommunicationPreferencesPage).mockResolvedValue(pageData({ promotional: { status: "shown", value: "active" } }));
@@ -147,7 +147,7 @@ describe("İletişim tercihleri page", () => {
 
     vi.mocked(loadCommunicationPreferencesPage).mockResolvedValue(pageData({ promotional: { status: "shown", value: null } }));
     await renderPage();
-    expect(screen.getByText("Tanıtım izni okunamadı. Sayfayı yenileyip yeniden dene.")).toBeInTheDocument();
+    expect(screen.getByText("Tanıtım izni yüklenemedi. Sayfayı yenile.")).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /tanıtım/ })).toBeNull();
   });
 

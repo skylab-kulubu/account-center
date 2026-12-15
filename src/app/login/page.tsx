@@ -41,16 +41,15 @@ export default async function LoginPage({
         )}
         align="center"
         className="relative z-1 bg-transparent"
-        description="Kimliğini SKY LAB’ın güvenli giriş ekranında doğrulayarak devam et."
         icon={ShieldCheck}
         title="Hesap Merkezi’ne giriş yap"
         tone="brand"
       >
         {hasError ? (
-          <Notice tone="danger">Giriş tamamlanamadı. Lütfen yeniden dene.</Notice>
+          <Notice tone="danger">Giriş tamamlanamadı. Yeniden dene.</Notice>
         ) : null}
         {loggedOut ? (
-          <Notice tone="success">Bu cihazdaki Hesap Merkezi oturumu kapatıldı.</Notice>
+          <Notice tone="success">Çıkış yapıldı.</Notice>
         ) : null}
       </TaskPage>
     </div>

@@ -137,13 +137,13 @@ function SessionCard({
         <small>{session.browser ?? "Tarayıcı bilgisi yok"}</small>
         <span className="session-card__times">
           <span>Son erişim <time dateTime={session.lastAccessAt}>{dateFormatter.format(new Date(session.lastAccessAt))}</time></span>
-          <span>Başlangıç <time dateTime={session.startedAt}>{dateFormatter.format(new Date(session.startedAt))}</time></span>
-          <span>Süre sonu <time dateTime={session.expiresAt}>{dateFormatter.format(new Date(session.expiresAt))}</time></span>
+          <span>Giriş <time dateTime={session.startedAt}>{dateFormatter.format(new Date(session.startedAt))}</time></span>
+          <span>Bitiş <time dateTime={session.expiresAt}>{dateFormatter.format(new Date(session.expiresAt))}</time></span>
         </span>
       </span>
       <span className="session-card__action">
         {session.current ? (
-          <StatusBadge tone="positive">Bu oturum</StatusBadge>
+          <StatusBadge tone="positive">Bu cihaz</StatusBadge>
         ) : (
           <Button
             type="button"
@@ -160,7 +160,7 @@ function SessionCard({
             variant="destructive"
           >
             <LogOut aria-hidden="true" size={16} />
-            Oturumu kapat
+            Çıkış yap
           </Button>
         )}
       </span>
@@ -169,8 +169,8 @@ function SessionCard({
 }
 
 const revokeFallback: SafeProblem = {
-  title: "Oturum kapatılamadı",
-  detail: "Oturumların değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+  title: "Çıkış yapılamadı",
+  detail: "Biraz sonra yeniden dene.",
 };
 
 /** A refused revoke, so that the confirmation dialog stays open and says why. */
@@ -185,8 +185,8 @@ function revokeProblemOf(error: unknown) {
 }
 
 const unavailableProblem: SafeProblem = {
-  title: "Oturumlar yüklenemedi",
-  detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+  title: "Cihazlar yüklenemedi",
+  detail: "Biraz sonra yeniden dene.",
 };
 
 export function SessionManager() {
@@ -242,8 +242,8 @@ export function SessionManager() {
       const parsed = parsePayload(body);
       if (!parsed) {
         setProblem({
-          title: "Oturumlar: beklenmeyen yanıt",
-          detail: "Sayfayı yenileyip yeniden dene.",
+          title: "Cihazlar yüklenemedi",
+          detail: "Sayfayı yenile.",
         });
         return;
       }
@@ -297,7 +297,7 @@ export function SessionManager() {
       }
       successFocusTarget.current = all ? "trigger" : "feedback";
       setConfirmation(null);
-      setSuccess(all ? "Diğer oturumlar kapatıldı." : "Oturum kapatıldı.");
+      setSuccess(all ? "Diğer cihazlarda çıkış yapıldı." : "Çıkış yapıldı.");
       await load(true);
     } catch (error) {
       throw new RevokeFailure(revokeProblemOf(error));
@@ -327,7 +327,7 @@ export function SessionManager() {
 
   const sessions = payload?.sessions ?? [];
   const otherCount = sessions.filter((session) => !session.current).length;
-  const confirmationTitle = shownConfirmation?.kind === "all" ? "Diğer tüm oturumları kapat" : "Oturumu kapat";
+  const confirmationTitle = shownConfirmation?.kind === "all" ? "Diğer cihazlarda çıkış yap" : "Çıkış yap";
 
   return (
     <>
@@ -350,7 +350,7 @@ export function SessionManager() {
         </div>
       ) : null}
       {sessions.length > 0 ? (
-        <section className="session-list" aria-label="Açık oturumlar">
+        <section className="session-list" aria-label="Oturum açık cihazlar">
           {sessions.map((session) => (
             <SessionCard
               key={session.reference ?? "current"}
@@ -362,15 +362,15 @@ export function SessionManager() {
         </section>
       ) : (
         <EmptyState
-          detail="Kimlik hesabın için görüntülenebilir aktif bir oturum bulunmuyor."
+          detail="Hiçbir cihazda oturum açık değil."
           icon={MonitorSmartphone}
-          title="Açık oturum bulunamadı"
+          title="Cihaz yok"
         />
       )}
       <section className="session-actions" aria-labelledby="session-actions-title">
         <span>
-          <strong id="session-actions-title">Diğer cihazlardaki erişim</strong>
-          <small>Şu an kullandığın cihazdaki oturumun açık kalır.</small>
+          <strong id="session-actions-title">Diğer cihazlar</strong>
+          <small>Bu cihazda oturumun açık kalır.</small>
         </span>
         <Button
           type="button"
@@ -386,7 +386,7 @@ export function SessionManager() {
           variant="destructive"
         >
           <LogOut aria-hidden="true" size={16} />
-          Diğer tüm oturumları kapat
+          Diğer cihazlarda çıkış yap
         </Button>
       </section>
       <ConfirmDialog
@@ -394,10 +394,10 @@ export function SessionManager() {
         onOpenChange={(open) => { if (!open) closeConfirmation(); }}
         title={confirmationTitle}
         description={shownConfirmation?.kind === "one"
-          ? `${shownConfirmation.deviceName} cihazındaki hesabına erişim sona erecek. Şu an kullandığın oturum açık kalacak.`
-          : "Bu cihaz dışındaki tüm açık oturumlarda hesabına erişim sona erecek. Şu an kullandığın oturum açık kalacak."}
+          ? `${shownConfirmation.deviceName} cihazında çıkış yapılacak.`
+          : "Bu cihaz dışındaki bütün cihazlarda çıkış yapılacak."}
         actionLabel={confirmationTitle}
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonucu oturum listesinden denetle."
+        stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive
         pending={pending}
         onAction={revoke}

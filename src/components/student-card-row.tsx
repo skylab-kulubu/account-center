@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/settings";
 
 const CARD_ROUTE = "/api/account/club-profile/student-card";
-const LINKED_COPY = "Kartını sky-app’teki SkyPass ekranından bağlayabilir ya da değiştirebilirsin; kapıda o kartla giriş yaparsın.";
+const LINKED_COPY = "Kartı SkyApp’teki SkyPass ekranından bağla ya da değiştir.";
 
 type Feedback = { tone: "success" | "danger"; message: string; login?: boolean } | null;
 
@@ -23,7 +23,7 @@ async function problemMessage(response: Response) {
   } catch {
     // fall through
   }
-  return "Kart kaldırılamadı. Kısa bir süre sonra yeniden dene.";
+  return "Kart kaldırılamadı. Biraz sonra yeniden dene.";
 }
 
 /**
@@ -62,7 +62,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
         });
       } catch {
         focusAfter.current = "trigger";
-        setFeedback({ tone: "danger", message: "Bağlantı kurulamadı. İnternet bağlantını kontrol edip yeniden dene." });
+        setFeedback({ tone: "danger", message: "Bağlantı kurulamadı. Yeniden dene." });
         return;
       }
       if (!response.ok) {
@@ -72,7 +72,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
       }
       setLinked(false);
       focusAfter.current = "feedback";
-      setFeedback({ tone: "success", message: "Kart kaydı kaldırıldı." });
+      setFeedback({ tone: "success", message: "Kart kaldırıldı." });
     } finally {
       setConfirming(false);
       setPending(false);
@@ -101,7 +101,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
         </span>
         <div className="settings-row__trailing security-row-actions">
           <StatusBadge tone={linked ? "positive" : "warning"}>
-            {linked ? "Öğrenci kartı bağlı" : "Öğrenci kartı bağlı değil"}
+            {linked ? "Bağlı" : "Bağlı değil"}
           </StatusBadge>
           {linked ? (
             <button
@@ -124,10 +124,10 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
           focusAfter.current = "trigger";
           setConfirming(false);
         }}
-        title="Kart kaydı kaldırılsın mı?"
-        description="Kartın çip numarası silinir; kapıda bu kartla giriş yapamazsın. İstersen sky-app’ten yeniden bağlayabilirsin."
+        title="Kart kaldırılsın mı?"
+        description="Kartın çip numarası silinir; kapıda bu kartla giriş yapamazsın."
         actionLabel="Kartı kaldır"
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür."
+        stallMessage="Yanıt gelmedi. Sonuç gelince burada görünür."
         destructive
         pending={pending}
         onAction={() => void remove()}

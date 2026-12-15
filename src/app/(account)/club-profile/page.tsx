@@ -24,10 +24,7 @@ function ClubProfileNotice({ state }: { state: Exclude<ClubProfileState, { statu
   if (state.status === "disabled") {
     return (
       <div className="club-profile-notice" data-tone="neutral" role="status">
-        <strong>Kulüp profili bu ortamda kapalı</strong>
-        <span>
-          SKY numarası, öğrenci kartı, telefon ve kulüp bilgileri burada görünmez.
-        </span>
+        <strong>Kulüp profili kullanılamıyor</strong>
       </div>
     );
   }
@@ -49,7 +46,7 @@ export default async function ClubProfilePage() {
   const data = await loadClubProfilePage();
   const club = data.clubProfile.status === "ready" ? data.clubProfile.value : null;
   const identity = data.identity.ok ? data.identity.value : null;
-  const coreCopy = data.clubProfile.status === "disabled" ? "Bu ortamda kapalı" : "Şu anda görüntülenemiyor";
+  const coreCopy = data.clubProfile.status === "disabled" ? "Kullanılamıyor" : "Yüklenemedi";
   const skyNumber = club?.skyNumber ?? identity?.skyNumber ?? null;
   const schoolEmail = club?.schoolEmail ?? identity?.schoolEmail ?? null;
   const identityNeedsLogin = !data.identity.ok && data.identity.problem.status === 401;

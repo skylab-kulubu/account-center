@@ -22,9 +22,9 @@ export type AccountProblem = {
 
 const contractProblem: AccountProblem = {
   type: "https://my.yildizskylab.com/problems/identity-contract",
-  title: "Kimlik bilgileri: beklenmeyen yanıt",
+  title: "Hesap bilgileri yüklenemedi",
   status: 502,
-  detail: "Sayfayı yenileyip yeniden dene.",
+  detail: "Sayfayı yenile.",
 };
 
 export function toAccountProblem(error: unknown): AccountProblem {
@@ -44,29 +44,29 @@ export function toAccountProblem(error: unknown): AccountProblem {
       type: "https://my.yildizskylab.com/problems/reauthentication-required",
       title: "Yeniden giriş yapman gerekiyor",
       status: 401,
-      detail: "Kimlik oturumun yenilenemedi. Güvenli biçimde devam etmek için yeniden giriş yap.",
+      detail: "Oturumunun süresi doldu.",
     };
   }
   if (error instanceof KeycloakAccountUnavailableError) {
     return {
       type: "https://my.yildizskylab.com/problems/identity-unavailable",
-      title: "Kimlik hizmetine şu anda ulaşılamıyor",
+      title: "Hesap bilgileri yüklenemedi",
       status: 503,
-      detail: "Hesap bilgilerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+      detail: "Biraz sonra yeniden dene.",
     };
   }
   if (error instanceof ActiveSessionTokenDecryptError) {
     return {
       type: "https://my.yildizskylab.com/problems/session-material",
-      title: "Güvenli oturum okunamadı",
+      title: "Oturumun okunamadı",
       status: 500,
-      detail: "Oturum materyali tarayıcıya aktarılmadı. Yeniden giriş yaparak devam edebilirsin.",
+      detail: "Yeniden giriş yap.",
     };
   }
   return {
     type: "https://my.yildizskylab.com/problems/account-read",
     title: "Hesap bilgileri yüklenemedi",
     status: 500,
-    detail: "Beklenmeyen bir sorun oluştu. Hesap bilgilerinin hiçbiri yanıta eklenmedi.",
+    detail: "Bir sorun oluştu. Yeniden dene.",
   };
 }

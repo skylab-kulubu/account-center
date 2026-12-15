@@ -58,14 +58,14 @@ export type EmailPayload = {
 };
 
 export const emailCopy = {
-  loading: "E-posta adreslerin yükleniyor",
+  loading: "E-posta adresleri yükleniyor",
   loadFailed: {
-    title: "E-posta adreslerin yüklenemedi",
-    detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+    title: "E-posta adresleri yüklenemedi",
+    detail: "Biraz sonra yeniden dene.",
   },
   contract: {
-    title: "E-posta adresleri: beklenmeyen yanıt",
-    detail: "Sayfayı yenileyip yeniden dene.",
+    title: "E-posta adresleri yüklenemedi",
+    detail: "Sayfayı yenile.",
   },
   verified: "Doğrulandı",
   unverified: "Doğrulanmadı",
@@ -73,27 +73,27 @@ export const emailCopy = {
   school: {
     title: "Okul e-postası",
     missing: "Kayıtlı değil",
-    verifiedDetail: "YTÜ Microsoft hesabınla doğrulandı. \"YTÜ ile giriş\" her zaman çalışır.",
-    unverifiedDetail: "YTÜ hesabın bağlı olmadığı için doğrulanmadı ve birincil adres yapılamaz.",
-    missingDetail: "YTÜ hesabını bağladığında okul e-postan buraya gelir.",
-    verifiedMissingDetail: "YTÜ hesabın bağlı ama okul e-postan henüz gelmedi; bir sonraki YTÜ girişinde gelir.",
+    verifiedDetail: "YTÜ hesabınla doğrulandı.",
+    unverifiedDetail: "YTÜ hesabın bağlı değil; birincil adres yapılamaz.",
+    missingDetail: "YTÜ hesabını bağlayınca burada görünür.",
+    verifiedMissingDetail: "Bir sonraki YTÜ girişinde burada görünür.",
   },
   personal: {
     title: "Kişisel e-posta",
-    empty: "Henüz kişisel e-posta eklemedin.",
-    emptyDetail: "Bir kişisel adres eklersen SKY LAB postalarını oraya yönlendirebilirsin.",
+    empty: "Kişisel e-posta yok",
+    emptyDetail: "SKY LAB e-postalarını bu adreste alabilirsin.",
     verifiedDetail: "Kodla doğrulandı.",
-    unverifiedDetail: "Doğrulanmadı; birincil adres yapılamaz.",
+    unverifiedDetail: "Birincil adres yapılamaz.",
     add: "Kişisel e-posta ekle",
     change: "Değiştir",
     remove: "Kaldır",
-    removeBlocked: "Bu adres birincil adresin ve yerine geçebilecek, YTÜ hesabınla doğrulanmış bir okul e-postan yok; kaldırırsan giriş yapabileceğin bir adres kalmaz. YTÜ hesabını bağlayabilir ya da adresi değiştirebilirsin.",
-    waiting: "Bekleyen bir kod var — gir",
+    removeBlocked: "Bu adres birincil adresin ve doğrulanmış okul e-postan yok; kaldırırsan giriş yapacak adresin kalmaz. Önce YTÜ hesabını bağla ya da adresi değiştir.",
+    waiting: "Kodu gir",
     addAnother: "Başka bir adres ekle",
   },
   club: {
     title: "Kulüp e-postası",
-    detail: "Giriş için kullanılabilir; değiştirilemez.",
+    detail: "Girişte kullanılabilir; değiştirilemez.",
   },
   /**
    * A1c: the primary is an address set before v2 that is neither the school
@@ -101,22 +101,22 @@ export const emailCopy = {
    * e-mail; it stays the primary.
    */
   legacy: {
-    badge: "Kişisel e-posta olarak doğrulanmamış",
-    detail: "Birincil adresin; kişisel e-posta olarak henüz doğrulanmadı. Bu adrese gelen 6 haneli kodu girersen kişisel e-postan olur ve birincil adresin olarak kalır.",
+    badge: "Kodla doğrulanmadı",
+    detail: "Birincil adresin. Kodla doğrularsan kişisel e-postan olur.",
     prove: "Kodla doğrula",
     title: "Birincil adresini doğrula",
     hint: (address: string) =>
-      `${address} adresine 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girdiğinde bu adres kişisel e-postan olur ve birincil adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.`,
+      `${address} adresine 6 haneli bir kod göndereceğiz; kod 10 dakika geçerli.`,
   },
   add: {
     title: "Kişisel e-posta ekle",
     label: "E-posta adresi",
-    hint: "Bu adrese 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Göndermeden önce kimliğini doğrulaman istenir.",
+    hint: "Bu adrese 6 haneli bir kod göndereceğiz; kod 10 dakika geçerli.",
     send: "Kod gönder",
     sending: "Gönderiliyor",
     invalid: emailAddressMessage,
     alreadyYours: "Bu adres zaten hesabında kayıtlı.",
-    taken: "Bu e-posta adresi başka bir hesapta kayıtlı. Başka bir adres dene.",
+    taken: "Bu adres başka bir hesapta kayıtlı; başka bir adres dene.",
     schoolDomain: schoolDomainAddressMessage,
     clubDomain: clubDomainAddressMessage,
   },
@@ -124,56 +124,54 @@ export const emailCopy = {
     title: "Kişisel e-postayı değiştir",
     label: "Yeni e-posta adresi",
     hint: (current: string) =>
-      `Yeni adrese 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girene kadar ${current} kişisel adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.`,
+      `Yeni adrese 6 haneli bir kod göndereceğiz; kod 10 dakika geçerli. Kodu girene kadar ${current} geçerli kalır.`,
     primary: "Birincil adresin de yeni adrese geçer.",
   },
   code: {
     title: "Doğrulama kodunu gir",
-    sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik. Kodu kimseyle paylaşma.`,
-    replaces: (current: string) => `Kodu girdiğinde ${current} yerine bu adres kişisel e-postan olur.`,
-    keepsPrimary: "Kodu girdiğinde bu adres kişisel e-postan olur; birincil adresin olarak kalır.",
+    sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik.`,
+    replaces: (current: string) => `Kodu girince bu adres ${current} adresinin yerine geçer.`,
+    keepsPrimary: "Kodu girince bu adres kişisel e-postan olur ve birincil kalır.",
     attemptsLeft: (attemptsLeft: number) => `${attemptsLeft} deneme hakkın kaldı.`,
     label: "Doğrulama kodu",
-    hint: "Postadaki 6 rakamı gir; araya giren boşluklar sorun değil.",
+    hint: "E-postadaki 6 haneli kod.",
     remaining: "Kalan süre:",
     confirm: "Doğrula",
     confirming: "Doğrulanıyor",
     resend: "Yeni kod gönder",
-    resent: "Yeni bir kod gönderdik. Önceki kod artık geçersiz.",
+    resent: "Yeni kod gönderildi; önceki kod geçersiz.",
     wrong: (attemptsLeft: number) => `Kod yanlış. ${attemptsLeft} deneme hakkın kaldı.`,
-    wrongUnknown: "Kod yanlış. Postadaki kodu yeniden kontrol et.",
-    exhausted: "Kodu çok kez yanlış girdin; bu kod artık geçersiz. Yeni kod iste.",
-    gone: "Bu kodun süresi dolmuş ya da kod artık geçerli değil. Yeni kod iste.",
-    expired: "Kodun süresi doldu. Yeni kod iste.",
+    wrongUnknown: "Kod yanlış.",
+    exhausted: "Çok fazla yanlış deneme; yeni kod iste.",
+    gone: "Kod geçersiz; yeni kod iste.",
+    expired: "Kodun süresi doldu; yeni kod iste.",
     confirmed: (address: string) => `${address} doğrulandı.`,
     replaced: (address: string, previous: string) =>
-      `${address} doğrulandı; kişisel e-postan artık bu adres. ${previous} ile artık giriş yapamazsın.`,
-    proven: (address: string) => `${address} doğrulandı; artık kişisel e-postan ve birincil adresin olarak kalıyor.`,
+      `${address} doğrulandı. ${previous} ile artık giriş yapamazsın.`,
+    proven: (address: string) => `${address} doğrulandı.`,
   },
   primary: {
     title: "Birincil e-posta",
     none: (email: string | null) => email
-      ? `Şu anki birincil adresin ${email}; okul ya da kişisel adreslerinden biri değil. Aşağıdan birini seçebilirsin.`
-      : "Birincil adresin yok. Aşağıdan birini seçebilirsin.",
+      ? `Birincil adresin ${email}. Aşağıdan okul ya da kişisel adresini seç.`
+      : "Birincil adresin yok. Aşağıdan birini seç.",
     legacy: (email: string, canChoose: boolean) =>
-      `Şu anki birincil adresin ${email}; kişisel e-posta olarak henüz doğrulanmadı. Yukarıdan kodla doğrularsan birincil adresin olarak kalır.${canChoose ? " Ya da aşağıdan okul e-postanı seçebilirsin." : ""}`,
-    noAddress: "Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.",
-    schoolUnverified: "YTÜ hesabın bağlanmadan birincil adres yapılamaz.",
-    personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.",
-    personalClub: "Kulüp adresleri birincil e-posta olamaz.",
-    save: "Birincil adresi kaydet",
+      `Birincil adresin ${email} doğrulanmadı. Yukarıdan kodla doğrula${canChoose ? " ya da aşağıdan okul e-postanı seç" : ""}.`,
+    noAddress: "Önce kişisel e-posta ekle ya da YTÜ hesabını bağla.",
+    schoolUnverified: "YTÜ hesabını bağlamadan seçilemez.",
+    personalUnverified: "Doğrulanmadığı için seçilemez; adresi yeniden ekleyip kodla doğrula.",
+    personalClub: "Kulüp adresi birincil olamaz.",
+    save: "Kaydet",
     saving: "Kaydediliyor",
-    saved: (address: string) => `Birincil adresin güncellendi. SKY LAB postaları artık ${address} adresine gider.`,
-    sudo: "Kaydetmeden önce kimliğini doğrulaman istenir.",
+    saved: (address: string) => `Birincil adres güncellendi. E-postalar artık ${address} adresine gider.`,
   },
   remove: {
     title: "Kişisel e-posta kaldırılsın mı?",
-    body: (address: string) => `${address} hesabından kaldırılacak. Bu adresle artık giriş yapamazsın.`,
-    primary: "Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.",
-    sudo: "Onayladıktan sonra kimliğini doğrulaman istenir.",
+    body: (address: string) => `${address} ile artık giriş yapamazsın.`,
+    primary: "Bu adres birincil adresin; kaldırınca e-postalar okul adresine gider.",
     confirm: "Kaldır",
     removing: "Kaldırılıyor",
-    removed: "Kişisel e-postan kaldırıldı.",
+    removed: "Kişisel e-posta kaldırıldı.",
   },
 } as const;
 
@@ -981,7 +979,6 @@ function PrimarySelector({
       <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
       {refusedSchool ? <div className="email-primary__blocked"><YtuLink /></div> : null}
       <div className="security-panel__actions">
-        <small className="email-primary__sudo">{emailCopy.primary.sudo}</small>
         <Button
           ref={saveButton}
           type="submit"
@@ -1059,7 +1056,6 @@ function RemoveDialog({
               <li>{emailCopy.remove.primary}</li>
             </ul>
           ) : null}
-          <p className="identity-consequences__sudo">{emailCopy.remove.sudo}</p>
           <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
           {noFallback && !payload.verifiedYtu ? <div className="email-primary__blocked"><YtuLink /></div> : null}
         </DialogBody>
@@ -1258,7 +1254,7 @@ export function EmailManager({ intent = null }: {
     setPrimaryRequest(0);
     trigger.current = null;
     focusNotice.current = true;
-    setNotice({ tone: "positive", title: "İşlem tamamlandı", detail });
+    setNotice({ tone: "positive", title: detail, detail: "" });
     await load(true);
   }, [changeFlow, dismiss, load]);
 
@@ -1311,7 +1307,7 @@ export function EmailManager({ intent = null }: {
       {notice ? (
         <div ref={noticeRef} className="action-notice security-notice" data-tone={notice.tone} role="status" tabIndex={-1}>
           <strong>{notice.title}</strong>
-          <span>{notice.detail}</span>
+          {notice.detail ? <span>{notice.detail}</span> : null}
         </div>
       ) : null}
 

@@ -42,9 +42,9 @@ export type PromotionalConsentProblem = AccountProblem & { code?: string; retryA
 /** `CORE_API_URL` is unset, or core records no consents (`CONTACT_CONSENT_KEY` unset): the box is not shown. */
 export const promotionalConsentOffProblem: PromotionalConsentProblem = {
   type: `${PROBLEM_BASE}promotional-consent-unavailable`,
-  title: "Tanıtım izni şu an kullanılamıyor",
+  title: "Tanıtım izni kullanılamıyor",
   status: 503,
-  detail: "Tanıtım izni bu ortamda kapalı; hiçbir şey kaydedilmedi.",
+  detail: "Değişiklik yapılmadı.",
   code: "consents_unavailable",
 };
 
@@ -52,9 +52,9 @@ export function toPromotionalConsentProblem(error: unknown): PromotionalConsentP
   if (error instanceof PromotionalConsentInputError || error instanceof RequestBodyError) {
     return {
       type: `${PROBLEM_BASE}promotional-consent-invalid`,
-      title: "İstek okunamadı",
+      title: "Tanıtım izni kaydedilemedi",
       status: 400,
-      detail: "Sayfayı yenileyip yeniden dene; iznin değişmedi.",
+      detail: "Sayfayı yenile.",
     };
   }
   if (!(error instanceof CoreConsentError)) return toAccountProblem(error);
@@ -64,7 +64,7 @@ export function toPromotionalConsentProblem(error: unknown): PromotionalConsentP
     case "addresses_unavailable":
       return {
         type: `${PROBLEM_BASE}promotional-consent-addresses-unavailable`,
-        title: "E-posta adreslerin şu an okunamadı",
+        title: "E-posta adreslerin yüklenemedi",
         status: 503,
         detail: "Biraz sonra yeniden dene.",
         code: "consent_addresses_unavailable",
@@ -75,36 +75,36 @@ export function toPromotionalConsentProblem(error: unknown): PromotionalConsentP
         type: `${PROBLEM_BASE}promotional-consent-reauthentication`,
         title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun core erişimi doğrulanamadı; iznin değişmedi.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
       return {
         type: `${PROBLEM_BASE}promotional-consent-forbidden`,
         title: "Tanıtım izni bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Core bu hesap için izin yazmadı.",
+        detail: "Değişiklik yapılmadı.",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}promotional-consent-contract`,
-        title: "Tanıtım izni: beklenmeyen yanıt",
+        title: "Tanıtım izni kaydedilemedi",
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "rejected":
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}promotional-consent-rejected`,
-        title: "Tanıtım izni değiştirilemedi",
+        title: "Tanıtım izni kaydedilemedi",
         status: 400,
-        detail: "Sayfayı yenileyip yeniden dene; iznin değişmedi.",
+        detail: "Sayfayı yenile.",
       };
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}promotional-consent-core-unavailable`,
-        title: "Tanıtım iznine şu anda ulaşılamıyor",
+        title: "Tanıtım izni kaydedilemedi",
         status: 503,
-        detail: "İznin değişmedi. Biraz sonra yeniden dene.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }

@@ -34,37 +34,38 @@ import { webauthnCreateSupported } from "@/lib/webauthn";
 const RETURN_TO = "/security";
 
 export const securityCopy = {
-  loading: "Güvenlik ayarların yükleniyor",
-  loadFailed: { title: "Güvenlik ayarları yüklenemedi", detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin." },
-  contract: { title: "Güvenlik ayarları: beklenmeyen yanıt", detail: "Sayfayı yenileyip yeniden dene." },
+  loading: "Güvenlik ayarları yükleniyor",
+  loadFailed: { title: "Güvenlik ayarları yüklenemedi", detail: "Biraz sonra yeniden dene." },
+  contract: { title: "Güvenlik ayarları yüklenemedi", detail: "Sayfayı yenile." },
   password: {
     title: "Parola",
-    has: "Parolan tanımlı. Değiştirmeden önce kimliğini yeniden doğrularsın.",
-    none: "Hesabında parola yok. Bir parola belirlersen kullanıcı adın ya da e-posta adresinle de giriş yapabilirsin.",
+    none: "Parola belirlersen kullanıcı adın ya da e-postanla da giriş yapabilirsin.",
     change: "Parolayı değiştir",
     set: "Parola belirle",
   },
   totp: {
     title: "Doğrulama uygulaması",
-    empty: "Tanımlı bir doğrulama uygulaması yok.",
+    empty: "Doğrulama uygulaması yok",
+    emptyHint: "Girişte uygulamanın ürettiği kodu da sorar.",
     add: "Doğrulama uygulaması ekle",
     kind: "Doğrulama uygulaması",
   },
   passkeys: {
     title: "Passkey’ler",
-    empty: "Kayıtlı bir passkey yok.",
+    empty: "Passkey yok",
+    emptyHint: "Parmak izi, yüz tanıma ya da cihaz kilidiyle giriş yap.",
     add: "Passkey ekle",
-    unsupported: "Bu tarayıcı passkey eklemeyi desteklemiyor. Güncel bir tarayıcı ya da SKY LAB uygulaması kullan.",
+    unsupported: "Bu tarayıcı passkey desteklemiyor; başka bir tarayıcı dene.",
     kind: "Passkey",
   },
   remove: {
     button: "Kaldır",
     title: (kind: string) => `${kind} kaldırılsın mı?`,
-    body: (label: string) => `“${label}” kaldırılacak. Bu yöntemle artık giriş yapamaz ya da kimliğini doğrulayamazsın.`,
-    lastPasskey: "Bu, hesabındaki son passkey. Parolan olmadığı için kaldırdıktan sonra SKY LAB’e yalnız YTÜ Microsoft hesabınla girebilirsin.",
+    body: (label: string) => `“${label}” ile artık giriş yapamazsın.`,
+    lastPasskey: "Bu son passkey’in ve parolan yok; kaldırırsan yalnız YTÜ hesabınla giriş yapabilirsin.",
     confirm: "Kaldır",
     removed: (kind: string) => `${kind} kaldırıldı.`,
-    notFound: "Kimlik bilgisi bulunamadı; liste yenilendi.",
+    notFound: "Bu yöntem zaten kaldırılmış.",
   },
 } as const;
 
@@ -289,7 +290,7 @@ export function SecurityManager() {
     setFlow(null);
     setRemoveFeedback(null);
     focusNotice.current = true;
-    setNotice({ tone: "positive", title: "İşlem tamamlandı", detail: message });
+    setNotice({ tone: "positive", title: message, detail: "" });
     trigger.current = null;
     await load(true);
   }, [load]);
@@ -370,7 +371,7 @@ export function SecurityManager() {
           tabIndex={-1}
         >
           <strong>{notice.title}</strong>
-          <span>{notice.detail}</span>
+          {notice.detail ? <span>{notice.detail}</span> : null}
         </div>
       ) : null}
 
@@ -379,11 +380,11 @@ export function SecurityManager() {
           <span className="settings-row__icon"><KeyRound aria-hidden="true" size={19} /></span>
           <span className="settings-row__copy">
             <strong>{securityCopy.password.title}</strong>
-            <small>{payload.password ? securityCopy.password.has : securityCopy.password.none}</small>
+            {payload.password ? null : <small>{securityCopy.password.none}</small>}
           </span>
           <div className="settings-row__trailing security-row-actions">
             <StatusBadge tone={payload.password ? "positive" : "warning"}>
-              {payload.password ? "Tanımlı" : "Tanımlı değil"}
+              {payload.password ? "Tanımlı" : "Yok"}
             </StatusBadge>
             <button
               className="security-action"
@@ -414,7 +415,7 @@ export function SecurityManager() {
             <span className="settings-row__icon"><Smartphone aria-hidden="true" size={19} /></span>
             <span className="settings-row__copy">
               <strong>{securityCopy.totp.empty}</strong>
-              <small>Kod üreten bir uygulama ekleyerek hesabını ikinci bir adımla koru.</small>
+              <small>{securityCopy.totp.emptyHint}</small>
             </span>
           </div>
         ) : payload.totp.map((row) => (
@@ -457,7 +458,7 @@ export function SecurityManager() {
             <span className="settings-row__icon"><Fingerprint aria-hidden="true" size={19} /></span>
             <span className="settings-row__copy">
               <strong>{securityCopy.passkeys.empty}</strong>
-              <small>Bir passkey eklersen parolasız ve kimlik avına dayanıklı giriş yaparsın.</small>
+              <small>{securityCopy.passkeys.emptyHint}</small>
             </span>
           </div>
         ) : payload.passkeys.map((row) => (

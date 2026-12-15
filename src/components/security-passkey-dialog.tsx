@@ -17,13 +17,13 @@ const MAX_LABEL_LENGTH = MAX_CREDENTIAL_LABEL_LENGTH;
 
 export const passkeyCopy = {
   title: "Passkey ekle",
-  description: "Passkey’e bir ad ver; ardından cihazın kilidiyle (parmak izi, yüz tanıma ya da cihaz şifresi) passkey oluşturulur.",
-  labelHint: "Passkey’i listede tanımanı sağlar; örneğin “MacBook” ya da “iPhone”.",
-  unsupported: "Bu tarayıcı passkey eklemeyi desteklemiyor. Güncel bir tarayıcı ya da SKY LAB uygulaması kullan.",
-  cancelled: "Passkey oluşturma tamamlanmadı ya da zaman aşımına uğradı. Yeniden dene.",
-  alreadyOnDevice: "Bu cihazdaki passkey zaten hesabında kayıtlı.",
+  description: "Bir ad ver, sonra cihazının kilidiyle onayla.",
+  labelHint: "Örneğin “MacBook” ya da “iPhone”.",
+  unsupported: "Bu tarayıcı passkey desteklemiyor; başka bir tarayıcı dene.",
+  cancelled: "Passkey oluşturulmadı. Yeniden dene.",
+  alreadyOnDevice: "Bu cihazın passkey’i zaten ekli.",
   failed: "Passkey oluşturulamadı. Yeniden dene.",
-  duplicate: "Aynı adda bir passkey zaten var. Başka bir ad seç.",
+  duplicate: "Bu adda bir passkey var; başka bir ad seç.",
   added: "Passkey eklendi.",
   waiting: "Passkey bekleniyor",
 } as const;

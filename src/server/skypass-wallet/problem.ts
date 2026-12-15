@@ -17,9 +17,9 @@ const PROBLEM_BASE = "https://my.yildizskylab.com/problems/";
 
 export const skyPassWalletDisabledProblem: SkyPassWalletProblem = {
   type: `${PROBLEM_BASE}skypass-wallet-off`,
-  title: "Google Cüzdan şu anda kullanılamıyor",
+  title: "Google Cüzdan kullanılamıyor",
   status: 503,
-  detail: "SkyPass'i Google Cüzdan'a ekleme bu ortamda açık değil.",
+  detail: "Biraz sonra yeniden dene.",
   code: "skypass_google_wallet_off",
 };
 
@@ -35,9 +35,9 @@ export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
     case "ended":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-pass-ended`,
-        title: "Pas hazırlanırken sona erdi",
+        title: "Pas hazırlanamadı",
         status: 409,
-        detail: "Bağlantı yazılırken pasın kaldırıldı ya da hesabın silinmeye alındı; bağlantı verilmedi. Yeniden deneyebilirsin.",
+        detail: "Yeniden dene.",
         code: "skypass_wallet_pass_ended",
       };
     case "rate_limited":
@@ -45,23 +45,23 @@ export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
         type: `${PROBLEM_BASE}skypass-wallet-rate-limited`,
         title: "Çok fazla deneme",
         status: 429,
-        detail: "Bir dakikada en fazla 10 kez Google Cüzdan bağlantısı istenebilir ya da pas kaldırılabilir. Biraz bekleyip yeniden dene.",
+        detail: "Bir dakika bekleyip yeniden dene.",
         code: "skypass_wallet_rate_limited",
       }, error.retryAfterSeconds);
     case "google_unavailable":
       return withRetry({
         type: `${PROBLEM_BASE}skypass-wallet-google-unavailable`,
-        title: "Google Cüzdan yanıt vermedi",
+        title: "Google Cüzdan açılamadı",
         status: 502,
-        detail: "Google isteği almadı ya da zamanında yanıt vermedi. Biraz sonra yeniden dene.",
+        detail: "Biraz sonra yeniden dene.",
         code: "skypass_google_wallet_unavailable",
       }, error.retryAfterSeconds);
     case "unauthorized":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-reauthentication`,
-        title: "SkyPass için yeniden giriş yapman gerekiyor",
+        title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun core erişimi doğrulanamadı. Yeniden giriş yapmak sorunu genellikle çözer.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
     case "not_found":
@@ -69,29 +69,29 @@ export function toSkyPassWalletProblem(error: unknown): SkyPassWalletProblem {
         type: `${PROBLEM_BASE}skypass-wallet-unavailable-for-account`,
         title: "SkyPass bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Core bu hesap için SkyPass vermedi; hesabın silinmeye alınmış olabilir. Sorun sürerse yönetim ekibiyle iletişime geç.",
+        detail: "Sorun sürerse yönetim ekibine yaz.",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-contract`,
-        title: "Google Cüzdan: beklenmeyen yanıt",
+        title: "Google Cüzdan açılamadı",
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "rejected":
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-rejected`,
-        title: "Core isteği kabul etmedi",
+        title: "Google Cüzdan açılamadı",
         status: 400,
-        detail: "Google Cüzdan isteği core tarafından kabul edilmedi. Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}skypass-wallet-core-unavailable`,
-        title: "SkyPass'e şu anda ulaşılamıyor",
+        title: "SkyPass yüklenemedi",
         status: 503,
-        detail: "Core hizmeti yanıt vermedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }

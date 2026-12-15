@@ -23,18 +23,18 @@ const PROBLEM_BASE = "https://my.yildizskylab.com/problems/";
 /** `CORE_API_URL` is unset in this environment. */
 export const communicationPreferencesDisabledProblem: CommunicationPreferencesProblem = {
   type: `${PROBLEM_BASE}communication-preferences-disabled`,
-  title: "İletişim tercihleri bu ortamda kapalı",
+  title: "İletişim tercihleri kullanılamıyor",
   status: 503,
-  detail: "Bu ortamda core bağlantısı tanımlı değil; iletişim tercihleri burada görünmez. Hesap postaların bundan etkilenmez.",
+  detail: "Hesap e-postaların bundan etkilenmez.",
   code: "communication_preferences_disabled",
 };
 
 /** Core has the routes but `COMMUNICATION_PREFERENCE_KEY` is unset: the feature is not switched on yet. */
 export const communicationPreferencesOffProblem: CommunicationPreferencesProblem = {
   type: `${PROBLEM_BASE}communication-preferences-unavailable`,
-  title: "İletişim tercihleri şu an kullanılamıyor",
+  title: "İletişim tercihleri henüz açık değil",
   status: 503,
-  detail: "Duyuru ve haber postası tercihleri henüz açılmadı. Açıldığında ekip ekip buradan yönetebileceksin; giriş kodu, bilet ve sertifika gibi hesap postaların bundan etkilenmez.",
+  detail: "Giriş kodu, bilet ve sertifika gibi hesap e-postaların bundan etkilenmez.",
   code: "communication_preferences_unavailable",
 };
 
@@ -47,16 +47,16 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
     if (error instanceof RequestBodyError && error.status === 413) {
       return {
         type: `${PROBLEM_BASE}communication-preferences-request-too-large`,
-        title: "İstek çok büyük",
+        title: "Tercihler kaydedilemedi",
         status: 413,
-        detail: "Gönderilen istek izin verilen boyutu aşıyor. Tercihlerin değişmedi.",
+        detail: "Sayfayı yenile.",
       };
     }
     return {
       type: `${PROBLEM_BASE}communication-preferences-invalid`,
-      title: "İstek okunamadı",
+      title: "Tercihler kaydedilemedi",
       status: 400,
-      detail: "İstek beklenen biçimde değil. Sayfayı yenileyip yeniden dene; tercihlerin değişmedi.",
+      detail: "Sayfayı yenile.",
     };
   }
   if (!(error instanceof CoreCommunicationPreferencesError)) return toAccountProblem(error);
@@ -66,9 +66,9 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
     case "teams_unavailable":
       return withRetry({
         type: `${PROBLEM_BASE}communication-preferences-teams-unavailable`,
-        title: "Ekip bilgisi şu anda alınamıyor",
+        title: "Ekipler yüklenemedi",
         status: 503,
-        detail: "Ekiplerin okunamadı; tercihlerin değişmedi. Biraz sonra yeniden dene.",
+        detail: "Biraz sonra yeniden dene.",
         code: "communication_preference_teams_unavailable",
       }, error.retryAfterSeconds);
     case "team_unknown":
@@ -76,15 +76,15 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
         type: `${PROBLEM_BASE}communication-preferences-team-unknown`,
         title: "Bu ekip bulunamadı",
         status: 400,
-        detail: "Ekip silinmiş, taşınmış ya da artık herkese açık değil olabilir. Sayfayı yenileyip yeniden dene; tercihlerin değişmedi.",
+        detail: "Sayfayı yenile.",
         code: "communication_preference_team_unknown",
       };
     case "unauthorized":
       return {
         type: `${PROBLEM_BASE}communication-preferences-reauthentication`,
-        title: "İletişim tercihleri için yeniden giriş yapman gerekiyor",
+        title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun core erişimi doğrulanamadı. Yeniden giriş yapmak sorunu genellikle çözer; tercihlerin değişmedi.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
     case "subject_inactive":
@@ -92,29 +92,29 @@ export function toCommunicationPreferencesProblem(error: unknown): Communication
         type: `${PROBLEM_BASE}communication-preferences-forbidden`,
         title: "İletişim tercihleri bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Core bu hesap için tercih yazmadı; hesabın silinmeye alınmış olabilir. Sorun sürerse yönetim ekibiyle iletişime geç.",
+        detail: "Sorun sürerse yönetim ekibine yaz.",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}communication-preferences-contract`,
-        title: "İletişim tercihleri: beklenmeyen yanıt",
+        title: "Tercihler yüklenemedi",
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "rejected":
     case "invalid_input":
       return {
         type: `${PROBLEM_BASE}communication-preferences-rejected`,
-        title: "Core isteği kabul etmedi",
+        title: "Tercihler kaydedilemedi",
         status: 400,
-        detail: "Tercih değişikliği core tarafından kabul edilmedi. Sayfayı yenileyip yeniden dene; tercihlerin değişmedi.",
+        detail: "Sayfayı yenile.",
       };
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}communication-preferences-core-unavailable`,
-        title: "İletişim tercihlerine şu anda ulaşılamıyor",
+        title: "Tercihler yüklenemedi",
         status: 503,
-        detail: "Core hizmeti yanıt vermedi; tercihlerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }
