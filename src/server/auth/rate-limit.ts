@@ -38,10 +38,22 @@ export type AnonymousAuthRateLimitScope =
  * takes 5 tries, so two codes spent on wrong tries (10 confirmations) must
  * still leave room for the third code's tries; 16 covers 3 × 5 plus one,
  * while the SPI's own limits stay the real bound on guessing.
+ *
+ * `login` and `callback` are keyed by the client address and check no
+ * secret: login only starts a sign-in (one pushed authorization request and
+ * one transaction row), and a callback needs the state of a transaction its
+ * own browser started. Guessing passwords and codes happens at Keycloak,
+ * whose brute-force detection counts per account. These two budgets only cap
+ * how fast one address can make us start sign-ins, so they leave room for a
+ * crowd behind one address (campus Wi-Fi, an event hall, carrier NAT) where
+ * every phone opening the account page starts one sign-in: 120 a minute is
+ * two a second from one address. No device key is added: before sign-in the
+ * only one is a cookie the caller chooses, which could narrow the budget but
+ * never safely widen it.
  */
 const policies: Record<AnonymousAuthRateLimitScope, { limit: number; windowSeconds: number }> = {
-  login: { limit: 10, windowSeconds: 60 },
-  callback: { limit: 30, windowSeconds: 60 },
+  login: { limit: 120, windowSeconds: 60 },
+  callback: { limit: 120, windowSeconds: 60 },
   sudo: { limit: 10, windowSeconds: 15 * 60 },
   sudo_passkey: { limit: 10, windowSeconds: 15 * 60 },
   sudo_options: { limit: 30, windowSeconds: 15 * 60 },
