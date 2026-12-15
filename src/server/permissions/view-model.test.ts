@@ -186,8 +186,8 @@ describe("Permissions view model", () => {
         },
         {
           code: "skynotify:system-mails:read",
-          label: "Sistem postalarını okuma",
-          description: expect.stringContaining("sistem postalarının içeriğini"),
+          label: "Sistem e-postalarını okuma",
+          description: expect.stringContaining("sistem e-postalarının içeriğini"),
         },
       ]);
     });

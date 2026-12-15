@@ -879,12 +879,12 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
     await expect(menu.getByRole("menuitem")).toHaveText([
       "YönetimÜyeler ve etkinlikler",
       "MailKulüp e-postası",
-      "Hesap Merkezi (şu an)Profil, giriş ve güvenlik",
+      "Hesap merkezi (şu an)Profil, giriş ve güvenlik",
     ]);
-    await expect(menu.getByRole("menuitem", { name: /^Hesap Merkezi/ })).toHaveAttribute("aria-current", "true");
+    await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).toHaveAttribute("aria-current", "true");
     await expect(menu.getByRole("menuitem", { name: /^Yönetim/ })).toHaveAttribute("href", "https://admin.yildizskylab.com");
     await expect(menu.getByRole("menuitem", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
-    await expect(menu.getByRole("menuitem", { name: /^Hesap Merkezi/ })).not.toHaveAttribute("href", /./);
+    await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).not.toHaveAttribute("href", /./);
     await page.keyboard.press("Escape");
 
     await page.goto("/apps");

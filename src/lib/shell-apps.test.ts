@@ -9,7 +9,7 @@ const APP = {
   forms: { id: "forms", name: "Forms", description: "Formlar ve başvurular", icon: "clipboard-list", url: "https://forms.yildizskylab.com/admin" },
   notify: { id: "notify", name: "Notify", description: "E-posta ve bildirim gönderimi", icon: "send", url: "https://notify.yildizskylab.com" },
   mail: { id: "mail", name: "Mail", description: "Kulüp e-postası", icon: "mail", url: "https://mail.yildizskylab.com" },
-  account: { id: "account", name: "Hesap Merkezi", description: "Profil, giriş ve güvenlik", icon: "circle-user", url: "https://my.yildizskylab.com" },
+  account: { id: "account", name: "Hesap merkezi", description: "Profil, giriş ve güvenlik", icon: "circle-user", url: "https://my.yildizskylab.com" },
 } satisfies Record<string, ShellApp>;
 
 describe("shellAppsFrom", () => {
@@ -36,9 +36,9 @@ describe("shellAppsFrom", () => {
         { ...APP.notify, url: "https://u:p@notify.yildizskylab.com" },
         APP.mail,
         { ...APP.mail, name: "Mail 2" },
-        { id: "account", name: "Hesap Merkezi", url: "https://my.yildizskylab.com", description: 3, icon: "" },
+        { id: "account", name: "Hesap merkezi", url: "https://my.yildizskylab.com", description: 3, icon: "" },
       ],
-    })).toEqual([APP.mail, { id: "account", name: "Hesap Merkezi", url: "https://my.yildizskylab.com" }]);
+    })).toEqual([APP.mail, { id: "account", name: "Hesap merkezi", url: "https://my.yildizskylab.com" }]);
   });
 
   it("is empty for an empty list", () => {

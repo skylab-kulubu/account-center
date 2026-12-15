@@ -379,10 +379,10 @@ test("wrong, exhausted, vanished and rate-limited codes each say what happened",
 
   await form.getByRole("button", { name: "Yeni kod gönder" }).click();
   // The vanished code stays announced next to the wait, so the person knows both what happened and when to retry.
-  await expect(form.getByRole("alert").filter({ hasText: "yeni doğrulama kodu istenemiyor" })).toHaveText(
-    "Şu anda yeni doğrulama kodu istenemiyor: bir saatte en fazla üç kod gönderilir, kısa sürede yapılan hesap değişikliklerinin de bir sınırı var. Yeniden denemek için bekle: 30 dakika.",
+  await expect(form.getByRole("alert").filter({ hasText: "yeni kod gönderilemiyor" })).toHaveText(
+    "Şu anda yeni kod gönderilemiyor. Biraz sonra yeniden dene. Yeniden denemek için bekle: 30 dakika.",
   );
-  await expect(form.getByRole("alert").filter({ hasText: "süresi dolmuş" })).toBeVisible();
+  await expect(form.getByRole("alert").filter({ hasText: "Kod geçersiz" })).toBeVisible();
   await expect(form.getByRole("button", { name: "Yeni kod gönder" })).toBeDisabled();
 
   expect(confirmations).toEqual(["111111", "222222", "333333"]);
@@ -506,7 +506,7 @@ test("changing the personal address that is primary moves the primary to the new
   await form.getByRole("button", { name: "Kod gönder" }).click();
   await completeSudoDialog(page);
   const code = page.getByRole("form", { name: "Doğrulama kodunu gir" });
-  await expect(code).toContainText(`Kodu girdiğinde ${personalEmail} yerine bu adres kişisel e-postan olur.`);
+  await expect(code).toContainText(`Kodu girince bu adres ${personalEmail} adresinin yerine geçer.`);
   await code.getByLabel("Doğrulama kodu").fill(mailedCode);
   await code.getByRole("button", { name: "Doğrula" }).click();
   await expect(page.getByRole("status").filter({ hasText: `${newAddress} doğrulandı.` })).toContainText(
