@@ -657,7 +657,7 @@ describe("EmailManager", () => {
       mockApi({ email: [{ body: payload(withPersonal) }], pending: [waiting("new@example.com", 4)] });
       render(<EmailManager />);
       const form = await codeForm();
-      expect(within(form).getByText("ada@example.com adresinin yerine geçecek.")).toBeInTheDocument();
+      expect(within(form).getByText("ada@example.com adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "ada@example.com — Değiştir" })).toBeDisabled();
     });
   });
@@ -687,7 +687,7 @@ describe("EmailManager", () => {
       fireEvent.change(input, { target: { value: "new@example.com" } });
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
       const code = await codeForm();
-      expect(within(code).getByText("ada@example.com adresinin yerine geçecek.")).toBeInTheDocument();
+      expect(within(code).getByText("ada@example.com adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.")).toBeInTheDocument();
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("change")[1]!.body).toEqual({ address: "new@example.com" });
       enterCode(code, "123456");

@@ -505,7 +505,7 @@ test("changing the personal address that is primary moves the primary to the new
   await form.getByRole("button", { name: "Kod gönder" }).click();
   await completeSudoDialog(page);
   const code = page.getByRole("form", { name: "Doğrulama kodunu gir" });
-  await expect(code).toContainText(`${personalEmail} adresinin yerine geçecek.`);
+  await expect(code).toContainText(`${personalEmail} adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.`);
   await code.getByLabel("Doğrulama kodu").fill(mailedCode);
   await code.getByRole("button", { name: "Doğrula" }).click();
   await expect(page.getByRole("status").filter({ hasText: `${newAddress} doğrulandı.` })).toContainText(

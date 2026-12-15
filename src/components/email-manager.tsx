@@ -125,6 +125,7 @@ export const emailCopy = {
     title: "Doğrulama kodunu gir",
     sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik.`,
     replaces: (current: string) => `${current} adresinin yerine geçecek.`,
+    oldAddressEnds: "Eski adresinle artık giriş yapamazsın.",
     keepsPrimary: "Birincil adresin olarak kalır.",
     attemptsLeft: (attemptsLeft: number) => `${attemptsLeft} deneme hakkın kaldı.`,
     label: "Doğrulama kodu",
@@ -718,7 +719,11 @@ function PersonalEmailFlow({
       </h3>
       <p className="email-code__lead">{emailCopy.code.sentTo(change.address)}</p>
       {replacing && !sameAddress(replacing, change.address) ? (
-        <p className="email-code__lead">{emailCopy.code.replaces(replacing)}</p>
+        <p className="email-code__lead">
+          {emailCopy.code.replaces(replacing)}
+          {/* Only a proven address signs in, so only a proven one stops signing in. */}
+          {payload.personalEmailVerified ? ` ${emailCopy.code.oldAddressEnds}` : null}
+        </p>
       ) : null}
       {proving ? <p className="email-code__lead">{emailCopy.code.keepsPrimary}</p> : null}
       {!codeClosed ? (

@@ -253,6 +253,7 @@ describe("SecurityManager", () => {
       expect(qr.getAttribute("aria-label")).not.toContain("secret");
       expect(screen.getByLabelText("Elle giriş anahtarı")).toHaveTextContent("OR4D E4DR NFXD KZTQ JZUF MSBS KR4G 2Z3B");
       expect(screen.getByText("6 haneli")).toBeInTheDocument();
+      expect(screen.getByText("Parolayla girişte kod da istenir.")).toBeInTheDocument();
       expect(container.innerHTML).not.toContain(totpSetupFixture.otpauthUri);
       expect(sudo.ensureSudo).toHaveBeenCalled();
       const setup = recorded(request.mock.calls[1]!);
@@ -421,7 +422,7 @@ describe("SecurityManager", () => {
       fireEvent.click(trigger);
 
       const dialog = await screen.findByRole("dialog", { name: "Passkey kaldırılsın mı?" });
-      expect(within(dialog).getByText("“MacBook”")).toBeInTheDocument();
+      expect(dialog).toHaveAccessibleDescription("“MacBook” ile artık giriş yapamazsın.");
       expect(within(dialog).getByRole("note")).toHaveTextContent("Bu son passkey’in ve parolan yok");
       fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -436,6 +437,19 @@ describe("SecurityManager", () => {
       expect(screen.getByText("Passkey yok")).toBeInTheDocument();
     });
 
+    it("does not say the code is gone while another verification app stays", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload({
+        totp: [
+          { reference: "t".repeat(43), label: "Telefon", createdAt: "2026-09-01T08:00:00.000Z" },
+          { reference: "u".repeat(43), label: "Tablet", createdAt: "2026-09-02T08:00:00.000Z" },
+        ],
+      })));
+      render(<SecurityManager />);
+      fireEvent.click(await screen.findByRole("button", { name: "Tablet — Kaldır" }));
+      expect(await screen.findByRole("dialog", { name: "Doğrulama uygulaması kaldırılsın mı?" }))
+        .toHaveAccessibleDescription("“Tablet” kodları artık girişte geçmez.");
+    });
+
     it("does not warn when a password exists and refreshes on a vanished credential", async () => {
       const request = vi.spyOn(globalThis, "fetch")
         .mockResolvedValueOnce(json(payload()))
@@ -444,6 +458,7 @@ describe("SecurityManager", () => {
       render(<SecurityManager />);
       fireEvent.click(await screen.findByRole("button", { name: "Telefon — Kaldır" }));
       const dialog = await screen.findByRole("dialog", { name: "Doğrulama uygulaması kaldırılsın mı?" });
+      expect(dialog).toHaveAccessibleDescription("Parolayla girişte artık kod istenmez.");
       expect(within(dialog).queryByRole("note")).not.toBeInTheDocument();
       fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("Kimlik bilgisi bulunamadı.");

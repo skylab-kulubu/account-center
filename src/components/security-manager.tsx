@@ -59,7 +59,10 @@ export const securityCopy = {
   remove: {
     button: "Kaldır",
     title: (kind: string) => `${kind} kaldırılsın mı?`,
-    body: (label: string) => `“${label}”`,
+    passkeyEffect: (label: string) => `“${label}” ile artık giriş yapamazsın.`,
+    lastTotpEffect: "Parolayla girişte artık kod istenmez.",
+    /** Another verification app stays, so the password sign-in still asks for a code. */
+    totpEffect: (label: string) => `“${label}” kodları artık girişte geçmez.`,
     lastPasskey: "Bu son passkey’in ve parolan yok. Geriye yalnız YTÜ hesabınla giriş kalır.",
     confirm: "Kaldır",
     removed: (kind: string) => `${kind} kaldırıldı.`,
@@ -154,6 +157,9 @@ function RemoveDialog({
 }) {
   const kind = flow.section === "totp" ? securityCopy.totp.kind : securityCopy.passkeys.kind;
   const name = credentialName(flow.credential, kind);
+  const effect = flow.section === "passkeys"
+    ? securityCopy.remove.passkeyEffect(name)
+    : payload.totp.length === 1 ? securityCopy.remove.lastTotpEffect : securityCopy.remove.totpEffect(name);
   const lastPasskeyWithoutPassword = flow.section === "passkeys" &&
     !payload.password &&
     payload.passkeys.length === 1;
@@ -162,7 +168,7 @@ function RemoveDialog({
       <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
         <DialogHeader>
           <DialogTitle>{securityCopy.remove.title(kind)}</DialogTitle>
-          <DialogDescription>{securityCopy.remove.body(name)}</DialogDescription>
+          <DialogDescription>{effect}</DialogDescription>
         </DialogHeader>
         <DialogBody className="account-dialog__body">
           {lastPasskeyWithoutPassword ? (

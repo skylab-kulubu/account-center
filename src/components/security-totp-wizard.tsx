@@ -25,6 +25,7 @@ export type TotpSetup = {
 
 export const totpCopy = {
   title: "Doğrulama uygulaması ekle",
+  effect: "Parolayla girişte kod da istenir.",
   starting: "Kurulum hazırlanıyor",
   scan: "Doğrulama uygulamanla bu QR kodu tara.",
   manualLead: "Kurulum anahtarı:",
@@ -232,6 +233,7 @@ export function TotpSetupWizard({
         </div>
       ) : setup ? (
         <form className="security-totp" onSubmit={(event) => void confirm(event)}>
+          <p className="email-code__lead">{totpCopy.effect}</p>
           <ol className="security-steps">
             <li>
               <p>{totpCopy.scan}</p>
