@@ -190,6 +190,17 @@ body {
   outline: none;
 }
 
+/* On short screens the list scrolls above the message, leaving every action reachable. */
+.shell-content:has(> [data-reauth-result]) {
+  max-height: calc(100dvh - var(--shell-bar-height) - 7rem - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  padding-bottom: 1rem;
+}
+
+.shell[data-embedded] .shell-content:has(> [data-reauth-result]) {
+  max-height: calc(100dvh - 7rem - env(safe-area-inset-bottom));
+}
+
 .page-stack,
 .home {
   display: flex;

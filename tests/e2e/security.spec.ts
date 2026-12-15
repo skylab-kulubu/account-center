@@ -635,7 +635,10 @@ test("closing the Sudo dialog over a removal leaves focus in the removal dialog,
   // The page behind is only aria-hidden: Tab from a lost focus would walk onto the skip link and the menu.
   for (let index = 0; index < 5; index += 1) {
     await page.keyboard.press("Tab");
-    await expect.poll(() => removal.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    await expect.poll(
+      () => removal.evaluate((element) => element.contains(document.activeElement)),
+      { message: `Focus stays in the removal dialog after Tab ${index + 1} of 5` },
+    ).toBe(true);
   }
   await expect(removal).toBeVisible();
   expect(errors).toEqual([]);
