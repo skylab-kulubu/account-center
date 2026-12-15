@@ -11,6 +11,7 @@ import { seedAuthenticatedSession } from "./auth-session";
  * seconds, long enough to push a page that a test is waiting for past its
  * assertion timeout. The responses themselves do not matter (most answer a
  * redirect or 401 without a session); only the compilation does.
+ * `src/app/e2e-warm-up.test.ts` fails when a route is missing from these lists.
  */
 const pages = [
   "/",
@@ -72,6 +73,11 @@ const mutations = [
   "/api/account/security/passkeys/register",
   "/api/account/deletion",
   "/api/account/deletion/prepare",
+  "/api/account/deletion/status/retry",
+  "/api/account/promotional-consent",
+  "/api/account/team-page-consent",
+  "/api/account/sudo/email-code/send",
+  "/api/account/sudo/email-code/verify",
   "/api/account/club-profile/picture",
   "/api/account/club-profile/student-card",
   "/api/account/app-preferences/forms",
@@ -121,7 +127,7 @@ async function warmAuthenticatedPages(baseURL: string, paths: string[]) {
 }
 
 /** The erasure-mode server compiles the same routes again; only the deletion flow runs there. */
-const erasurePages = ["/delete-account", "/account-deletion", "/api/account/deletion/status"];
+const erasurePages = ["/login", "/delete-account", "/account-deletion", "/api/account/deletion/status"];
 const erasureMutations = [
   "/api/account/deletion",
   "/api/account/deletion/prepare",
