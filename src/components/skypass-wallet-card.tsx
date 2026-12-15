@@ -32,25 +32,25 @@ const SUDO_LINK_MARGIN_MS = 60_000;
 
 const networkProblem: SafeProblem = {
   title: "Bağlantı kurulamadı",
-  detail: "İsteğin sunucuya ulaşmadı. İnternet bağlantını kontrol edip yeniden dene.",
+  detail: "İnternet bağlantını kontrol edip yeniden dene.",
   status: 0,
 };
 
 const linkFallback: SafeProblem = {
-  title: "Google Cüzdan bağlantısı alınamadı",
-  detail: "Kısa bir süre sonra yeniden deneyebilirsin.",
+  title: "Google Cüzdan açılamadı",
+  detail: "Biraz sonra yeniden dene.",
   status: 500,
 };
 
 const revokeFallback: SafeProblem = {
   title: "Pas kaldırılamadı",
-  detail: "Kısa bir süre sonra yeniden deneyebilirsin.",
+  detail: "Biraz sonra yeniden dene.",
   status: 500,
 };
 
 const contractProblem: SafeProblem = {
-  title: "Google Cüzdan: beklenmeyen yanıt",
-  detail: "Sayfayı yenileyip yeniden dene.",
+  title: "Google Cüzdan açılamadı",
+  detail: "Sayfayı yenile.",
   status: 502,
 };
 
@@ -76,7 +76,7 @@ function parseProblem(value: unknown, status: number, fallback: SafeProblem): Sa
   const detail = typeof value.detail === "string" && value.detail.length <= 512 ? value.detail : fallback.detail;
   return {
     title: typeof value.title === "string" && value.title.length <= 160 ? value.title : fallback.title,
-    detail: seconds === null ? detail : `${detail} Yaklaşık ${seconds} saniye sonra yeniden deneyebilirsin.`,
+    detail: seconds === null ? detail : `${detail} ${seconds} saniye sonra yeniden dene.`,
     status,
     ...(typeof value.code === "string" && value.code.length <= 64 ? { code: value.code } : {}),
   };
@@ -207,7 +207,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
         restoreFocus.current = "add";
         setFeedback({
           tone: "success",
-          message: `Kimliğin doğrulandı. Pası eklemek için “${GOOGLE_WALLET_BUTTON_LABEL}” düğmesine yeniden bas.`,
+          message: `Kimliğin doğrulandı. “${GOOGLE_WALLET_BUTTON_LABEL}” düğmesine yeniden bas.`,
         });
       }
     } finally {
@@ -264,13 +264,13 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           restoreFocus.current = "add";
           setFeedback({
             tone: "success",
-            message: `Google Cüzdan sekmesi kapatıldı. Pası eklemek için “${GOOGLE_WALLET_BUTTON_LABEL}” düğmesine yeniden bas.`,
+            message: `Google Cüzdan sekmesi kapandı. “${GOOGLE_WALLET_BUTTON_LABEL}” düğmesine yeniden bas.`,
           });
         } else {
           tab.location.replace(saveUrl);
           setFeedback({
             tone: "success",
-            message: "Google Cüzdan yeni sekmede açıldı. Pası orada kaydet; kapıda telefonundaki kodu göstermen yeterli.",
+            message: "Google Cüzdan yeni sekmede açıldı.",
           });
         }
       } finally {
@@ -302,7 +302,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
       restoreFocus.current = "add";
       setFeedback({
         tone: "success",
-        message: "Pas kaldırıldı. Telefonundaki kopyanın kodları artık kapıyı açmaz; istersen yeniden ekleyebilirsin.",
+        message: "Pas kaldırıldı.",
       });
     } finally {
       setConfirmRevoke(false);
@@ -323,15 +323,9 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           </span>
           <span className="settings-row__copy">
             <strong>SkyPass</strong>
-            <small>
-              {off
-                ? "Google Cüzdan şu anda kapalı; daha sonra yeniden dene."
-                : issued
-                  ? "Pasın etkin. Yeni bir telefona eklemek ya da kartı güncellemek için yeniden ekleyebilirsin."
-                  : "Henüz Google Cüzdan’a eklenmedi."}
-            </small>
+            {off ? <small>Google Cüzdan şu anda kullanılamıyor.</small> : null}
           </span>
-          <StatusBadge tone={issued ? "positive" : "neutral"}>{issued ? "Pas etkin" : "Pas yok"}</StatusBadge>
+          <StatusBadge tone={issued ? "positive" : "neutral"}>{issued ? "Etkin" : "Yok"}</StatusBadge>
         </span>
         {off ? null : (
           <span className="wallet-card__actions">
@@ -353,7 +347,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
             ) : null}
             {platform === "apple-mobile" ? (
               <span className="wallet-card__platform-note">
-                Google Cüzdan iPhone’da yok; Apple Cüzdan desteği daha sonra gelecek.
+                Google Cüzdan iPhone’da yok.
               </span>
             ) : null}
             {pending === "link" ? <ActionProgress label="Bağlantı hazırlanıyor" /> : null}
@@ -372,10 +366,10 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
             ) : null}
           </span>
         )}
-        <small className="wallet-card__note">
+        {issued ? <small className="wallet-card__note">
           <Smartphone aria-hidden="true" size={14} />
-          Telefonunu kaybettiysen ya da değiştirdiysen pası kaldır: eski telefondaki kodlar hemen geçersiz olur.
-        </small>
+          Telefonunu kaybettiysen pası kaldır.
+        </small> : null}
       </div>
       <ConfirmDialog
         open={confirmRevoke}
@@ -385,9 +379,9 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           setConfirmRevoke(false);
         }}
         title="Pas Google Cüzdan’dan kaldırılsın mı?"
-        description="Telefonundaki SkyPass’in kodları hemen kapıyı açmaz olur ve kart Google Cüzdan’da süresi dolmuşlara taşınır. Yeniden eklediğinde yeni bir pas oluşturulur."
+        description="Telefonundaki SkyPass kodları kapıyı açmaz olur."
         actionLabel="Pası kaldır"
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür."
+        stallMessage="Yanıt gecikti; istek sürüyor."
         destructive
         pending={pending === "revoke"}
         onAction={() => void revoke()}

@@ -266,7 +266,7 @@ test("a rejected password and a cancelled passkey disable the focused control, a
 
   await dialog.getByRole("tab", { name: "Passkey" }).click();
   await dialog.getByRole("button", { name: "Passkey ile doğrula" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Passkey doğrulaması tamamlanmadı");
+  await expect(dialog.getByRole("alert")).toContainText("Passkey ile doğrulanmadı");
   await tabStaysInside();
   expect(errors).toEqual([]);
 });
@@ -297,13 +297,13 @@ test("lockout and Microsoft fallback states render the Turkish copy and the allo
   await openSudoDialog(page);
   const fallback = awaitSudoResult(page);
   await expect(dialog.getByRole("tab")).toHaveCount(0);
-  await expect(dialog.getByText("Hesabında parola, passkey ya da doğrulama uygulaması tanımlı değil.")).toBeVisible();
+  await expect(dialog.getByText("Hesabında parola, passkey ya da doğrulama uygulaması yok.")).toBeVisible();
   const form = dialog.locator("form");
   await expect(form).toHaveAttribute("action", "/api/account/sudo/reauthenticate");
   await expect(form).toHaveAttribute("method", "post");
   await expect(form.locator("input[name='csrfToken']")).toHaveValue(csrfToken);
   await expect(form.locator("input[name='returnTo']")).toHaveValue("/security");
-  await expect(dialog.getByRole("button", { name: "Microsoft ile yeniden doğrula" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "YTÜ hesabıyla doğrula" })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(await fallback).toMatchObject({ verified: false });
 });
@@ -326,7 +326,7 @@ test("the Microsoft re-authentication return is announced, stripped from the add
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await gotoAuthenticatedPage(page, "/security?sudo=method_available");
-  await expect(page.getByRole("status").filter({ hasText: "Microsoft ile doğrulama gerekmiyor" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "YTÜ hesabıyla doğrulama gerekmiyor" })).toBeVisible();
   await expect(page).toHaveURL(`${baseUrl}/security`);
 });
 
@@ -370,10 +370,10 @@ test("the sudo token the Microsoft return earned carries a security change throu
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await form.getByLabel("Yeni parola", { exact: true }).fill(firstPassword);
   await form.getByLabel("Yeni parola (tekrar)").fill(firstPassword);
-  await form.getByRole("button", { name: "Parolayı kaydet" }).click();
+  await form.getByRole("button", { name: "Kaydet", exact: true }).click();
 
-  const notice = page.getByRole("status").filter({ hasText: "İşlem tamamlandı" });
-  await expect(notice).toContainText("Parola belirlendi.");
+  const notice = page.getByRole("status").filter({ hasText: "Parola belirlendi." });
+  await expect(notice).toBeVisible();
   // No second challenge: the mutation was sent once and no dialog was ever needed.
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(changes).toHaveLength(1);

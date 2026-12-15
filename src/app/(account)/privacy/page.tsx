@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <div className="page-stack">
       <AccountPageHeader route={route} />
-      <SectionCard id="privacy-mail" title="Postalar">
+      <SectionCard id="privacy-mail" title="E-postalar">
         <SectionRow href="/communication-preferences" label="İletişim tercihleri" value="Duyuru, haber, tanıtım" />
       </SectionCard>
       <SectionCard id="privacy-texts" title="KVKK">

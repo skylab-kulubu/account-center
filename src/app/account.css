@@ -1041,12 +1041,6 @@ body {
   line-height: 1.2;
 }
 
-.home-title p {
-  margin: 6px 0 0;
-  color: var(--muted-foreground);
-  font-size: 14px;
-}
-
 @media not all and (max-width: 768px) {
   .home-title[data-wide="hidden"] {
     display: none;

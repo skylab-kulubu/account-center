@@ -64,7 +64,7 @@ function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
 
 /** A Keycloak-side 401 ends the local session like every account route; a core 401 only reports it. */
 async function failureResponse(request: NextRequest, services: Services, sessionUse: SessionUse, error: unknown) {
-  const response = problemResponse(request, toSkyPassWalletProblem(error));
+  const response = problemResponse(request, toSkyPassWalletProblem(error, request.method === "DELETE" ? "Pas kaldırılamadı" : undefined));
   if (response.status === 401 && !(error instanceof CoreSkyPassWalletError)) {
     try {
       await services.sessions.revokeSession(sessionUse.session.id);

@@ -160,13 +160,13 @@ describe("promotional consent BFF routes", () => {
     mocks.grant.mockRejectedValue(new CoreConsentError("rejected"));
     const refused = await POST(mutation("POST"));
     expect(refused.status).toBe(400);
-    await expect(refused.json()).resolves.toMatchObject({ title: "Tanıtım izni değiştirilemedi", detail: "Sayfayı yenileyip yeniden dene; iznin değişmedi." });
+    await expect(refused.json()).resolves.toMatchObject({ title: "Tanıtım izni kaydedilemedi", detail: "Sayfayı yenile." });
 
     mocks.grant.mockRejectedValue(new CoreConsentError("unavailable"));
     const down = await POST(mutation("POST"));
     expect(down.status).toBe(503);
     const body = await down.json();
-    expect(body.detail).toBe("İznin değişmedi. Biraz sonra yeniden dene.");
+    expect(body.detail).toBe("Biraz sonra yeniden dene.");
     expect(JSON.stringify(body)).not.toMatch(/Core|tekrar dene/);
   });
 

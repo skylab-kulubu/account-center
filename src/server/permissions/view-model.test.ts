@@ -116,8 +116,8 @@ describe("Permissions view model", () => {
       });
       expect(model.privileges).toEqual([
         { kind: "admin", label: "Yönetim", description: expect.stringContaining("ekip sınırı olmadan") },
-        { kind: "board", label: "Yönetim Kurulu", description: expect.stringContaining("Yönetim Kurulu") },
-        { kind: "audit", label: "Denetim Kurulu", description: expect.stringContaining("Denetim Kurulu") },
+        { kind: "board", label: "Yönetim Kurulu", description: expect.stringContaining("yönetebilirsin") },
+        { kind: "audit", label: "Denetim Kurulu", description: expect.stringContaining("okuyabilirsin") },
       ]);
       expect(model.teams).toEqual([]);
     });
@@ -186,8 +186,8 @@ describe("Permissions view model", () => {
         },
         {
           code: "skynotify:system-mails:read",
-          label: "Sistem postalarını okuma",
-          description: expect.stringContaining("sistem postalarının içeriğini"),
+          label: "Sistem e-postalarını okuma",
+          description: expect.stringContaining("sistem e-postalarının içeriğini"),
         },
       ]);
     });
@@ -295,7 +295,7 @@ describe("Permissions view model", () => {
       expect(model.privileges).toEqual([{
         kind: "audit",
         label: "Denetim Kurulu",
-        description: expect.stringContaining("okuyabilirsin; hiçbir şeyi değiştiremezsin"),
+        description: expect.stringContaining("okuyabilirsin; değiştiremezsin"),
       }]);
       expect(model.privileges[0]?.description).not.toContain("yönet");
       for (const application of model.applications) expect(application.unlabelledCount).toBe(0);

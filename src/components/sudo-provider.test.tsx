@@ -162,18 +162,18 @@ describe("SudoProvider", () => {
     cleanup();
     navigation.search = "sudo=cancelled";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Yeniden doğrulama tamamlanmadı");
+    expect(await screen.findByRole("status")).toHaveTextContent("Kimliğin doğrulanmadı");
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/security");
 
     cleanup();
     navigation.search = "sudo=unavailable";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Yeniden doğrulama kaydedilemedi");
+    expect(await screen.findByRole("status")).toHaveTextContent("Kimliğin doğrulanamadı");
 
     cleanup();
     navigation.search = "sudo=method_available";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Microsoft ile doğrulama gerekmiyor");
+    expect(await screen.findByRole("status")).toHaveTextContent("YTÜ hesabıyla doğrulama gerekmiyor");
 
     cleanup();
     navigation.search = "sudo=<script>";

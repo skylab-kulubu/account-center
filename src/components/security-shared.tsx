@@ -33,15 +33,15 @@ export type Feedback = {
 };
 
 export const sharedCopy = {
-  network: "Bağlantı kurulamadı. Kısa bir süre sonra yeniden dene.",
+  network: "Bağlantı kurulamadı. Yeniden dene.",
   unexpected: "İşlem tamamlanamadı. Yeniden dene.",
-  csrfRenewed: "Oturum bilgin yenilendi. Lütfen yeniden dene.",
+  csrfRenewed: "İşlem tamamlanamadı. Yeniden dene.",
   tooMany: "Çok fazla deneme yaptın.",
   locked: "Hesabın geçici olarak kilitlendi.",
   waitPrefix: "Yeniden denemek için bekle:",
-  sudoCancelled: "Kimliğini doğrulamadığın için değişiklik yapılmadı.",
-  spiTokenRequired: "Doğrulaman tamamlandı ama güvenlik işlemi için ek doğrulama gerekiyor; yeniden dene.",
-  sudoStale: "Doğrulamanın süresi doldu ve yeniden doğrulama tamamlanmadı. Yeniden dene.",
+  sudoCancelled: "Kimliğin doğrulanmadığı için değişiklik yapılmadı.",
+  spiTokenRequired: "Kimliğini bir kez daha doğrulaman gerekiyor. Yeniden dene.",
+  sudoStale: "Doğrulamanın süresi doldu. Yeniden dene.",
 } as const;
 
 const CREDENTIAL_REFERENCE = /^[A-Za-z0-9_-]{43}$/;

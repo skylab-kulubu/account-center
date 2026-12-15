@@ -59,22 +59,22 @@ const notices: Record<string, Notice> = {
   confirmed: {
     tone: "positive",
     title: "Kimliğin doğrulandı",
-    detail: "Microsoft ile yeniden doğrulama tamamlandı. Yaklaşık 5 dakika boyunca hassas işlemleri yeniden doğrulamadan yapabilirsin.",
+    detail: "",
   },
   cancelled: {
     tone: "neutral",
-    title: "Yeniden doğrulama tamamlanmadı",
-    detail: "Hesabında değişiklik yapılmadı. İstediğinde yeniden deneyebilirsin.",
+    title: "Kimliğin doğrulanmadı",
+    detail: "Değişiklik yapılmadı.",
   },
   method_available: {
     tone: "warning",
-    title: "Microsoft ile doğrulama gerekmiyor",
-    detail: "Hesabında parola, passkey ya da doğrulama uygulaması var. Hassas işlemden önce kimliğini bunlarla doğrula; Microsoft ile yeniden doğrulama yalnız hiçbiri olmayanlar içindir.",
+    title: "YTÜ hesabıyla doğrulama gerekmiyor",
+    detail: "Parolan, passkey’in ya da doğrulama uygulamanla doğrula.",
   },
   unavailable: {
     tone: "warning",
-    title: "Yeniden doğrulama kaydedilemedi",
-    detail: "Doğrulama başlatılamadı ya da sonucu kaydedilemedi. Kısa bir süre sonra yeniden dene.",
+    title: "Kimliğin doğrulanamadı",
+    detail: "Biraz sonra yeniden dene.",
   },
 };
 
@@ -103,7 +103,7 @@ function ReauthenticationNotice() {
   return (
     <div className="action-notice sudo-notice" data-tone={notice.tone} role="status">
       <strong>{notice.title}</strong>
-      <span>{notice.detail}</span>
+      {notice.detail ? <span>{notice.detail}</span> : null}
     </div>
   );
 }

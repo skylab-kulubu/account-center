@@ -93,10 +93,10 @@ export type IdentityRouteProblem = {
 export type NameChangePayload = { coreSync: "synced" | "failed" | "disabled" };
 
 export const identityRouteCopy = {
-  invalidRequest: "İstek anlaşılamadı. Sayfayı yenileyip yeniden dene.",
-  unavailable: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden dene.",
-  contract: "Kimlik hizmetinin yanıtı desteklenen sürümle eşleşmedi. Değişiklik yapılmadı.",
-  unexpected: "Beklenmeyen bir sorun oluştu. Değişiklik yapılmadı.",
+  invalidRequest: "Bir sorun oluştu. Sayfayı yenile.",
+  unavailable: "Şu anda yapılamıyor. Biraz sonra yeniden dene.",
+  contract: "Bir sorun oluştu. Değişiklik yapılmadı.",
+  unexpected: "Bir sorun oluştu. Değişiklik yapılmadı.",
   tooManyAttempts: "Çok fazla deneme yaptın. Biraz sonra yeniden dene.",
 } as const;
 const copy = identityRouteCopy;

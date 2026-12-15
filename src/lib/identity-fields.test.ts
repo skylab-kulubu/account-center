@@ -47,7 +47,7 @@ describe("person name rules", () => {
   it("words every rule in Turkish with the field label", () => {
     expect(personNameMessage("firstName", "empty")).toBe("Ad boş olamaz.");
     expect(personNameMessage("lastName", "too_long")).toBe("Soyad en fazla 64 karakter olabilir.");
-    expect(personNameMessage("firstName", "invisible_characters")).toMatch(/^Ad görünmez/);
+    expect(personNameMessage("firstName", "invisible_characters")).toMatch(/^Ad geçersiz karakter/);
     expect(personNameMessage("lastName", "prohibited_characters")).toMatch(/^Soyad şu karakterleri içeremez: < >/);
   });
 });

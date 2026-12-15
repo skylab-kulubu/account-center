@@ -81,8 +81,8 @@ export type EmailRouteProblem = {
 
 
 export const emailRouteCopy = {
-  refusedAddress: "Bu adres kullanılamıyor: geçerli bir e-posta adresi değil ya da zaten hesabında kayıtlı.",
-  codeLimit: "Şu anda yeni doğrulama kodu istenemiyor: bir saatte en fazla üç kod gönderilir, kısa sürede yapılan hesap değişikliklerinin de bir sınırı var.",
+  refusedAddress: "Bu adres kullanılamıyor; geçersiz ya da zaten kayıtlı.",
+  codeLimit: "Saatte en fazla üç kod gönderilir.",
   invalidChoice: "Birincil adres için okul ya da kişisel e-postanı seç.",
 } as const;
 const copy = emailRouteCopy;

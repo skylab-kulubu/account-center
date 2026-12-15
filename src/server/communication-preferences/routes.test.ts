@@ -157,7 +157,7 @@ describe("communication preference BFF routes", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("content-type")).toBe("application/problem+json");
     await expect(response.json()).resolves.toMatchObject({
-      title: "İletişim tercihleri şu an kullanılamıyor",
+      title: "İletişim tercihleri henüz açık değil",
       code: "communication_preferences_unavailable",
     });
   });

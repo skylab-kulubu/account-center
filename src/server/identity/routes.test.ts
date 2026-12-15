@@ -289,8 +289,8 @@ describe("identity BFF routes", () => {
 
     it("refuses invisible, prohibited, empty and over-long names locally with the field named", async () => {
       const cases: Array<[unknown, "firstName" | "lastName", RegExp]> = [
-        [{ firstName: "Ada​Lovelace", lastName: "Byron" }, "firstName", /^Ad görünmez/],
-        [{ firstName: "Ada", lastName: "Byron King" }, "lastName", /^Soyad görünmez/],
+        [{ firstName: "Ada​Lovelace", lastName: "Byron" }, "firstName", /^Ad geçersiz karakter/],
+        [{ firstName: "Ada", lastName: "Byron King" }, "lastName", /^Soyad geçersiz karakter/],
         [{ firstName: "Ada<script>", lastName: "Byron" }, "firstName", /^Ad şu karakterleri içeremez/],
         [{ firstName: "Ada", lastName: "   " }, "lastName", /^Soyad boş olamaz/],
         [{ firstName: "x".repeat(65), lastName: "Byron" }, "firstName", /^Ad en fazla 64 karakter/],

@@ -24,11 +24,11 @@ describe("login page", () => {
 
   it("alerts a failed sign-in and tells a signed-out person their session closed", async () => {
     await renderLogin({ error: "unavailable" });
-    expect(screen.getByRole("alert")).toHaveTextContent("Giriş tamamlanamadı. Lütfen yeniden dene.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Giriş tamamlanamadı. Yeniden dene.");
     cleanup();
 
     await renderLogin({ loggedOut: "1" });
-    expect(screen.getByRole("status")).toHaveTextContent("Bu cihazdaki Hesap Merkezi oturumu kapatıldı.");
+    expect(screen.getByRole("status")).toHaveTextContent("Çıkış yapıldı.");
   });
 
   it("draws the session scene when the account gate ended the session, its button signing in again", async () => {
@@ -39,6 +39,6 @@ describe("login page", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Yeniden giriş yap" }))
       .toHaveAttribute("href", "/api/auth/login?returnTo=%2Fsessions");
-    expect(screen.queryByText("Bu cihazdaki Hesap Merkezi oturumu kapatıldı.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Çıkış yapıldı.")).not.toBeInTheDocument();
   });
 });

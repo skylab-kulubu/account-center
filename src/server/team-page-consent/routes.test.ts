@@ -150,13 +150,13 @@ describe("team page consent BFF routes", () => {
     mocks.grant.mockRejectedValue(new CoreConsentError("rejected"));
     const refused = await DELETE(mutation("DELETE"));
     expect(refused.status).toBe(400);
-    await expect(refused.json()).resolves.toMatchObject({ title: "Ekip sayfası ayarı değiştirilemedi", detail: "Sayfayı yenileyip yeniden dene; ayarın değişmedi." });
+    await expect(refused.json()).resolves.toMatchObject({ title: "Ekip sayfası ayarı kaydedilemedi", detail: "Sayfayı yenile." });
 
     mocks.grant.mockRejectedValue(new CoreConsentError("unavailable"));
     const down = await DELETE(mutation("DELETE"));
     expect(down.status).toBe(503);
     const body = await down.json();
-    expect(body.detail).toBe("Ayarın değişmedi. Biraz sonra yeniden dene.");
+    expect(body.detail).toBe("Biraz sonra yeniden dene.");
     expect(JSON.stringify(body)).not.toMatch(/Core|tekrar dene/);
   });
 

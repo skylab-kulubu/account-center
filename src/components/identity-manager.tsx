@@ -51,124 +51,117 @@ export type IdentityPayload = {
 };
 
 export const identityCopy = {
-  loading: "Kimlik bilgilerin yükleniyor",
+  loading: "Kimlik bilgileri yükleniyor",
   loadFailed: {
     title: "Kimlik bilgileri yüklenemedi",
-    detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+    detail: "Biraz sonra yeniden dene.",
   },
   contract: {
-    title: "Kimlik bilgileri: beklenmeyen yanıt",
-    detail: "Sayfayı yenileyip yeniden dene.",
+    title: "Kimlik bilgileri yüklenemedi",
+    detail: "Sayfayı yenile.",
   },
   name: {
     title: "Ad soyad",
     missing: "Tanımlı değil",
-    locked: "YTÜ hesabından gelir; yönetim ekibi düzeltebilir.",
-    lockedBadge: "YTÜ kaydından",
-    editable: "Adını buradan değiştirebilirsin. YTÜ hesabını bağladığında adın YTÜ kaydından gelir.",
-    edit: "Adı düzenle",
+    locked: "Yanlışsa yönetim ekibine yaz.",
+    lockedBadge: "YTÜ hesabından",
+    edit: "Düzenle",
     formTitle: "Adı düzenle",
-    hint: `Her alan en fazla ${MAX_PERSON_NAME_LENGTH} karakter; görünmez karakterler ve < > & " gibi işaretler kullanılamaz.`,
-    save: "Adı kaydet",
+    hint: `En fazla ${MAX_PERSON_NAME_LENGTH} karakter; < > & " gibi işaretler kullanılamaz.`,
+    save: "Kaydet",
     saving: "Kaydediliyor",
     saved: "Adın güncellendi.",
-    coreDeferred: "Kulüp profilindeki adın daha sonra eşitlenecek.",
-    unchanged: "Adında değişiklik yok.",
-    lockedNow: "Adın artık YTÜ kaydından geliyor; buradan değiştirilemez.",
+    coreDeferred: "Kulüp profilindeki adın daha sonra güncellenecek.",
+    unchanged: "Değişiklik yok.",
+    lockedNow: "Adın artık YTÜ hesabından geliyor; buradan değiştirilemez.",
   },
   username: {
     title: "Kullanıcı adı",
     change: "Kullanıcı adını değiştir",
     formTitle: "Kullanıcı adını değiştir",
     label: "Yeni kullanıcı adı",
-    hint: "3–30 karakter; yalnız küçük harf (a-z), rakam, nokta ve alt çizgi. Büyük harfler küçültülür.",
+    hint: "3–30 karakter: küçük harf (a-z), rakam, nokta ve alt çizgi.",
     continue: "Devam et",
     same: "Bu zaten kullanıcı adın.",
     taken: "Bu kullanıcı adı kullanılıyor.",
     cooldown: (absolute: string, relative: string) =>
-      `Kullanıcı adını en erken ${absolute} tarihinde yeniden değiştirebilirsin (${relative}).`,
+      `Kullanıcı adını en erken ${absolute} tarihinde değiştirebilirsin (${relative}).`,
     changing: "Değiştiriliyor",
-    changed: (username: string) => `Kullanıcı adın ${username} olarak değiştirildi. Bundan sonra giriş yaparken bu adı kullan.`,
+    changed: (username: string) => `Kullanıcı adın artık ${username}.`,
     confirm: {
       title: "Kullanıcı adın değişsin mi?",
-      lead: (username: string) => `Yeni kullanıcı adın ${username} olacak. Devam etmeden önce şunları bil:`,
+      lead: (username: string) => `Yeni kullanıcı adın: ${username}`,
       consequences: [
-        "Giriş yaparken yeni adını kullanacaksın.",
         "Eski adın boşa çıkar ve başkası alabilir.",
         "Kullanıcı adını 14 günde bir değiştirebilirsin.",
       ],
-      sudo: "Onayladıktan sonra kimliğini doğrulaman istenir.",
-      confirm: "Onayla ve doğrula",
+      confirm: "Değiştir",
     },
   },
   ytu: {
-    title: "YTÜ durumu",
-    verified: "Doğrulanmış YTÜ hesabı",
+    title: "YTÜ hesabı",
+    verified: "YTÜ hesabın bağlı",
     verifiedBadge: "Doğrulandı",
     verifiedDetail: (schoolEmail: string | null) =>
       schoolEmail
-        ? `${schoolEmail} adresiyle bağlı. Adın ve okul e-postan YTÜ kaydından gelir.`
-        : "YTÜ Microsoft hesabın bağlı. Adın ve okul e-postan YTÜ kaydından gelir.",
+        ? schoolEmail
+        : "Adın ve okul e-postan YTÜ hesabından gelir.",
     unverified: "YTÜ hesabın bağlı değil",
-    unverifiedDetail: "YTÜ Microsoft hesabını bağladığında adın ve okul e-postan YTÜ kaydından gelir ve kilitlenir.",
-    link: "YTÜ hesabımı bağla",
+    link: "YTÜ hesabını bağla",
     confirm: {
       title: "YTÜ hesabın bağlansın mı?",
-      lead: "Microsoft ile YTÜ hesabına giriş yapacaksın. Devam etmeden önce şunları bil:",
       consequences: [
-        "Bağlandıktan sonra adın ve okul e-postan YTÜ kaydından gelir ve buradan değiştirilemez.",
-        "Okul e-postan, giriş yaptığın YTÜ Microsoft hesabındaki adres olur.",
-        "Bağlantı kalıcıdır; buradan kaldırılamaz.",
+        "Adın ve okul e-postan YTÜ hesabından gelir; buradan değiştirilemez.",
+        "Okul e-postan, giriş yaptığın YTÜ hesabındaki adres olur.",
+        "Bağlantı kalıcıdır; kaldırılamaz.",
       ],
-      note: "Onayladıktan sonra kimliğini doğrulaman istenir; ardından kısa bir süre için e.yildizskylab.com ve Microsoft sayfalarına gideceksin ve işlem bitince bu sayfaya dönersin.",
-      confirm: "Onayla ve devam et",
-      redirecting: "Yönlendiriliyor",
+      confirm: "Devam et",
+      redirecting: "Microsoft’a yönlendiriliyorsun",
     },
-    unexpectedAnswer: "Yönlendirme adresi alınamadı. Yeniden dene.",
+    unexpectedAnswer: "Yönlendirilemedi. Yeniden dene.",
     notices: {
       linked: {
         tone: "positive",
         title: "YTÜ hesabın bağlandı",
-        detail: "Adın ve okul e-postan artık YTÜ kaydından gelir ve buradan değiştirilemez.",
+        detail: "Adın ve okul e-postan artık YTÜ hesabından gelir.",
         // Only shown when the freshly read identity confirms the link.
         assertsLink: true,
       },
       cancelled: {
         tone: "neutral",
-        title: "Bağlama tamamlanmadı",
-        detail: "Hesabında değişiklik yapılmadı. İstediğinde yeniden deneyebilirsin.",
+        title: "YTÜ hesabı bağlanmadı",
+        detail: "Değişiklik yapılmadı.",
       },
       error: {
         tone: "warning",
         title: "YTÜ hesabı bağlanamadı",
-        detail: "YTÜ girişi tamamlanamadı ya da bu Microsoft hesabı başka bir SKY LAB hesabına bağlı. Yeniden dene; sorun sürerse yönetim ekibine yaz.",
+        detail: "Bu YTÜ hesabı başka bir SKY LAB hesabına bağlı olabilir. Yeniden dene; sorun sürerse yönetim ekibine yaz.",
       },
       unverified: {
         tone: "warning",
         title: "Bağlantı doğrulanamadı",
-        detail: "Microsoft girişi tamamlandı ama hesabında YTÜ bağlantısı görünmüyor. Bu sayfa güncel durumu gösterir; bağlı görünmüyorsa yeniden dene.",
+        detail: "YTÜ hesabın bağlı görünmüyor. Yeniden dene.",
       },
     },
     alreadyLinkedNotice: {
       tone: "neutral",
       title: "YTÜ hesabın zaten bağlı",
-      detail: "Adın ve okul e-postan YTÜ kaydından geliyor; yeniden bağlaman gerekmez.",
+      detail: "",
       assertsLink: true,
     },
   },
   email: {
     title: "E-posta",
     primary: "Birincil e-posta",
-    primaryDetail: "SKY LAB postaları bu adrese gelir; giriş yaparken de kullanabilirsin.",
+    primaryDetail: "SKY LAB e-postaları bu adrese gelir.",
     verified: "Doğrulandı",
     unverified: "Doğrulanmadı",
     missing: "Tanımlı değil",
     school: "Okul e-postası",
-    schoolDetail: "YTÜ hesabından gelir; buradan değiştirilemez.",
+    schoolDetail: "Buradan değiştirilemez.",
     schoolMissing: "Kayıtlı değil",
     schoolBadge: "YTÜ hesabından gelir",
     manage: "E-posta ayarları",
-    manageDetail: "Kişisel e-posta ekleyebilir ve SKY LAB postalarının gideceği birincil adresi seçebilirsin.",
   },
 } as const;
 
@@ -619,7 +612,6 @@ function UsernameForm({
               <ul className="security-hints identity-consequences">
                 {identityCopy.username.confirm.consequences.map((consequence) => <li key={consequence}>{consequence}</li>)}
               </ul>
-              <p className="identity-consequences__sudo">{identityCopy.username.confirm.sudo}</p>
             </DialogBody>
             <DialogFooter>
               <Button type="button" onClick={dismissConfirmation} variant="outline">
@@ -717,13 +709,11 @@ function YtuLinkDialog({
       <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
         <DialogHeader>
           <DialogTitle>{identityCopy.ytu.confirm.title}</DialogTitle>
-          <DialogDescription>{identityCopy.ytu.confirm.lead}</DialogDescription>
         </DialogHeader>
         <DialogBody className="account-dialog__body">
           <ul className="security-hints identity-consequences">
             {identityCopy.ytu.confirm.consequences.map((consequence) => <li key={consequence}>{consequence}</li>)}
           </ul>
-          <p className="identity-consequences__sudo">{identityCopy.ytu.confirm.note}</p>
           <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
         </DialogBody>
         <DialogFooter>
@@ -873,16 +863,15 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
   const visibleNotices = notices.filter((notice) => !notice.assertsLink || payload.verifiedYtu);
   const cooldown = payload.usernameChangeAvailableAt ? describeCooldown(new Date(payload.usernameChangeAvailableAt)) : null;
   const cooldownId = `${rowId}-cooldown`;
-  const emailManageId = `${rowId}-email`;
 
   return (
     <>
       {visibleNotices.length > 0 ? (
         <div ref={noticeRef} className="identity-notices" role="status" tabIndex={-1}>
           {visibleNotices.map((notice) => (
-            <div key={notice.detail} className="action-notice security-notice" data-tone={notice.tone}>
+            <div key={`${notice.title}|${notice.detail}`} className="action-notice security-notice" data-tone={notice.tone}>
               <strong>{notice.title}</strong>
-              <span>{notice.detail}</span>
+              {notice.detail ? <span>{notice.detail}</span> : null}
             </div>
           ))}
         </div>
@@ -893,7 +882,7 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           <span className="settings-row__icon"><UserRound aria-hidden="true" size={19} /></span>
           <span className="settings-row__copy">
             <strong>{fullName(payload) ?? identityCopy.name.missing}</strong>
-            <small>{payload.nameLocked ? identityCopy.name.locked : identityCopy.name.editable}</small>
+            {payload.nameLocked ? <small>{identityCopy.name.locked}</small> : null}
           </span>
           <div className="settings-row__trailing security-row-actions">
             {payload.nameLocked ? (
@@ -918,9 +907,9 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           <NameForm
             payload={payload}
             onDone={(message, coreSync) => void finishFlow([
-              { tone: "positive", title: "İşlem tamamlandı", detail: message },
+              { tone: "positive", title: message, detail: "" },
               ...(coreSync === "failed"
-                ? [{ tone: "warning" as const, title: "Kulüp profili henüz eşitlenmedi", detail: identityCopy.name.coreDeferred }]
+                ? [{ tone: "warning" as const, title: identityCopy.name.coreDeferred, detail: "" }]
                 : []),
             ])}
             onCancel={closeFlow}
@@ -960,7 +949,7 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
             onConfirmationChange={(open) => setFlow({ kind: "username", stage: open ? "confirm" : "form" })}
             ensureSudo={ensureSudo}
             onDone={(username) => void finishFlow([
-              { tone: "positive", title: "İşlem tamamlandı", detail: identityCopy.username.changed(username) },
+              { tone: "positive", title: identityCopy.username.changed(username), detail: "" },
             ])}
             onCancel={closeFlow}
             onCsrfRenewed={csrfRenewed}
@@ -974,9 +963,7 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           <span className="settings-row__icon"><GraduationCap aria-hidden="true" size={19} /></span>
           <span className="settings-row__copy">
             <strong>{payload.verifiedYtu ? identityCopy.ytu.verified : identityCopy.ytu.unverified}</strong>
-            <small>
-              {payload.verifiedYtu ? identityCopy.ytu.verifiedDetail(payload.schoolEmail) : identityCopy.ytu.unverifiedDetail}
-            </small>
+            {payload.verifiedYtu ? <small>{identityCopy.ytu.verifiedDetail(payload.schoolEmail)}</small> : null}
           </span>
           <div className="settings-row__trailing security-row-actions">
             {payload.verifiedYtu ? (
@@ -1025,11 +1012,10 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
           trailing={<StatusBadge>{identityCopy.email.schoolBadge}</StatusBadge>}
         />
         <div className="security-group-actions">
-          <Link className="security-action email-link-action" href="/email" aria-describedby={emailManageId}>
+          <Link className="security-action email-link-action" href="/email">
             <Mail aria-hidden="true" size={15} />
             {identityCopy.email.manage}
           </Link>
-          <small id={emailManageId} className="security-group-actions__hint">{identityCopy.email.manageDetail}</small>
         </div>
       </SettingsGroup>
 
