@@ -547,7 +547,10 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
 test("phones open every page from Hesap Merkezi's list and go back with the arrow, the account at the top right", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `${testInfo.project.name}-${testInfo.retry}`);
-  await page.goto("/sessions");
+  // Güvenlik reads the credential inventory from the realm; the seeded session has none to read
+  await mockSecurityInventory(page);
+  // Let the shell's first refresh rotate the handle before the in-app moves below
+  await gotoAuthenticatedPage(page, "/sessions");
 
   await expect(page.getByRole("heading", { level: 1, name: "Cihazlar" })).toBeVisible();
   // No tabs and no side menu on a phone (Meta's Accounts Center): the arrow leads back
@@ -573,6 +576,8 @@ test("phones open every page from Hesap Merkezi's list and go back with the arro
   await expect(page.getByRole("heading", { level: 1, name: "Hesap Merkezi" })).toBeVisible();
   const list = page.getByRole("navigation", { name: "Hesap ayarları" });
   await expect(list).toBeVisible();
+  // The page slid in from the left; measure where it settles
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const rows = list.getByRole("link");
   await expect(rows.first()).toHaveAttribute("href", "/personal-info");
   for (const row of await rows.all()) {
