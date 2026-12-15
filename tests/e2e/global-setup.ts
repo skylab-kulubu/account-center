@@ -15,9 +15,6 @@ import { seedAuthenticatedSession } from "./auth-session";
 const pages = [
   "/",
   "/login",
-  "/personal-info",
-  "/privacy",
-  "/apps",
   "/identity",
   "/email",
   "/security",
@@ -91,6 +88,8 @@ const mutations = [
  */
 const authenticatedPages = [
   "/",
+  "/personal-info",
+  "/privacy",
   "/identity",
   "/email",
   "/security",

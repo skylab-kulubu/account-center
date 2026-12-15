@@ -198,24 +198,50 @@ describe("AccountShell page slide on a phone", () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
-  it("keeps a focus the new page put inside itself, and leaves the focus alone on wide screens", () => {
-    const page = (label: string) => (
-      <AccountShell logoutCsrfToken="csrf-value"><input aria-label={label} /></AccountShell>
+  it("keeps the focus of a field that comes with the new page (autoFocus)", () => {
+    const { rerender } = render(
+      <AccountShell logoutCsrfToken="csrf-value"><a key="/security" href="/email">E-posta</a></AccountShell>,
     );
-    const { rerender } = render(page("Alan"));
-    act(() => screen.getByRole("textbox", { name: "Alan" }).focus());
-    currentPath.pathname = "/sessions";
-    rerender(page("Alan"));
-    expect(screen.getByRole("textbox", { name: "Alan" })).toHaveFocus();
+    act(() => screen.getByRole("link", { name: "E-posta" }).focus());
 
+    // The link goes and the field mounts in the same commit as the new address
+    currentPath.pathname = "/email";
+    rerender(<AccountShell logoutCsrfToken="csrf-value"><input key="/email" aria-label="E-posta adresi" autoFocus /></AccountShell>);
+    expect(screen.queryByRole("link", { name: "E-posta" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "E-posta adresi" })).toHaveFocus();
+  });
+
+  it.each(["dialog", "alertdialog"])("leaves the focus in an open %s when the page behind it changes", (role) => {
+    const { rerender } = render(shell());
+    // Dialogs are portaled beside the shell, outside its content
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", role);
+    const field = document.createElement("input");
+    dialog.append(field);
+    document.body.append(dialog);
+    try {
+      act(() => field.focus());
+      currentPath.pathname = "/";
+      rerender(shell());
+      expect(field).toHaveFocus();
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it("leaves the focus alone on wide screens", () => {
     media.phone = false;
+    const { rerender } = render(shell());
     const outside = document.createElement("button");
     document.body.append(outside);
-    act(() => outside.focus());
-    currentPath.pathname = "/security";
-    rerender(page("Alan"));
-    expect(outside).toHaveFocus();
-    outside.remove();
+    try {
+      act(() => outside.focus());
+      currentPath.pathname = "/sessions";
+      rerender(shell());
+      expect(outside).toHaveFocus();
+    } finally {
+      outside.remove();
+    }
   });
 
   it("stays still on wide screens and when the reader asks for less motion", () => {

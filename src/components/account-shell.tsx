@@ -22,7 +22,8 @@ export const PHONE_LAYOUT_QUERY = "(max-width: 768px)";
  * On a phone a page replaces the whole screen, as in Meta's Accounts Center. After an in-app move
  * (never on the first paint) the focus starts at the new page's content, so the keyboard and a
  * screen reader do not stay on the link that is gone, with or without motion; a page that already
- * put the focus inside itself (an `autoFocus` field) keeps it. Then the page slides in: from the right when it
+ * put the focus inside itself (an `autoFocus` field) keeps it, and so does an open dialog (Sudo
+ * mode's outlives a move back), which holds the focus until it closes. Then the page slides in: from the right when it
  * lies deeper (home list, section, page under it), from the left on the way back, not when the
  * reader asks for less motion. The content element is animated, not re-created, so the loading
  * state and the page that replaces it slide once.
@@ -36,7 +37,9 @@ function usePageSlide(pathname: string) {
     const element = content.current;
     if (from === pathname || !element) return;
     if (typeof window.matchMedia !== "function" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
-    if (!element.contains(document.activeElement)) element.focus({ preventScroll: true });
+    const focused = document.activeElement;
+    const kept = element.contains(focused) || focused?.closest('[role="dialog"], [role="alertdialog"]');
+    if (!kept) element.focus({ preventScroll: true });
     if (typeof element.animate !== "function") return;
     // The system's reduce-motion setting, or the one skylcn-ui remembers (`data-motion` on <html>)
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced") return;
