@@ -1,18 +1,37 @@
 /*
- * Account Center's frame and page language (2026-11-23 redesign, Google Account / Microsoft My
- * Account): a top bar shared with every SKY LAB product, six sections, calm cards, 14 px text,
- * light and dark from skylcn-ui's tokens only. Loaded after globals.css; the page rules there
- * still draw the forms and lists, these rules give them the new size and surfaces.
+ * Account Center's frame and page language: on wide screens Google Account / Microsoft My Account
+ * (a top bar shared with every SKY LAB product, six sections in a side menu, calm cards, 14 px
+ * text); on phones (768 px and narrower) Meta's Accounts Center (no menu, the home page lists the
+ * sections, grouped rows on a page one step darker than the rows, full-width pages with a back
+ * arrow). Light and dark from skylcn-ui's tokens only. Loaded after globals.css; the page rules
+ * there still draw the forms and lists, these rules give them the new size and surfaces.
  */
 
 :root {
   --shell-bar-height: 56px;
   --radius-card: 12px;
+  --radius-group: 14px;
+  /* A phone's grouped rows: one step lighter than the dark page, white on the light one */
+  --surface-group: color-mix(in srgb, var(--foreground) 6%, var(--background));
 }
 
 [data-theme="light"] {
   --surface-card: #ffffff;
   --surface-raised: #ffffff;
+  --surface-group: var(--card);
+}
+
+/* Each layout's own parts (the other is hidden); see `Overview` and `AccountPageHeader` */
+@media (min-width: 769px) {
+  [data-phone-only] {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  [data-wide-only] {
+    display: none !important;
+  }
 }
 
 html[data-theme="light"] {
@@ -162,10 +181,6 @@ body {
   text-align: center;
 }
 
-.shell-tabs {
-  display: none;
-}
-
 .shell-content {
   min-width: 0;
   padding: 32px 40px 80px;
@@ -179,10 +194,15 @@ body {
   margin-inline: auto;
 }
 
-/* Telefon: menü, üst çubuğun altında kaydırılan sekmeler (Google Hesabı telefon) */
-@media (max-width: 860px) {
+/*
+ * Telefon (Meta Hesap Merkezi): yan menü yok; bölümler Ana sayfa'daki listeden açılır, her sayfa
+ * tam genişlikte, geri okuyla. Sayfa kayarak gelir (`usePageSlide`); kayarken yatay kaydırma
+ * çubuğu çıkmasın diye gövde yatayda kırpılır (`clip` yapışkan öğeleri bozmaz).
+ */
+@media (max-width: 768px) {
   .shell-body {
     display: block;
+    overflow-x: clip;
   }
 
   .shell-nav {
@@ -197,39 +217,12 @@ body {
     font-size: 14px;
   }
 
-  .shell-tabs {
-    position: sticky;
-    top: var(--shell-bar-height);
-    z-index: 20;
-    display: flex;
-    gap: 4px;
-    overflow-x: auto;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--border);
-    background: var(--background);
-    scrollbar-width: none;
-  }
-
-  .shell[data-embedded] .shell-tabs {
-    top: 0;
-  }
-
-  .shell-tabs .shell-nav__link {
-    flex: 0 0 auto;
-    min-height: 44px;
-    padding: 10px 12px;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    white-space: nowrap;
-  }
-
-  .shell-tabs .shell-nav__link[data-active] {
-    border-bottom-color: var(--primary);
-    background: transparent;
-  }
-
   .shell-content {
-    padding: 20px 16px 64px;
+    padding: 8px 16px calc(48px + env(safe-area-inset-bottom));
+  }
+
+  .shell[data-embedded] .shell-content {
+    padding-top: 16px;
   }
 }
 
@@ -268,6 +261,50 @@ body {
 @media (max-width: 860px) {
   .page-header h1 {
     font-size: 24px;
+  }
+}
+
+/* Geniş ekranda geri bağlantısı yazılı; telefonda yalnız ok, 44 px dokunma alanı */
+.page-header__back-arrow {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .page-header {
+    margin-bottom: 20px;
+  }
+
+  .page-header h1 {
+    font-size: 26px;
+    font-weight: 650;
+  }
+
+  .page-header__back {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    margin: 0 0 4px -10px;
+    padding: 0;
+    border-radius: 999px;
+    color: var(--foreground-strong);
+  }
+
+  .page-header__back-chevron {
+    display: none;
+  }
+
+  .page-header__back-arrow {
+    display: block;
+  }
+
+  .page-header__back-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
 
@@ -775,8 +812,11 @@ body {
   font-weight: 500;
 }
 
-.home > * + * {
-  margin-top: 20px;
+/* Gizli (öteki düzenin) parçalar boşluk almasın diye aralık `gap` ile */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .home-grid {
@@ -970,5 +1010,350 @@ body {
   .inbox__item > div > div:last-child:has(.inbox__actions) {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+
+/* ---------- telefon: Hesap Merkezi düzeni (Meta Hesap Merkezi kalıbı) ---------- */
+
+/* Ana sayfa başlığı: telefonda görünür; geniş ekranda gizli ya da yalnız ekran okuyucuya */
+.home-title h1 {
+  margin: 0;
+  color: var(--foreground-strong);
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.home-title p {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+@media (min-width: 769px) {
+  .home-title[data-wide="hidden"] {
+    display: none;
+  }
+
+  .home-title[data-wide="screen-reader"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+/* Grup başlığı ve gruplanmış satırlar (simge, ad, sayı, ok) */
+.group-title {
+  margin: 0 0 8px;
+  padding-inline: 4px;
+  color: var(--foreground-strong);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cell-group {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-group);
+  background: var(--surface-group);
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 16px;
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Ayraç simgeden sonra başlar */
+.cell-group li + li .cell::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 52px;
+  border-top: 1px solid var(--border-subtle);
+  content: "";
+}
+
+.cell:hover,
+.cell:active,
+.home-profile:hover,
+.home-profile:active {
+  background: var(--accent);
+}
+
+.cell:focus-visible {
+  outline-offset: -3px;
+}
+
+.cell__icon {
+  flex: 0 0 auto;
+  color: var(--foreground);
+}
+
+.cell__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.cell__chevron {
+  flex: 0 0 auto;
+  color: var(--subtle-foreground);
+}
+
+.cell__badge {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+}
+
+/* Kişi kartı: fotoğraf, ad, e-posta ve kullanıcı adı; Kişisel bilgiler'e açılır */
+.home-profile {
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-group);
+  background: var(--surface-group);
+  color: var(--foreground);
+}
+
+.home-profile__avatar {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.home-profile__avatar > * {
+  width: 52px !important;
+  height: 52px !important;
+  font-size: 18px !important;
+}
+
+.home-profile__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-profile__text strong,
+.home-profile__text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-profile__text strong {
+  color: var(--foreground-strong);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.home-profile__text small {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.page-stack > .home-settings {
+  margin-top: 24px;
+}
+
+@media (max-width: 768px) {
+  /* Bütün kartlar telefonda grup yüzeyinde: sayfadan bir adım ayrık */
+  :root,
+  [data-theme="light"] {
+    --surface-card: var(--surface-group);
+  }
+
+  .home {
+    gap: 24px;
+  }
+
+  .home-title + .home-person + .home-profile {
+    margin-top: -4px;
+  }
+
+  /* Güvenlik durumu: başlık dışarıda, denetimler bir grup; her satır ad üstte, değer altta */
+  .home .card {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .home .card__head {
+    margin: 0 0 8px;
+    padding-inline: 4px;
+  }
+
+  .home .card__head h2 {
+    font-size: 17px;
+  }
+
+  .home .card__checks {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-group);
+    background: var(--surface-group);
+  }
+
+  .home .card__checks li {
+    position: relative;
+    display: grid;
+    min-height: 60px;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    column-gap: 14px;
+    padding: 10px 14px 10px 16px;
+    border-top: 0;
+  }
+
+  .home .card__checks li + li::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 50px;
+    border-top: 1px solid var(--border-subtle);
+    content: "";
+  }
+
+  .home .card__checks .home-check__state {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    justify-self: center;
+  }
+
+  .home .card__label {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .home .card__value {
+    max-width: none;
+    grid-row: 2;
+    grid-column: 2;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  /* 32 px düğme, görünmez kenarla 44 px dokunma alanı */
+  .home .card__checks .button {
+    position: relative;
+    min-height: 32px;
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    padding: 6px 14px;
+  }
+
+  .home .card__checks .button::after {
+    position: absolute;
+    inset: -6px -4px;
+    content: "";
+  }
+
+  /* Bölüm sayfaları: grup başlığı dışarıda, satırlar yuvarlak köşeli bir grup */
+  .section-card {
+    margin-top: 24px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .section-card h2 {
+    padding: 0 4px 8px;
+    font-size: 17px;
+  }
+
+  .section-card__rows {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-group);
+    background: var(--surface-group);
+  }
+
+  .section-card__row {
+    position: relative;
+    min-height: 60px;
+    padding: 10px 14px 10px 16px;
+    border-top: 0;
+  }
+
+  .section-card li + li .section-card__row::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 16px;
+    border-top: 1px solid var(--border-subtle);
+    content: "";
+  }
+
+  .section-card__row:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .section-card__label {
+    font-size: 15px;
+  }
+
+  .section-card__value {
+    font-size: 13px;
+  }
+
+  /* Alt sayfalardaki ayar grupları aynı başlık ve köşelerle */
+  .settings-section {
+    margin-top: 24px;
+  }
+
+  .settings-section__heading {
+    margin-bottom: 8px;
+    padding-inline: 4px;
+  }
+
+  .settings-section__heading h2,
+  .security-panel__title {
+    font-size: 17px;
+  }
+
+  .settings-group,
+  .session-list,
+  .session-actions,
+  .preferences-table-frame,
+  .permission-app,
+  .technical-details,
+  .wallet-card,
+  .profile-picture-card,
+  .deletion-step,
+  .danger-card {
+    border-radius: var(--radius-group);
+  }
+
+  .settings-row__copy strong {
+    font-size: 15px;
   }
 }

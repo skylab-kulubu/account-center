@@ -2,17 +2,47 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { EnvironmentBadge, EnvironmentStrip } from "@/components/environment-strip";
 import { SIGN_OUT_FORM_ID } from "@/components/account-menu";
 import { ShellBrand } from "@/components/shell-brand";
-import { accountSections, matchAccountRoute } from "@/config/account-routes";
+import { ShellInboxContext } from "@/components/shell-inbox";
+import { accountRouteDepth, accountSections, matchAccountRoute } from "@/config/account-routes";
 import type { AccountSectionPath } from "@/config/account-routes";
 import { INBOX_SEEN_EVENT } from "@/lib/inbox";
 import { refreshBrowserSession } from "@/lib/session-refresh";
 
 export const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1_000;
+
+/** The phone layout's width (account.css): no side menu, each page opens from the home list. */
+export const PHONE_LAYOUT_QUERY = "(max-width: 768px)";
+
+/**
+ * On a phone a page slides in as in Meta's Accounts Center: from the right when it lies deeper
+ * (home list, section, page under it), from the left on the way back. Only after an in-app move,
+ * never on the first paint, and not when the reader asks for less motion. The content element is
+ * animated, not re-created, so the loading state and the page that replaces it slide once.
+ */
+function usePageSlide(pathname: string) {
+  const content = useRef<HTMLElement>(null);
+  const previous = useRef(pathname);
+  useLayoutEffect(() => {
+    const from = previous.current;
+    previous.current = pathname;
+    const element = content.current;
+    if (from === pathname || !element || typeof element.animate !== "function") return;
+    if (typeof window.matchMedia !== "function" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
+    // The system's reduce-motion setting, or the one skylcn-ui remembers (`data-motion` on <html>)
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced") return;
+    const offset = accountRouteDepth(pathname) < accountRouteDepth(from) ? "-48px" : "48px";
+    element.animate(
+      [{ transform: `translateX(${offset})`, opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 240, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
+    );
+  }, [pathname]);
+  return content;
+}
 
 /**
  * The inbox's unseen count for the navigation badge (`GET /api/account/inbox/counts`), read when
@@ -63,18 +93,16 @@ function SectionLink({
   href,
   active,
   badge,
-  withIcon,
 }: {
   href: AccountSectionPath;
   active: boolean;
   badge: number | null;
-  withIcon: boolean;
 }) {
   const section = accountSections.find((candidate) => candidate.href === href)!;
   const Icon = section.icon;
   return (
     <Link className="shell-nav__link" data-active={active || undefined} href={href} aria-current={active ? "page" : undefined}>
-      {withIcon ? <Icon aria-hidden="true" size={18} strokeWidth={1.8} /> : null}
+      <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
       <span className="shell-nav__label">{section.label}</span>
       {badge ? (
         <span className="shell-nav__badge">
@@ -87,13 +115,14 @@ function SectionLink({
 }
 
 /**
- * Account Center's frame, as in Google Account and Microsoft My Account. The top bar is the one
- * every SKY LAB product draws: the mark and the product name at the top left, the sandbox badge
- * and the account button at the top right. The mark and the name open the club's app launcher
- * when core lists other apps for the person (`ShellBrand`). Below it the six sections: a menu at the left on wide
- * screens, tabs under the top bar on phones (Google Account's mobile web). Inside SkyApp's
- * WebView, whose own bar carries back, close and the account, the top bar is left out and the
- * tabs stay.
+ * Account Center's frame. The top bar is the one every SKY LAB product draws: the mark and the
+ * product name at the top left, the sandbox badge and the account button at the top right. The
+ * mark and the name open the club's app launcher when core lists other apps for the person
+ * (`ShellBrand`). On wide screens the six sections are a menu at the left (Google Account,
+ * Microsoft My Account). Phones follow Meta's Accounts Center instead: no menu, the home page
+ * lists the sections, every page opens full width with a back arrow (`AccountPageHeader`) and
+ * slides in. Inside SkyApp's WebView, whose own bar carries back, close and the account, the top
+ * bar is left out.
  */
 export function AccountShell({
   children,
@@ -121,7 +150,8 @@ export function AccountShell({
   const router = useRouter();
   const current = matchAccountRoute(pathname)?.section ?? null;
   const unseen = useInboxUnseen(inboxEnabled, logoutCsrfToken);
-  const tabs = useRef<HTMLElement>(null);
+  const inbox = useMemo(() => ({ enabled: inboxEnabled, unseen }), [inboxEnabled, unseen]);
+  const content = usePageSlide(pathname);
 
   useEffect(() => {
     const refresh = () => {
@@ -146,11 +176,6 @@ export function AccountShell({
     };
   }, [logoutCsrfToken, router]);
 
-  // Phones: keep the open section's tab in view
-  useEffect(() => {
-    tabs.current?.querySelector<HTMLElement>("[data-active]")?.scrollIntoView?.({ block: "nearest", inline: "center" });
-  }, [pathname]);
-
   const sections = accountSections
     .map(({ href }) => href)
     .filter((href) => inboxEnabled || href !== "/notifications");
@@ -172,20 +197,14 @@ export function AccountShell({
         </header>
       )}
 
-      <nav className="shell-tabs" aria-label="Hesap bölümleri" ref={tabs}>
-        {sections.map((href) => (
-          <SectionLink key={href} href={href} active={current === href} badge={badgeFor(href)} withIcon={false} />
-        ))}
-      </nav>
-
       <div className="shell-body">
         <nav className="shell-nav" aria-label="Hesap ayarları">
           {sections.map((href) => (
-            <SectionLink key={href} href={href} active={current === href} badge={badgeFor(href)} withIcon />
+            <SectionLink key={href} href={href} active={current === href} badge={badgeFor(href)} />
           ))}
         </nav>
-        <main className="shell-content" id="main-content" tabIndex={-1}>
-          {children}
+        <main className="shell-content" id="main-content" tabIndex={-1} ref={content}>
+          <ShellInboxContext value={inbox}>{children}</ShellInboxContext>
         </main>
       </div>
     </div>

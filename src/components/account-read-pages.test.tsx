@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OverviewPage from "@/app/(account)/page";
+import { ShellInboxContext } from "@/components/shell-inbox";
 import PermissionsPage from "@/app/(account)/permissions/page";
 import PersonalInfoPage from "@/app/(account)/personal-info/page";
 import { loadPermissions } from "@/server/permissions/page-data";
@@ -193,7 +194,9 @@ describe("Account REST-backed pages", () => {
 
   it("leads from the overview to every section and the pages people look for most", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
-    render(await OverviewPage());
+    const { container } = render(await OverviewPage());
+    // The wide screen's cards; a phone has its own list (below)
+    const cards = within(container.querySelector<HTMLElement>(".home-grid")!);
     for (const [name, href] of [
       ["Kişisel bilgiler", "/personal-info"],
       ["Güvenlik", "/security"],
@@ -204,10 +207,85 @@ describe("Account REST-backed pages", () => {
       ["Yetkiler", "/permissions"],
       ["Uygulama ayarları", "/app-preferences"],
     ] as const) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+      expect(cards.getByRole("link", { name })).toHaveAttribute("href", href);
     }
     expect(screen.getByText("24017")).toBeInTheDocument();
     expect(screen.getByText("Matematik")).toBeInTheDocument();
+  });
+
+  it("opens on a phone as Meta's Accounts Center: the title, the person's card, the sections as one list", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+    const { container } = render(await OverviewPage());
+
+    const title = screen.getByRole("heading", { level: 1, name: "Hesap Merkezi" });
+    expect(title.closest("header")).toHaveAttribute("data-wide", "hidden");
+    // The wide screen's title is the person's name; each layout hides the other's parts
+    expect(screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }).closest("section")).toHaveAttribute("data-wide-only");
+
+    const profile = screen.getByRole("link", { name: /^Ada Lovelace/ });
+    expect(profile).toHaveAttribute("href", "/personal-info");
+    expect(profile).toHaveAttribute("data-phone-only");
+    expect(profile).toHaveTextContent("ada@example.invalid · @ada");
+    // The photo or initials are drawn, not read out twice
+    expect(profile.querySelector(".home-profile__avatar")).toHaveAttribute("aria-hidden", "true");
+
+    const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
+    expect(list).toHaveAttribute("data-phone-only");
+    const rows = within(list).getAllByRole("link");
+    expect(rows.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([
+      ["Kişisel bilgiler", "/personal-info"],
+      // The missing personal e-mail is the one open piece of advice
+      ["Güvenlik1 öneri", "/security"],
+      ["Veri ve gizlilik", "/privacy"],
+      ["Uygulamalar", "/apps"],
+    ]);
+    for (const row of rows) expect(row.querySelector("svg.cell__icon")).toHaveAttribute("aria-hidden", "true");
+
+    // The security status stays on both; its shortcuts and the other cards are for wide screens
+    const status = screen.getByRole("region", { name: "Güvenlik durumu" });
+    expect(status).not.toHaveAttribute("data-wide-only");
+    expect(status.querySelector(".card__actions")).toHaveAttribute("data-wide-only");
+    for (const name of ["Kişisel bilgiler", "Kulüp profili", "Veri ve gizlilik", "Uygulamalar"]) {
+      expect(within(container.querySelector<HTMLElement>(".home-grid")!).getByRole("region", { name })).toHaveAttribute("data-wide-only");
+    }
+  });
+
+  it("lists Bildirimler with its unseen count on the phone's home list when SkyNotify is there", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+    render(<ShellInboxContext value={{ enabled: true, unseen: 120 }}>{await OverviewPage()}</ShellInboxContext>);
+    const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
+    const inbox = within(list).getByRole("link", { name: /^Bildirimler\s*99\+\s*yeni bildirim$/ });
+    expect(inbox).toHaveAttribute("href", "/notifications");
+    expect(within(list).getAllByRole("link").map((row) => row.getAttribute("href"))).toEqual([
+      "/personal-info", "/security", "/privacy", "/notifications", "/apps",
+    ]);
+  });
+
+  it("keeps the title and the sections reachable when the profile cannot be read", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+    const overview = pageData.overview;
+    pageData.overview = {
+      ok: false,
+      problem: {
+        type: "https://my.yildizskylab.com/problems/identity-unavailable",
+        title: "Kimlik hizmetine şu anda ulaşılamıyor",
+        status: 503,
+        detail: "Hesap bilgilerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+      },
+    } as unknown as typeof overview;
+    try {
+      render(await OverviewPage());
+      // One title: seen on a phone, read out on wide screens
+      const titles = screen.getAllByRole("heading", { level: 1 });
+      expect(titles).toHaveLength(1);
+      expect(titles[0]).toHaveTextContent("Hesap Merkezi");
+      expect(titles[0]!.closest("header")).toHaveAttribute("data-wide", "screen-reader");
+      expect(screen.getByText("Kimlik hizmetine şu anda ulaşılamıyor")).toBeInTheDocument();
+      const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
+      expect(within(list).getByRole("link", { name: "Güvenlik" })).toHaveAttribute("href", "/security");
+    } finally {
+      pageData.overview = overview;
+    }
   });
 
   it("lists the Club e-mail among the e-mails only when the person holds one", async () => {

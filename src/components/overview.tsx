@@ -2,13 +2,17 @@ import Link from "next/link";
 import { Check, ChevronRight, CircleAlert } from "lucide-react";
 import { Avatar } from "@skylab-kulubu/skylcn-ui";
 import { HomeEmailDeliveryWarning } from "@/components/email-delivery-warning";
+import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
 import type { AccountRoutePath } from "@/config/account-routes";
 import type { AccountOverview } from "@/server/keycloak-account/types";
 
 /**
- * Ana sayfa, as in Google Account's home: the person, the e-mail warnings and nudge, a security
- * status card with the next step for anything missing, and calm cards that lead to each section.
+ * Ana sayfa. On wide screens as in Google Account's home: the person, the e-mail warnings and
+ * nudge, a security status card with the next step for anything missing, and calm cards that lead
+ * to each section. On a phone as Meta's Accounts Center opens: the title, the person's card, the
+ * warnings, the sections as one list and the security status. Each layout's own parts carry
+ * `data-wide-only` or `data-phone-only` (account.css hides the other).
  */
 
 /** ok: tamam; advice: öneri (sayılır, düğmesi var); neutral: isteğe bağlı (passkey varken doğrulama uygulaması). */
@@ -32,6 +36,10 @@ function securityChecks(overview: AccountOverview): SecurityCheck[] {
   ];
 }
 
+function openAdvice(checks: readonly SecurityCheck[]) {
+  return checks.filter(({ ok }) => !ok).length;
+}
+
 function displayName(overview: AccountOverview) {
   const { firstName, lastName, username } = overview.profile;
   return [firstName, lastName].filter(Boolean).join(" ") || username || "SKY LAB hesabı";
@@ -42,7 +50,7 @@ function Person({ overview, pictureUrl }: { overview: AccountOverview; pictureUr
   const name = displayName(overview);
   const { email, username, emailVerified } = overview.profile;
   return (
-    <section className="home-person" aria-labelledby="home-person-name">
+    <section className="home-person" aria-labelledby="home-person-name" data-wide-only="">
       <Avatar className="home-person__avatar" name={name} email={email} src={pictureUrl} size="lg" />
       <div className="home-person__text">
         <h1 id="home-person-name">{name}</h1>
@@ -56,6 +64,25 @@ function Person({ overview, pictureUrl }: { overview: AccountOverview; pictureUr
   );
 }
 
+/** The person on a phone, Meta's profile card: photo, name, e-mail and username, leading to Kişisel bilgiler. */
+function ProfileCard({ overview, pictureUrl }: { overview: AccountOverview; pictureUrl: string | null }) {
+  const name = displayName(overview);
+  const { email, username, emailVerified } = overview.profile;
+  return (
+    <Link className="home-profile" href="/personal-info" data-phone-only="">
+      <span className="home-profile__avatar" aria-hidden="true">
+        <Avatar name={name} email={email} src={pictureUrl} size="lg" />
+      </span>
+      <span className="home-profile__text">
+        <strong>{name}</strong>
+        <small>{[email ?? "Birincil e-posta yok", username ? `@${username}` : null].filter(Boolean).join(" · ")}</small>
+        {!emailVerified ? <small className="home-person__warning">E-posta doğrulanmadı</small> : null}
+      </span>
+      <ChevronRight className="cell__chevron" aria-hidden="true" size={18} />
+    </Link>
+  );
+}
+
 function CheckState({ ok, neutral = false }: { ok: boolean; neutral?: boolean }) {
   if (neutral) return <span className="home-check__state home-check__state--optional" aria-label="İsteğe bağlı" />;
   return ok
@@ -66,7 +93,7 @@ function CheckState({ ok, neutral = false }: { ok: boolean; neutral?: boolean })
 /** The security status, Google Account's Security Checkup in one card. */
 function SecurityStatusCard({ overview, wide = false, children }: { overview: AccountOverview; wide?: boolean; children?: React.ReactNode }) {
   const checks = securityChecks(overview);
-  const open = checks.filter(({ ok }) => !ok).length;
+  const open = openAdvice(checks);
   return (
     <section className={wide ? "card card--wide" : "card"} aria-labelledby="card-security">
       <div className="card__head">
@@ -83,7 +110,7 @@ function SecurityStatusCard({ overview, wide = false, children }: { overview: Ac
           </li>
         ))}
       </ul>
-      {children ? <div className="card__actions">{children}</div> : null}
+      {children ? <div className="card__actions" data-wide-only="">{children}</div> : null}
     </section>
   );
 }
@@ -92,9 +119,12 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
   const { profile } = overview;
   return (
     <div className="home">
+      <HomeTitle />
       <Person overview={overview} pictureUrl={pictureUrl} />
+      <ProfileCard overview={overview} pictureUrl={pictureUrl} />
       <HomeEmailDeliveryWarning />
       <HomePrimaryEmailNudge />
+      <HomeSettingsList securityAdvice={openAdvice(securityChecks(overview))} />
 
       <div className="home-grid">
         <SecurityStatusCard overview={overview} wide>
@@ -102,7 +132,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
           <Link className="button" href="/sessions">Cihazlar</Link>
         </SecurityStatusCard>
 
-        <section className="card" aria-labelledby="card-personal">
+        <section className="card" aria-labelledby="card-personal" data-wide-only="">
           <div className="card__head"><h2 id="card-personal">Kişisel bilgiler</h2></div>
           <dl className="card__pairs">
             <div><dt>Ad</dt><dd>{displayName(overview)}</dd></div>
@@ -112,7 +142,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
           <div className="card__actions"><Link className="button" href="/personal-info">Kişisel bilgiler</Link></div>
         </section>
 
-        <section className="card" aria-labelledby="card-club">
+        <section className="card" aria-labelledby="card-club" data-wide-only="">
           <div className="card__head"><h2 id="card-club">Kulüp profili</h2></div>
           <dl className="card__pairs">
             <div><dt>SKY numarası</dt><dd>{profile.attributes.skyNumber ?? "Yok"}</dd></div>
@@ -121,7 +151,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
           <div className="card__actions"><Link className="button" href="/club-profile">Kulüp profili</Link></div>
         </section>
 
-        <section className="card" aria-labelledby="card-privacy">
+        <section className="card" aria-labelledby="card-privacy" data-wide-only="">
           <div className="card__head"><h2 id="card-privacy">Veri ve gizlilik</h2></div>
           <ul className="card__links">
             <li><Link href="/communication-preferences">İletişim tercihleri<ChevronRight aria-hidden="true" size={16} /></Link></li>
@@ -129,7 +159,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
           </ul>
         </section>
 
-        <section className="card" aria-labelledby="card-apps">
+        <section className="card" aria-labelledby="card-apps" data-wide-only="">
           <div className="card__head"><h2 id="card-apps">Uygulamalar</h2></div>
           <ul className="card__links">
             <li><Link href="/permissions">Yetkiler<ChevronRight aria-hidden="true" size={16} /></Link></li>

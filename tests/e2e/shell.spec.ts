@@ -544,22 +544,45 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
   expect(errors).toEqual([]);
 });
 
-test("mobile pages keep the section tabs, the account at the top right and a way back to the section", async ({ context, page }, testInfo) => {
+test("phones open every page from Hesap Merkezi's list and go back with the arrow, the account at the top right", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `${testInfo.project.name}-${testInfo.retry}`);
   await page.goto("/sessions");
 
   await expect(page.getByRole("heading", { level: 1, name: "Cihazlar" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Güvenlik" })).toHaveAttribute("href", "/security");
-  const tabs = page.getByRole("navigation", { name: "Hesap bölümleri" });
-  await expect(tabs).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveText("Güvenlik");
+  // No tabs and no side menu on a phone (Meta's Accounts Center): the arrow leads back
+  await expect(page.getByRole("navigation", { name: "Hesap bölümleri" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Hesap ayarları" })).toBeHidden();
   const account = page.getByRole("banner").getByRole("button", { name: /^Hesap/ });
   await expect(account).toBeVisible();
-  const box = (await account.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(36);
-  expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+  const accountBox = (await account.boundingBox())!;
+  expect(accountBox.width).toBeGreaterThanOrEqual(36);
+  expect(accountBox.x + accountBox.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+
+  const toSection = page.getByRole("main").getByRole("link", { name: "Güvenlik" });
+  await expect(toSection).toHaveAttribute("href", "/security");
+  const arrow = (await toSection.boundingBox())!;
+  expect(arrow.width).toBeGreaterThanOrEqual(44);
+  expect(arrow.height).toBeGreaterThanOrEqual(44);
+  await toSection.click();
+  await expect(page).toHaveURL(/\/security$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeVisible();
+
+  await page.getByRole("main").getByRole("link", { name: "Hesap Merkezi" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Hesap Merkezi" })).toBeVisible();
+  const list = page.getByRole("navigation", { name: "Hesap ayarları" });
+  await expect(list).toBeVisible();
+  const rows = list.getByRole("link");
+  await expect(rows.first()).toHaveAttribute("href", "/personal-info");
+  for (const row of await rows.all()) {
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  await list.getByRole("link", { name: /^Veri ve gizlilik/ }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Veri ve gizlilik" })).toBeVisible();
 });
 
 test("session management confirms a revoke and keeps the current browser signed in", async ({ context, page }, testInfo) => {

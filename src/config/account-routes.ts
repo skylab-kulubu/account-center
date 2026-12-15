@@ -96,3 +96,21 @@ export function matchAccountRoute(pathname: string): AccountRoute | null {
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`),
   ) ?? null;
 }
+
+/**
+ * What a phone calls the home page: the title of the list every section opens from, and the name
+ * of the way back to it.
+ */
+export const ACCOUNT_CENTER_TITLE = "Hesap Merkezi";
+
+/**
+ * How deep a page sits in the phone's drill-down: 0 the home list, 1 a section, 2 a page under a
+ * section. A page the menu does not know counts as a section. A move to a deeper page slides in
+ * from the right, a move back from the left.
+ */
+export function accountRouteDepth(pathname: string): 0 | 1 | 2 {
+  const route = matchAccountRoute(pathname);
+  if (route?.href === "/") return 0;
+  if (!route || route.section === route.href) return 1;
+  return 2;
+}
