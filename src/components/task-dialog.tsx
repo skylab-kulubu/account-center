@@ -55,7 +55,7 @@ export function TaskBody({ children }: { children: ReactNode }) {
   return <DialogBody className="flex flex-col gap-4 empty:p-2">{children}</DialogBody>;
 }
 
-/** On a Field that is its dialog's only one: the title already names it, so the label is only read out. */
+/** On a Field that is its dialog's or tab's only one: the title or the tab already names it, so the label is only read out. */
 export const soleFieldClass = "[&>label]:sr-only";
 
 /** Facts about one thing, label at the start and value at the end of the line; skylcn's DescriptionList. */

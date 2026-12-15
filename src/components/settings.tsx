@@ -84,7 +84,11 @@ export function SettingsGroup({ title, level, description, action, footer, class
     <Section
       action={action}
       aria-labelledby={id}
-      className={cn("**:data-[slot=section-content]:mt-2 **:data-[slot=section-description]:px-4 **:data-[slot=section-header]:px-4 **:data-[slot=section-rule]:bg-transparent", titleHidden && "*:data-[slot=section-header]:sr-only *:data-[slot=section-content]:mt-0", className)}
+      className={cn(
+        "**:data-[slot=section-description]:px-4 **:data-[slot=section-header]:px-4 **:data-[slot=section-rule]:bg-transparent",
+        titleHidden ? "*:data-[slot=section-content]:mt-0 *:data-[slot=section-header]:sr-only" : "*:data-[slot=section-content]:mt-2",
+        className,
+      )}
       description={description}
       level={level}
       title={<span id={id}>{title}</span>}

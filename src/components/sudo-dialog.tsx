@@ -4,7 +4,7 @@ import { Button, Field, Input, Notice, Tab, Tabs, TabsList, TabsPanel } from "@s
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { TaskBody, TaskDialog } from "@/components/task-dialog";
+import { soleFieldClass, TaskBody, TaskDialog } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import {
   serializeAssertion,
@@ -443,7 +443,7 @@ export function SudoDialog({
     if (method === "password") {
       return (
         <form className="flex flex-col gap-4" onSubmit={(event) => void submitSecret(event, "password")}>
-          <Field label="Parola">
+          <Field className={soleFieldClass} label="Parola">
             <Input
               name="password"
               type="password"
@@ -463,7 +463,7 @@ export function SudoDialog({
     if (method === "totp") {
       return (
         <form className="flex flex-col gap-4" onSubmit={(event) => void submitSecret(event, "totp")}>
-          <Field description="Doğrulama uygulamandaki kod." label="Doğrulama kodu">
+          <Field className={soleFieldClass} description="Doğrulama uygulamandaki kod." label="Doğrulama kodu">
             <Input
               name="code"
               type="text"
@@ -489,7 +489,7 @@ export function SudoDialog({
             <>
               <p className="text-sm text-muted-foreground" role="status">Kod birincil e-posta adresine gönderildi; 10 dakika geçerli.</p>
               <form className="flex flex-col gap-4" onSubmit={(event) => void submitSecret(event, "email-code")}>
-                <Field description="Kodu kimseyle paylaşma." label="E-postadaki kod">
+                <Field className={soleFieldClass} description="Kodu kimseyle paylaşma." label="E-postadaki kod">
                   <Input
                     ref={emailInput}
                     name="code"
