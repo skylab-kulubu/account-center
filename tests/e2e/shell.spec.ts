@@ -77,7 +77,7 @@ function monitorTokenCanaries(page: Page, canaries: string[]) {
         heading: document.querySelector("h1")?.textContent?.trim() ?? null,
       }));
       expect(candidate.pathname).toBe("/security");
-      expect(candidate.heading).toBe("Güvenlik");
+      expect(candidate.heading).toBe("Parola ve güvenlik");
       browserSnapshot = candidate;
     }).toPass({ timeout: 10_000 });
     expect(browserSnapshot).toBeDefined();
@@ -536,10 +536,10 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
   await expect.poll(() => refreshResponses).toBeGreaterThan(responsesBeforeInterval);
 
   await page.getByRole("navigation", { name: "Hesap ayarları" })
-    .getByRole("link", { name: "Güvenlik" })
+    .getByRole("link", { name: "Parola ve güvenlik" })
     .click();
   await expect(page).toHaveURL(/\/security$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
   await assertTokensStayedServerSide();
   expect(errors).toEqual([]);
 });
@@ -547,7 +547,7 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
 test("phones open every page from Hesap Merkezi's list and go back with the arrow, the account at the top right", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `${testInfo.project.name}-${testInfo.retry}`);
-  // Cihazlar and Güvenlik read the realm in the browser; the seeded session has nothing there to read
+  // Cihazlar and Parola ve güvenlik read the realm in the browser; the seeded session has nothing there to read
   await page.route("**/api/account/sessions", (route) => route.request().method() === "GET"
     ? route.fulfill({ json: { sessions: [], csrfToken: "session-bound-csrf" } })
     : route.fallback());
@@ -565,14 +565,14 @@ test("phones open every page from Hesap Merkezi's list and go back with the arro
   expect(accountBox.width).toBeGreaterThanOrEqual(36);
   expect(accountBox.x + accountBox.width).toBeGreaterThan(page.viewportSize()!.width - 60);
 
-  const toSection = page.getByRole("main").getByRole("link", { name: "Güvenlik" });
+  const toSection = page.getByRole("main").getByRole("link", { name: "Parola ve güvenlik" });
   await expect(toSection).toHaveAttribute("href", "/security");
   const arrow = (await toSection.boundingBox())!;
   expect(arrow.width).toBeGreaterThanOrEqual(44);
   expect(arrow.height).toBeGreaterThanOrEqual(44);
   await toSection.click();
   await expect(page).toHaveURL(/\/security$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
 
   await page.getByRole("main").getByRole("link", { name: "Hesap Merkezi" }).click();
   await expect(page).toHaveURL(/\/$/);

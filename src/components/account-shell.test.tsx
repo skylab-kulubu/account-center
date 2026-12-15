@@ -37,7 +37,7 @@ describe("AccountShell", () => {
     expect(Array.from(navigation.querySelectorAll("a"), (link) => link.textContent)).toEqual([
       "Ana sayfa",
       "Kişisel bilgiler",
-      "Güvenlik",
+      "Parola ve güvenlik",
       "Veri ve gizlilik",
       "Uygulamalar",
     ]);
@@ -45,8 +45,8 @@ describe("AccountShell", () => {
     expect(nav.getByRole("link", { name: "Kişisel bilgiler" })).toHaveAttribute("href", "/personal-info");
     expect(nav.getByRole("link", { name: "Veri ve gizlilik" })).toHaveAttribute("href", "/privacy");
     expect(nav.getByRole("link", { name: "Uygulamalar" })).toHaveAttribute("href", "/apps");
-    // /security is the Güvenlik section's own page
-    expect(nav.getByRole("link", { name: "Güvenlik" })).toHaveAttribute("aria-current", "page");
+    // /security is the Parola ve güvenlik section's own page
+    expect(nav.getByRole("link", { name: "Parola ve güvenlik" })).toHaveAttribute("aria-current", "page");
     // Phones have no tabs: the home page lists the sections (Meta's Accounts Center)
     expect(screen.queryByRole("navigation", { name: "Hesap bölümleri" })).toBeNull();
     expect(navigation.querySelectorAll("a svg")).toHaveLength(5);

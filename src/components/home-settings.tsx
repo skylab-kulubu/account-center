@@ -22,7 +22,7 @@ export function HomeTitle({ onWide = "hidden" }: { onWide?: "hidden" | "screen-r
 /**
  * The sections as one grouped list, Meta's "Account settings" on a phone, where there is no side
  * menu: icon, name, a count when something waits, and the arrow; each row opens the section's
- * page. Güvenlik carries the open security advice, Bildirimler (only with SkyNotify) the unseen
+ * page. Parola ve güvenlik carries the open security advice, Bildirimler (only with SkyNotify) the unseen
  * count the shell reads. Hidden on wide screens, whose side menu lists the same sections.
  */
 export function HomeSettingsList({ securityAdvice = 0 }: { securityAdvice?: number }) {

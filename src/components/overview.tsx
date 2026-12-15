@@ -128,7 +128,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
 
       <div className="home-grid">
         <SecurityStatusCard overview={overview} wide>
-          <Link className="button" href="/security">Güvenlik</Link>
+          <Link className="button" href="/security">Parola ve güvenlik</Link>
           <Link className="button" href="/sessions">Cihazlar</Link>
         </SecurityStatusCard>
 

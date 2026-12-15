@@ -199,7 +199,7 @@ describe("Account REST-backed pages", () => {
     const cards = within(container.querySelector<HTMLElement>(".home-grid")!);
     for (const [name, href] of [
       ["Kişisel bilgiler", "/personal-info"],
-      ["Güvenlik", "/security"],
+      ["Parola ve güvenlik", "/security"],
       ["Cihazlar", "/sessions"],
       ["Kulüp profili", "/club-profile"],
       ["İletişim tercihleri", "/communication-preferences"],
@@ -235,7 +235,7 @@ describe("Account REST-backed pages", () => {
     expect(rows.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([
       ["Kişisel bilgiler", "/personal-info"],
       // The missing personal e-mail is the one open piece of advice
-      ["Güvenlik1 öneri", "/security"],
+      ["Parola ve güvenlik1 öneri", "/security"],
       ["Veri ve gizlilik", "/privacy"],
       ["Uygulamalar", "/apps"],
     ]);
@@ -282,7 +282,7 @@ describe("Account REST-backed pages", () => {
       expect(titles[0]!.closest("header")).toHaveAttribute("data-wide", "screen-reader");
       expect(screen.getByText("Kimlik hizmetine şu anda ulaşılamıyor")).toBeInTheDocument();
       const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
-      expect(within(list).getByRole("link", { name: "Güvenlik" })).toHaveAttribute("href", "/security");
+      expect(within(list).getByRole("link", { name: "Parola ve güvenlik" })).toHaveAttribute("href", "/security");
     } finally {
       pageData.overview = overview;
     }

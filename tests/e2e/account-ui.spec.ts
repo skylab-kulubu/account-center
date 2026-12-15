@@ -12,7 +12,7 @@ const routes = [
   { href: "/identity", heading: "Kimlik" },
   { href: "/email", heading: "E-posta" },
   { href: "/club-profile", heading: "Kulüp profili" },
-  { href: "/security", heading: "Güvenlik" },
+  { href: "/security", heading: "Parola ve güvenlik" },
   { href: "/sessions", heading: "Cihazlar" },
   { href: "/privacy", heading: "Veri ve gizlilik" },
   { href: "/apps", heading: "Uygulamalar" },

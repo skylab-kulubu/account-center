@@ -10,8 +10,8 @@ import type { LucideIcon } from "lucide-react";
 
 /**
  * Account Center's pages. Six sections, as in Google Account (Ana sayfa, Kişisel bilgiler,
- * Güvenlik, Veri ve gizlilik, Bildirimler, Uygulamalar); each section has its own page and may
- * hold sub-pages. Sub-pages keep the addresses they always had (`/identity`, `/email`, …), so
+ * Parola ve güvenlik (named as in Meta's Accounts Center), Veri ve gizlilik, Bildirimler,
+ * Uygulamalar); each section has its own page and may hold sub-pages. Sub-pages keep the addresses they always had (`/identity`, `/email`, …), so
  * every existing link, mail and the YTÜ and Sudo mode returns land where they did; only the menu
  * places them under their section.
  */
@@ -51,7 +51,7 @@ export type AccountSection = Readonly<{
 export const accountSections = [
   { href: "/", label: "Ana sayfa", icon: House },
   { href: "/personal-info", label: "Kişisel bilgiler", icon: IdCard },
-  { href: "/security", label: "Güvenlik", icon: ShieldCheck },
+  { href: "/security", label: "Parola ve güvenlik", icon: ShieldCheck },
   { href: "/privacy", label: "Veri ve gizlilik", icon: SlidersHorizontal },
   { href: "/notifications", label: "Bildirimler", icon: Bell },
   { href: "/apps", label: "Uygulamalar", icon: LayoutGrid },
@@ -63,7 +63,7 @@ export const accountRoutes = [
   { href: "/identity", section: "/personal-info", documentTitle: "Kimlik", title: "Kimlik" },
   { href: "/email", section: "/personal-info", documentTitle: "E-posta", title: "E-posta" },
   { href: "/club-profile", section: "/personal-info", documentTitle: "Kulüp profili", title: "Kulüp profili" },
-  { href: "/security", section: "/security", documentTitle: "Güvenlik", title: "Güvenlik" },
+  { href: "/security", section: "/security", documentTitle: "Parola ve güvenlik", title: "Parola ve güvenlik" },
   { href: "/sessions", section: "/security", documentTitle: "Cihazlar", title: "Cihazlar" },
   { href: "/privacy", section: "/privacy", documentTitle: "Veri ve gizlilik", title: "Veri ve gizlilik" },
   {

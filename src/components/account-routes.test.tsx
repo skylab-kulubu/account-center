@@ -36,7 +36,7 @@ describe("account route metadata", () => {
     expect(accountSections.map(({ href, label }) => [href, label])).toEqual([
       ["/", "Ana sayfa"],
       ["/personal-info", "Kişisel bilgiler"],
-      ["/security", "Güvenlik"],
+      ["/security", "Parola ve güvenlik"],
       ["/privacy", "Veri ve gizlilik"],
       ["/notifications", "Bildirimler"],
       ["/apps", "Uygulamalar"],
@@ -119,7 +119,7 @@ describe("account route metadata", () => {
 
     // A section's page leads back to the home list on a phone only (wide screens have the side menu)
     const section = render(<AccountPageHeader route={accountRoute("/security")} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeInTheDocument();
     const home = screen.getByRole("link", { name: ACCOUNT_CENTER_TITLE });
     expect(home).toHaveAttribute("href", "/");
     expect(home).toHaveAttribute("data-phone-only");
