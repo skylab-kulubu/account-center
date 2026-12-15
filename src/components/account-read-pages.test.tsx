@@ -219,6 +219,7 @@ describe("Account REST-backed pages", () => {
 
     const title = screen.getByRole("heading", { level: 1, name: "Hesap Merkezi" });
     expect(title.closest("header")).toHaveAttribute("data-wide", "hidden");
+    expect(title.closest("header")).toHaveTextContent(/^Hesap Merkezi$/);
     // The wide screen's title is the person's name; each layout hides the other's parts
     expect(screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }).closest("section")).toHaveAttribute("data-wide-only");
 
