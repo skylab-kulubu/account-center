@@ -1,11 +1,10 @@
 "use client";
 
-import { GraduationCap, Plus, Star } from "lucide-react";
-import { Button } from "@skylab-kulubu/skylcn-ui";
+import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { FeedbackAlert, loginPath } from "@/components/security-shared";
+import { loginPath } from "@/components/security-shared";
 import { ActionProgress } from "@/components/ui-states";
 import { isPrimaryEmailNudge, primaryEmailNudgeIntentPath } from "@/lib/primary-email-nudge";
 import type { PrimaryEmailNudge } from "@/lib/primary-email-nudge";
@@ -20,17 +19,16 @@ import { isObject, responseJson, securityRequest } from "@/lib/security-client";
  */
 export const primaryEmailNudgeCopy = {
   title: "Okul adresin kapanırsa hesabına ulaşamayabilirsin",
+  detail: "Parola sıfırlama birincil adresine gider.",
   makePersonalPrimary: {
-    detail: (address: string) => `Parola sıfırlama birincil adresine gider. ${address} adresini birincil yap.`,
     action: "Kişisel adresi birincil yap",
   },
   addPersonal: {
-    detail: "Parola sıfırlama birincil adresine gider. Kişisel bir adres ekle.",
     action: "Kişisel adres ekle",
   },
   dismiss: "Bir daha gösterme",
   dismissing: "Kaydediliyor",
-  dismissed: "Bu öneri bir daha gösterilmeyecek.",
+  dismissed: "Öneri kapatıldı.",
   dismissFailed: "Öneri kapatılamadı. Biraz sonra yeniden dene.",
 } as const;
 
@@ -63,7 +61,7 @@ export function PrimaryEmailNudgeCard({ nudge, personalEmail, csrfToken, onAct, 
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const statusRef = useRef<HTMLParagraphElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (dismissed) statusRef.current?.focus();
@@ -71,9 +69,7 @@ export function PrimaryEmailNudgeCard({ nudge, personalEmail, csrfToken, onAct, 
 
   if (dismissed) {
     return (
-      <p ref={statusRef} className="email-nudge-dismissed" role="status" tabIndex={-1}>
-        {primaryEmailNudgeCopy.dismissed}
-      </p>
+      <Notice ref={statusRef} role="status" tabIndex={-1}>{primaryEmailNudgeCopy.dismissed}</Notice>
     );
   }
 
@@ -105,43 +101,43 @@ export function PrimaryEmailNudgeCard({ nudge, personalEmail, csrfToken, onAct, 
   };
 
   const copy = nudge === "make-personal-primary" ? primaryEmailNudgeCopy.makePersonalPrimary : primaryEmailNudgeCopy.addPersonal;
-  const detail = nudge === "make-personal-primary"
-    ? primaryEmailNudgeCopy.makePersonalPrimary.detail(personalEmail ?? "")
-    : primaryEmailNudgeCopy.addPersonal.detail;
-  const icon = nudge === "make-personal-primary" ? <Star aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={16} />;
+  const detail = nudge === "make-personal-primary" && personalEmail
+    ? `${primaryEmailNudgeCopy.detail} Kişisel adresin: ${personalEmail}.`
+    : primaryEmailNudgeCopy.detail;
 
   return (
-    <section className="email-nudge" aria-labelledby={titleId}>
-      <span className="email-nudge__icon" aria-hidden="true">
-        <GraduationCap size={19} />
-      </span>
-      <div className="email-nudge__body">
-        <h2 id={titleId}>{primaryEmailNudgeCopy.title}</h2>
-        <p>{detail}</p>
-        <FeedbackAlert feedback={failed ? { tone: "warning", detail: primaryEmailNudgeCopy.dismissFailed } : null} />
-        <div className="email-nudge__actions">
-          {onAct ? (
-            <Button
-              type="button"
-              disabled={disabled || pending}
-              onClick={(event) => onAct(nudge, event.currentTarget)}
-              size="lg"
-              variant="solid"
-            >
-              {icon}
-              {copy.action}
+    <section aria-labelledby={titleId}>
+      <Notice
+        action={(
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {onAct ? (
+              <Button
+                type="button"
+                disabled={disabled || pending}
+                onClick={(event) => onAct(nudge, event.currentTarget)}
+                size="lg"
+                variant="solid"
+              >
+                {copy.action}
+              </Button>
+            ) : (
+              <Button render={<Link href={primaryEmailNudgeIntentPath(nudge)} />} size="lg" variant="solid">
+                {copy.action}
+              </Button>
+            )}
+            <Button type="button" disabled={disabled || pending} onClick={() => void dismiss()} size="lg" variant="ghost">
+              {pending ? <ActionProgress label={primaryEmailNudgeCopy.dismissing} /> : primaryEmailNudgeCopy.dismiss}
             </Button>
-          ) : (
-            <Button render={<Link href={primaryEmailNudgeIntentPath(nudge)} />} size="lg" variant="solid">
-              {icon}
-              {copy.action}
-            </Button>
-          )}
-          <Button type="button" disabled={disabled || pending} onClick={() => void dismiss()} size="lg" variant="outline">
-            {pending ? <ActionProgress label={primaryEmailNudgeCopy.dismissing} /> : primaryEmailNudgeCopy.dismiss}
-          </Button>
-        </div>
-      </div>
+          </div>
+        )}
+        className="rounded-xl p-4"
+        role={undefined}
+        title={<span aria-level={2} id={titleId} role="heading">{primaryEmailNudgeCopy.title}</span>}
+        tone="warning"
+      >
+        <span className="wrap-anywhere">{detail}</span>
+        {failed ? <span className="mt-2 block text-warning" role="alert">{primaryEmailNudgeCopy.dismissFailed}</span> : null}
+      </Notice>
     </section>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Clock3, LockKeyhole, Trash2 } from "lucide-react";
-import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
+import { Button, ControlSizeProvider, Field, Input, Notice } from "@skylab-kulubu/skylcn-ui";
+import { SettingsGroup } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
 import { ACCOUNT_DELETION_BACKUP_RETENTION_DAYS } from "@/config/account-deletion";
 import { isObject, runWithSudo } from "@/lib/security-client";
@@ -30,10 +30,10 @@ export type AccountDeletionError =
 type Step = "intent" | "confirm";
 
 const copy = {
-  sudoCancelled: "Kimlik doğrulaman tamamlanmadı. Hesabında hiçbir değişiklik yapılmadı.",
-  spiTokenRequired: "Doğrulaman tamamlandı ama hesap silme için ek doğrulama gerekiyor. Hesabında hiçbir değişiklik yapılmadı; yeniden dene.",
-  unavailable: "Hesap silme işlemi şu anda başlatılamıyor. Hesabında hiçbir değişiklik yapılmadı; kısa bir süre sonra yeniden dene.",
-  sessionEnded: "Oturumun sona ermiş görünüyor. Sayfayı yenileyip yeniden dene.",
+  sudoCancelled: "Kimliğin doğrulanmadı; hesabında değişiklik yapılmadı.",
+  spiTokenRequired: "Kimliğini bir kez daha doğrulaman gerekiyor. Yeniden dene.",
+  unavailable: "Hesap silme şu anda başlatılamıyor; hesabında değişiklik yapılmadı. Biraz sonra yeniden dene.",
+  sessionEnded: "Oturumunun süresi doldu. Sayfayı yenile.",
 } as const;
 
 /**
@@ -47,11 +47,20 @@ const limits = [
   "Eski e-posta adreslerin saklanmaz. Bu yüzden yalnız eski bir adresinle kaydedilmiş veriler silinmeyebilir.",
 ] as const;
 
+/** What the person must know before deleting: it cannot be undone, and what it cannot reach. */
+function Irreversible() {
+  return (
+    <SettingsGroup title="Bu işlem geri alınamaz.">
+      {limits.map((limit) => <li className="px-4 py-3.5 text-sm" key={limit}>{limit}</li>)}
+    </SettingsGroup>
+  );
+}
+
 const errorFeedback: Record<AccountDeletionError, string> = {
-  proof_expired: "Doğrulama süren doldu veya silme onayın geçersizdi. Devam etmek için kimliğini yeniden doğrula.",
+  proof_expired: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
   deletion_unavailable: copy.unavailable,
-  sudo_required: "Kimlik doğrulaman geçerliliğini yitirdi. Devam etmek için kimliğini yeniden doğrula.",
-  sudo_rejected: "Silme isteğin için kimlik doğrulaman kabul edilmedi ya da süresi doldu. Hesabında hiçbir değişiklik yapılmadı. Devam etmek için kimliğini yeniden doğrula.",
+  sudo_required: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
+  sudo_rejected: "Kimliğin doğrulanamadı; hesabında değişiklik yapılmadı. Yeniden dene.",
 };
 
 /**
@@ -139,10 +148,7 @@ export function AccountDeletionConfirmation({
     return (
       <>
         {feedbackNote}
-        <div className="deletion-step" data-tone="muted">
-          <strong>Silme akışı henüz etkin değil</strong>
-          <span>Hazırlıklar bitince buradan başlatabileceksin.</span>
-        </div>
+        <Notice role={undefined} title="Hesap silme henüz açık değil" />
       </>
     );
   }
@@ -151,29 +157,18 @@ export function AccountDeletionConfirmation({
     return (
       <>
         {feedbackNote}
-        <div className="deletion-step">
-          <span className="deletion-step__icon" aria-hidden="true">
-            <LockKeyhole size={18} />
-          </span>
-          <div>
-            <strong>Önce silmek istediğini onayla</strong>
-            <p>
-              Devam ettiğinde kim olduğunu parolan, passkey&apos;in ya da doğrulama kodunla
-              kanıtlaman istenir; ardından onay metnini yazarsın. Bu adımların hepsi
-              tamamlanmadan hesabında hiçbir değişiklik yapılmaz.
-            </p>
-            <Button
-              aria-busy={pending}
-              disabled={pending}
-              onClick={() => void start()}
-              type="button"
-              size="lg"
-              variant="solid"
-            >
-              Hesabımı silmek istiyorum
-            </Button>
-          </div>
-        </div>
+        <Irreversible />
+        <Button
+          aria-busy={pending}
+          className="w-full sm:w-auto sm:self-end sm:px-6"
+          disabled={pending}
+          onClick={() => void start()}
+          type="button"
+          size="lg"
+          variant="solid"
+        >
+          Devam et
+        </Button>
       </>
     );
   }
@@ -181,45 +176,31 @@ export function AccountDeletionConfirmation({
   return (
     <>
       {feedbackNote}
-      <div className="deletion-step" data-tone="danger">
-        <span className="deletion-step__icon" aria-hidden="true">
-          <Trash2 size={18} />
-        </span>
-        <div>
-          <strong>Son onay</strong>
-          <p>
-            Bu işlem geri alınamaz. Devam etmek için aşağıdaki alana büyük harflerle
-            {" "}<b>{CONFIRMATION}</b> yaz.
-          </p>
-          <ul className="deletion-step__limits">
-            {limits.map((limit) => <li key={limit}>{limit}</li>)}
-          </ul>
-          <form action="/api/account/deletion" className="deletion-confirmation" method="post">
-            <input type="hidden" name="csrfToken" value={csrfToken} />
-            <label htmlFor="account-deletion-confirmation">Onay metni</label>
-            <input
+      <Irreversible />
+      <form action="/api/account/deletion" className="flex flex-col gap-4" method="post">
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <ControlSizeProvider size="lg">
+          <Field label={<>Onaylamak için <b className="text-foreground">{CONFIRMATION}</b> yaz</>}>
+            <Input
               autoComplete="off"
-              id="account-deletion-confirmation"
+              className="bg-popover"
               name="confirmation"
               onChange={(event) => setConfirmation(event.currentTarget.value)}
               spellCheck={false}
               value={confirmation}
             />
-            <Button
-              className="mt-4 w-full"
-              disabled={confirmation !== CONFIRMATION}
-              type="submit"
-              size="lg"
-              variant="destructive"
-            >
-              Hesabımı kalıcı olarak sil
-            </Button>
-          </form>
-          <Notice className="mt-4" icon={Clock3} tone="info">
-            Kimlik doğrulaman kısa süre geçerlidir. Süre dolarsa bu adımı yeniden başlatman gerekir.
-          </Notice>
-        </div>
-      </div>
+          </Field>
+        </ControlSizeProvider>
+        <Button
+          className="w-full sm:w-auto sm:self-end sm:px-6"
+          disabled={confirmation !== CONFIRMATION}
+          type="submit"
+          size="lg"
+          variant="destructive"
+        >
+          Hesabı sil
+        </Button>
+      </form>
     </>
   );
 }

@@ -55,7 +55,7 @@ const reauthProblem = {
   type: "https://my.yildizskylab.com/problems/reauthentication-required",
   title: "Yeniden giriş yapman gerekiyor",
   status: 401,
-  detail: "Kimlik oturumun yenilenemedi. Güvenli biçimde devam etmek için yeniden giriş yap.",
+  detail: "Oturumunun süresi doldu.",
 };
 
 function pageData(overrides: Partial<ClubProfilePageData> = {}): ClubProfilePageData {
@@ -81,12 +81,10 @@ describe("Kulüp profili page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Kulüp profili" })).toBeInTheDocument();
     expect(screen.getByText("SKY-0000042")).toBeInTheDocument();
-    expect(screen.getByText("Öğrenci kartı bağlı")).toBeInTheDocument();
-    expect(screen.getByText(/SkyPass ekranından bağlayabilir/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Öğrenci kartı" })).toHaveAccessibleDescription("Bağlı");
     expect(screen.getByText("Okul e-postası")).toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabından gelir")).toBeInTheDocument();
     expect(screen.getByText(/\+905551112233/)).toBeInTheDocument();
-    expect(screen.getByText("Yönetim ekibi günceller")).toBeInTheDocument();
+    expect(screen.getByText("Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller.")).toBeInTheDocument();
     const editor = screen.getByTestId("club-profile-editor");
     expect(editor).toHaveAttribute("data-csrf", "session-bound-csrf");
     expect(editor).toHaveTextContent("Elektrik-Elektronik Fakültesi");
@@ -126,9 +124,9 @@ describe("Kulüp profili page", () => {
     }));
     render(await ClubProfilePage());
 
-    expect(screen.getByText("Öğrenci kartı bağlı değil")).toBeInTheDocument();
+    expect(screen.getByText(/^Bağlı değil\. Kartı SkyApp’teki SkyPass ekranından bağla/)).toBeInTheDocument();
     expect(screen.getAllByText("Kayıtlı değil").length).toBeGreaterThan(0);
-    expect(screen.getByText("Yönetim ekibi günceller")).toBeInTheDocument();
+    expect(screen.getByText(/telefonu yönetim ekibi günceller/)).toBeInTheDocument();
     expect(screen.getByText("Henüz verilmedi")).toBeInTheDocument();
     expect(document.querySelector('input[name="phone"], input[name="skyNumber"], input[name="firstName"]')).toBeNull();
   });
@@ -138,12 +136,12 @@ describe("Kulüp profili page", () => {
     render(await ClubProfilePage());
 
     const notice = screen.getByRole("status");
-    expect(notice).toHaveTextContent("Kulüp profili bu ortamda kapalı");
+    expect(notice).toHaveTextContent("Kulüp profili kullanılamıyor");
     expect(screen.getAllByText("ada@std.yildiz.edu.tr")).toHaveLength(1);
     expect(screen.getByText("SKY-0000042")).toBeInTheDocument();
-    expect(screen.getAllByText("Bu ortamda kapalı")).toHaveLength(2);
+    expect(screen.getAllByText("Kullanılamıyor")).toHaveLength(2);
     expect(screen.queryByTestId("club-profile-editor")).not.toBeInTheDocument();
-    expect(screen.queryByText("Öğrenci kartı bağlı")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bağlı")).not.toBeInTheDocument();
   });
 
   it("shows a 503 banner with retry while still rendering the identity summary when core is down", async () => {
@@ -152,7 +150,7 @@ describe("Kulüp profili page", () => {
         status: "problem",
         problem: {
           type: "https://my.yildizskylab.com/problems/club-profile-unavailable",
-          title: "Kulüp profiline şu anda ulaşılamıyor",
+          title: "Kulüp profili yüklenemedi",
           status: 503,
           detail: "Core hizmeti yanıt vermedi. Kulüp profilin değişmedi; kısa bir süre sonra yeniden deneyebilirsin.",
         },
@@ -161,10 +159,10 @@ describe("Kulüp profili page", () => {
     render(await ClubProfilePage());
 
     const notice = screen.getByRole("status");
-    expect(notice).toHaveTextContent("Kulüp profiline şu anda ulaşılamıyor");
+    expect(notice).toHaveTextContent("Kulüp profili yüklenemedi");
     expect(within(notice).getByRole("link", { name: "Yeniden dene" })).toHaveAttribute("href", "/club-profile");
     expect(screen.getAllByText("ada@std.yildiz.edu.tr")).toHaveLength(1);
-    expect(screen.getAllByText("Şu anda görüntülenemiyor")).toHaveLength(2);
+    expect(screen.getAllByText("Yüklenemedi")).toHaveLength(2);
     expect(screen.queryByTestId("club-profile-editor")).not.toBeInTheDocument();
   });
 

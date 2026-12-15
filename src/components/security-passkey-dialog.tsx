@@ -1,11 +1,11 @@
 "use client";
 
-import { Fingerprint } from "lucide-react";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
-import { useId, useState } from "react";
+import { Button, DialogFooter, Field, Input } from "@skylab-kulubu/skylcn-ui";
+import { useState } from "react";
 import type { FormEvent } from "react";
-import { FeedbackAlert, feedbackFor, sharedCopy, useWaitSeconds } from "@/components/security-shared";
+import { FeedbackAlert, feedbackFor, fieldError, sharedCopy, useWaitSeconds } from "@/components/security-shared";
 import type { Feedback } from "@/components/security-shared";
+import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import { MAX_CREDENTIAL_LABEL_LENGTH, normalizeLabel } from "@/lib/labels";
 import { isObject, runWithSudo, securityRequest } from "@/lib/security-client";
@@ -17,13 +17,12 @@ const MAX_LABEL_LENGTH = MAX_CREDENTIAL_LABEL_LENGTH;
 
 export const passkeyCopy = {
   title: "Passkey ekle",
-  description: "Passkey’e bir ad ver; ardından cihazın kilidiyle (parmak izi, yüz tanıma ya da cihaz şifresi) passkey oluşturulur.",
-  labelHint: "Passkey’i listede tanımanı sağlar; örneğin “MacBook” ya da “iPhone”.",
-  unsupported: "Bu tarayıcı passkey eklemeyi desteklemiyor. Güncel bir tarayıcı ya da SKY LAB uygulaması kullan.",
-  cancelled: "Passkey oluşturma tamamlanmadı ya da zaman aşımına uğradı. Yeniden dene.",
-  alreadyOnDevice: "Bu cihazdaki passkey zaten hesabında kayıtlı.",
+  labelHint: "Örneğin “MacBook” ya da “iPhone”.",
+  unsupported: "Bu tarayıcı passkey desteklemiyor; başka bir tarayıcı dene.",
+  cancelled: "Passkey oluşturulmadı. Yeniden dene.",
+  alreadyOnDevice: "Bu cihazın passkey’i zaten ekli.",
   failed: "Passkey oluşturulamadı. Yeniden dene.",
-  duplicate: "Aynı adda bir passkey zaten var. Başka bir ad seç.",
+  duplicate: "Bu adda bir passkey var; başka bir ad seç.",
   added: "Passkey eklendi.",
   waiting: "Passkey bekleniyor",
 } as const;
@@ -110,7 +109,6 @@ export function PasskeyAddDialog({
   onCsrfRenewed,
   onAuthenticationRequired,
 }: PasskeyAddDialogProps) {
-  const baseId = useId();
   const [label, setLabel] = useState("");
   const [labelError, setLabelError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -217,56 +215,42 @@ export function PasskeyAddDialog({
   };
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open && !pending) onDismiss(); }}>
-      <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
-        <DialogHeader>
-          <DialogTitle>{passkeyCopy.title}</DialogTitle>
-          <DialogDescription>{passkeyCopy.description}</DialogDescription>
-        </DialogHeader>
-        {!supported ? (
-          <DialogBody className="account-dialog__body">
-            <FeedbackAlert feedback={{ tone: "warning", detail: passkeyCopy.unsupported }} />
-          </DialogBody>
-        ) : (
-          <form className="security-dialog__form" onSubmit={(event) => void register(event)}>
-            <DialogBody className="account-dialog__body sudo-form">
-              <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-              <div className="sudo-field">
-                <label htmlFor={`${baseId}-label`}>Passkey adı</label>
-                <small id={`${baseId}-label-hint`}>{passkeyCopy.labelHint}</small>
-                <input
-                  id={`${baseId}-label`}
-                  name="label"
-                  type="text"
-                  autoComplete="off"
-                  autoFocus
-                  required
-                  maxLength={MAX_LABEL_LENGTH}
-                  disabled={busy}
-                  aria-describedby={labelError ? `${baseId}-label-error` : `${baseId}-label-hint`}
-                  aria-invalid={labelError ? true : undefined}
-                  value={label}
-                  onChange={(event) => {
-                    setLabel(event.currentTarget.value);
-                    setLabelError(null);
-                  }}
-                />
-                {labelError ? <small id={`${baseId}-label-error`} className="security-field-error">{labelError}</small> : null}
-              </div>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" disabled={pending} onClick={onDismiss} variant="outline">
-                Vazgeç
-              </Button>
-              <Button type="submit" disabled={busy || label.trim().length === 0} variant="solid">
-                {pending ? <ActionProgress label={passkeyCopy.waiting} /> : (
-                  <><Fingerprint aria-hidden="true" size={16} />Passkey oluştur</>
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+    <TaskDialog onDismiss={onDismiss} pending={pending} title={passkeyCopy.title}>
+      {!supported ? (
+        <TaskBody>
+          <FeedbackAlert feedback={{ tone: "warning", detail: passkeyCopy.unsupported }} />
+        </TaskBody>
+      ) : (
+        <form className={taskFormClass} onSubmit={(event) => void register(event)}>
+          <TaskBody>
+            <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+            <Field label="Passkey adı" hint={passkeyCopy.labelHint} error={fieldError(labelError)}>
+              <Input
+                name="label"
+                type="text"
+                autoComplete="off"
+                autoFocus
+                required
+                maxLength={MAX_LABEL_LENGTH}
+                disabled={busy}
+                value={label}
+                onChange={(event) => {
+                  setLabel(event.currentTarget.value);
+                  setLabelError(null);
+                }}
+              />
+            </Field>
+          </TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={onDismiss} size="lg" variant="ghost">
+              Vazgeç
+            </Button>
+            <Button type="submit" disabled={busy || label.trim().length === 0} size="lg" variant="solid">
+              {pending ? <ActionProgress label={passkeyCopy.waiting} /> : "Passkey oluştur"}
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
+    </TaskDialog>
   );
 }

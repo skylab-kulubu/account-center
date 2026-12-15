@@ -60,15 +60,17 @@ describe("CommunicationPreferencesEditor", () => {
   it("shows the club row, the person's team tree and the followed teams in one labelled table", () => {
     renderEditor();
 
-    const table = screen.getByRole("table", { name: "Duyuru ve haber postası tercihlerin, kaynak kaynak" });
+    const table = screen.getByRole("table", { name: "Duyuru ve haber e-postası tercihleri" });
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Kaynak", "Duyurular", "Haberler", "İşlem"]);
-    for (const group of ["Kulüp geneli", "Ekiplerim", "Takip ettiğim ekipler"]) {
+    for (const group of ["Ekiplerim", "Takip ettiğim ekipler"]) {
       expect(within(table).getByRole("rowheader", { name: group })).toBeInTheDocument();
     }
+    // The club-wide row names itself; no group heading repeats it
+    expect(within(table).getAllByRole("rowheader", { name: /^Kulüp geneli/ })).toHaveLength(1);
     expect(screen.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Kulüp geneli · Haberler" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "WEBLAB · Haberler" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "Duyuru ve haber postaları" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" })).toBeChecked();
   });
 
   it("says “üst ekipten” where the value comes from a team above, and names it for screen readers", () => {
@@ -93,13 +95,6 @@ describe("CommunicationPreferencesEditor", () => {
     expect(header).not.toHaveAccessibleName(/Varsayılana dön/);
   });
 
-  it("describes the master switch with its state line", () => {
-    renderEditor();
-
-    expect(screen.getByRole("switch", { name: "Duyuru ve haber postaları" }))
-      .toHaveAccessibleDescription("Açık: aşağıda açık olan kaynaklardan duyuru ve haber postası alırsın.");
-  });
-
   it("writes one switch on its own category and shows core's answer", async () => {
     renderEditor();
     const live = document.querySelector(".preferences-feedback__live");
@@ -121,11 +116,11 @@ describe("CommunicationPreferencesEditor", () => {
     fetch.mockResolvedValueOnce(respond({ preferences: off }));
     renderEditor();
 
-    fireEvent.click(screen.getByRole("switch", { name: "Duyuru ve haber postaları" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" }));
 
-    await screen.findByText(/Ana anahtar kapalı/);
+    await screen.findByText(/Tümü kapalı/);
     expect(sentItems(fetch)).toEqual([{ category: "all", enabled: false }]);
-    expect(screen.getByRole("switch", { name: "Duyuru ve haber postaları" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" })).not.toBeChecked();
     // The rows keep their own values; they are only dimmed.
     expect(screen.getByRole("switch", { name: "WEBLAB · Haberler" })).toBeChecked();
     expect(screen.getByRole("table").closest("[data-dimmed]")).not.toBeNull();
@@ -146,7 +141,7 @@ describe("CommunicationPreferencesEditor", () => {
     renderEditor();
 
     fireEvent.click(screen.getByRole("button", { name: "Takibi bırak: AIRLAB" }));
-    await screen.findByText("AIRLAB artık takip edilmiyor.");
+    await screen.findByText("AIRLAB takip edilmiyor.");
     expect(sentItems(fetch)).toEqual([
       { category: `team:${ids.airlab}:duyuru`, enabled: null },
       { category: `team:${ids.airlab}:haber`, enabled: null },
@@ -154,7 +149,7 @@ describe("CommunicationPreferencesEditor", () => {
 
     expect(screen.getByRole("switch", { name: "Gizli ekip · Duyurular" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Kaldır: Gizli ekip" }));
-    await screen.findByText("Gizli ekip için kalan ayar silindi.");
+    await screen.findByText("Gizli ekip kaldırıldı.");
     expect(sentItems(fetch, 1)).toEqual([
       { category: `team:${ids.hidden}:duyuru`, enabled: null },
       { category: `team:${ids.hidden}:haber`, enabled: null },
@@ -165,7 +160,7 @@ describe("CommunicationPreferencesEditor", () => {
     renderEditor();
 
     const input = screen.getByRole("combobox", { name: "Takip edilecek ekip" });
-    expect(screen.getByRole("button", { name: "Takip et" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Takip et" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Listeyi aç" }));
     fireEvent.click(await screen.findByRole("option", { name: /ROBOLAB/ }));
     expect(input).toHaveValue("ROBOLAB · Robotik Laboratuvarı");
@@ -181,7 +176,7 @@ describe("CommunicationPreferencesEditor", () => {
   it("highlights the row a mail's link names", () => {
     renderEditor(`team:${ids.airlab}:duyuru`);
 
-    expect(screen.getByText(/“AIRLAB · Duyurular” satırı aşağıda vurgulandı/)).toBeInTheDocument();
+    expect(screen.getByText(/E-postandaki tercih: “AIRLAB · Duyurular”/)).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: /AIRLAB/ }).closest("tr")).toHaveAttribute("data-focused");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });
@@ -222,8 +217,8 @@ describe("CommunicationPreferencesEditor", () => {
       fireEvent.click(screen.getByRole("switch", { name: "WEBLAB · Duyurular" }));
     });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("İletişim tercihleri: beklenmeyen yanıt");
-    expect(screen.getByRole("alert")).toHaveTextContent("Sayfayı yenileyip yeniden dene.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tercih kaydedilemedi");
+    expect(screen.getByRole("alert")).toHaveTextContent("Sayfayı yenile.");
     expect(screen.getByRole("alert")).not.toHaveTextContent("Sunucu yanıtı");
   });
 
@@ -254,7 +249,7 @@ describe("CommunicationPreferencesEditor", () => {
       fireEvent.click(screen.getByRole("switch", { name: "WEBLAB · Duyurular" }));
     });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("İletişim tercihleri: beklenmeyen yanıt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tercih kaydedilemedi");
     expect(screen.getByRole("switch", { name: "WEBLAB · Duyurular" })).toBeChecked();
   });
 

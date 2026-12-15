@@ -11,8 +11,8 @@ export const UNDELIVERABLE_EMAIL_KINDS = ["primary", "school", "personal"] as co
 export type UndeliverableEmailKind = (typeof UNDELIVERABLE_EMAIL_KINDS)[number];
 
 export const emailDeliveryCopy = {
-  address: "Bu adrese posta ulaşmıyor.",
-  overview: "Bir e-posta adresine posta ulaşmıyor.",
+  address: "Bu adrese e-posta ulaşmıyor.",
+  overview: "Adreslerinden birine e-posta ulaşmıyor.",
 } as const;
 
 /** The `undeliverable` member of the BFF's answers; anything else (an older BFF, drift) is no warning. */

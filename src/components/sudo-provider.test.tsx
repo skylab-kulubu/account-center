@@ -48,6 +48,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -160,25 +161,72 @@ describe("SudoProvider", () => {
     expect(screen.getByTestId("deadline").textContent).not.toBe("none");
 
     cleanup();
-    navigation.search = "sudo=cancelled";
-    render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Yeniden doğrulama tamamlanmadı");
-    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/security");
-
-    cleanup();
-    navigation.search = "sudo=unavailable";
-    render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Yeniden doğrulama kaydedilemedi");
-
-    cleanup();
     navigation.search = "sudo=method_available";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Microsoft ile doğrulama gerekmiyor");
+    expect(await screen.findByRole("status")).toHaveTextContent("YTÜ hesabıyla doğrulama gerekmiyor");
 
     cleanup();
     navigation.search = "sudo=<script>";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("announces cancellation once without taking focus and clears it after twelve seconds", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    navigation.search = "sudo=cancelled&tab=passkeys";
+    render(<SudoProvider><button type="button" autoFocus>İçerik</button></SudoProvider>);
+
+    const cancelled = screen.getByRole("status");
+    expect(cancelled).toHaveAttribute("aria-live", "polite");
+    expect(cancelled).toHaveTextContent(/^$/);
+    act(() => vi.advanceTimersToNextFrame());
+    expect(cancelled).toHaveTextContent("Doğrulama iptal edildi. Değişiklik yapılmadı.");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/security?tab=passkeys");
+    expect(screen.getByRole("button")).toHaveFocus();
+    act(() => vi.advanceTimersByTime(11_999));
+    expect(cancelled).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("does not replay a cancelled return after navigating away and back", () => {
+    navigation.search = "sudo=cancelled";
+    const { rerender } = render(<SudoProvider><p>İçerik</p></SudoProvider>);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    navigation.search = "";
+    for (const path of ["/sessions", "/security"]) {
+      navigation.pathname = path;
+      rerender(<SudoProvider><p>İçerik</p></SudoProvider>);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    }
+  });
+
+  it("forgets the result when the browser caches the page and accepts a fresh return", () => {
+    navigation.search = "sudo=cancelled";
+    const { unmount } = render(<SudoProvider><p>İçerik</p></SudoProvider>);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    fireEvent(window, new Event("pagehide"));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    unmount();
+    render(<SudoProvider><p>İçerik</p></SudoProvider>);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("keeps a failed verification and its retry advice until dismissed", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    navigation.search = "sudo=unavailable";
+    render(<main tabIndex={-1}><SudoProvider><p>İçerik</p></SudoProvider></main>);
+    act(() => vi.advanceTimersByTime(20_000));
+    const unavailable = screen.getByRole("status");
+    expect(unavailable).toHaveAttribute("data-slot", "notice");
+    expect(unavailable).toHaveTextContent("Kimliğin doğrulanamadı");
+    expect(unavailable).toHaveTextContent("Biraz sonra yeniden dene.");
+    const close = screen.getByRole("button", { name: "Kapat" });
+    close.focus();
+    fireEvent.click(close);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveFocus();
   });
 
   it("drops the remembered deadline after a 428 challenge or an explicit invalidation", async () => {

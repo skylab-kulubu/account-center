@@ -32,7 +32,7 @@ describe("Tanıtım içerikleri box", () => {
     renderSection();
     const box = screen.getByRole("switch", { name: "SKY LAB'dan tanıtım içerikli e-postalar (indirim kodu, şirket iş ilanı, çekiliş gibi) almak istiyorum." });
     expect(box).not.toBeChecked();
-    expect(screen.getByRole("link", { name: "Açık Rıza Metni" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Açık rıza metni" })).toHaveAttribute("target", "_blank");
     expect(screen.getByRole("link", { name: "KVKK aydınlatma metni" })).toHaveAttribute("href", "https://yildizskylab.com/kvkk-metni.pdf");
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -57,11 +57,11 @@ describe("Tanıtım içerikleri box", () => {
   });
 
   it("keeps the box as it was and shows the problem when the write fails", async () => {
-    fetch.mockResolvedValueOnce(respond({ title: "E-posta adreslerin şu an okunamadı", detail: "Biraz sonra yeniden dene.", status: 503 }, 503));
+    fetch.mockResolvedValueOnce(respond({ title: "E-posta adreslerin yüklenemedi", detail: "Biraz sonra yeniden dene.", status: 503 }, 503));
     renderSection("active");
 
     fireEvent.click(screen.getByRole("switch", { name: BOX }));
-    await screen.findByText("E-posta adreslerin şu an okunamadı");
+    await screen.findByText("E-posta adreslerin yüklenemedi");
     expect(screen.getByRole("switch", { name: BOX })).toBeChecked();
   });
 
@@ -70,8 +70,8 @@ describe("Tanıtım içerikleri box", () => {
     renderSection();
 
     fireEvent.click(screen.getByRole("switch", { name: BOX }));
-    await screen.findByText("Tanıtım izni: beklenmeyen yanıt");
-    expect(screen.getByText("Sayfayı yenileyip yeniden dene.")).toBeInTheDocument();
+    await screen.findByText("İzin kaydedilemedi");
+    expect(screen.getByText("Sayfayı yenile.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: BOX })).not.toBeChecked();
   });
 
@@ -91,6 +91,6 @@ describe("Tanıtım içerikleri box", () => {
 
     renderSection(null);
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByText("Tanıtım izni okunamadı. Sayfayı yenileyip yeniden dene.")).toBeInTheDocument();
+    expect(screen.getByText("Tanıtım izni yüklenemedi. Sayfayı yenile.")).toBeInTheDocument();
   });
 });

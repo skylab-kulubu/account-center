@@ -1,9 +1,36 @@
 "use client";
 
-import { AlertCircle, RotateCcw } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Button, SkylabLoader, StateCard } from "@skylab-kulubu/skylcn-ui";
+import { Button, SkylabLoader, Skeleton, StateCard } from "@skylab-kulubu/skylcn-ui";
 import { framedStateCard } from "@/components/framed-state";
+
+/** The rows of a group while they load: an icon, a title and a line, at a row's own height. */
+export function ListSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div aria-hidden="true" className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-popover">
+      {Array.from({ length: rows }, (_, index) => (
+        <div className="flex min-h-16 items-center gap-3.5 px-4" data-skeleton-row key={index}>
+          <Skeleton className="size-5 shrink-0" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-3.5 w-2/5" />
+            <Skeleton className="h-3 w-3/5" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A part of a page while it loads, in the shape of what comes: its words are for screen readers. */
+export function LoadingList({ label, rows }: { label: string; rows?: number }) {
+  return (
+    <section aria-label={label}>
+      <span className="sr-only" role="status">{label}</span>
+      <ListSkeleton rows={rows} />
+    </section>
+  );
+}
 
 export function PageSkeleton({
   label = "Sayfa yükleniyor",
@@ -13,22 +40,10 @@ export function PageSkeleton({
   rows?: number;
 }) {
   return (
-    <div className="page-stack page-skeleton" role="status" aria-live="polite" aria-busy="true">
+    <div className="page-stack" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
-      <span className="skeleton skeleton--eyebrow" aria-hidden="true" />
-      <span className="skeleton skeleton--title" aria-hidden="true" />
-      <span className="skeleton skeleton--description" aria-hidden="true" />
-      <div className="skeleton-card" aria-hidden="true">
-        {Array.from({ length: rows }, (_, index) => (
-          <div className="skeleton-row" data-skeleton-row key={index}>
-            <span className="skeleton skeleton--icon" />
-            <span className="skeleton-row__copy">
-              <span className="skeleton skeleton--line" />
-              <span className="skeleton skeleton--line skeleton--line-short" />
-            </span>
-          </div>
-        ))}
-      </div>
+      <Skeleton className="h-8 w-1/2" />
+      <ListSkeleton rows={rows} />
     </div>
   );
 }
@@ -38,13 +53,11 @@ export function EmptyState({
   icon,
   title,
 }: {
-  detail: string;
+  detail?: string;
   icon: LucideIcon;
   title: string;
 }) {
-  return (
-    <StateCard className={framedStateCard} description={detail} icon={icon} title={title} tone="brand" />
-  );
+  return <StateCard className={framedStateCard} description={detail} icon={icon} title={title} />;
 }
 
 export function RetryableError({
@@ -62,7 +75,6 @@ export function RetryableError({
     <div role="alert">
       <StateCard className={framedStateCard} description={detail} icon={AlertCircle} title={title} tone="danger">
         <Button aria-busy={pending} disabled={pending} onClick={onRetry} size="lg" type="button" variant="solid">
-          <RotateCcw aria-hidden="true" />
           {pending ? "Yükleniyor…" : "Yeniden dene"}
         </Button>
       </StateCard>
@@ -70,11 +82,11 @@ export function RetryableError({
   );
 }
 
-/** A wait said in words beside skylcn's loader: 20 px inside a button, 72 px for a section's loading state. */
-export function ActionProgress({ label, size = 20 }: { label: string; size?: 20 | 72 }) {
+/** A wait said in words beside skylcn's loader, inside a button or a dialog. */
+export function ActionProgress({ label }: { label: string }) {
   return (
-    <span className="action-progress" role="status" aria-live="polite">
-      <SkylabLoader className="text-current" size={size} />
+    <span className="inline-flex items-center justify-center gap-2" role="status" aria-live="polite">
+      <SkylabLoader className="text-current" size={20} />
       <span>{label}</span>
     </span>
   );

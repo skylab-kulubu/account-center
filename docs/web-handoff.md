@@ -15,7 +15,7 @@ Eski **native handoff** (Account Center'ın `POST /v1/native-handoff`, `GET /han
 
 | Konu | Davranış | Kod |
 | --- | --- | --- |
-| Giriş kapısı | `GET /api/auth/login` handoff'u bilmez; sıradan girişle aynı uçtur. Anonim `login` bütçesi istemci başına 60 sn'de 10 istektir ([kenar güveni](auth-edge-trust.md#bütçeler)). | `src/app/api/auth/login/route.ts` |
+| Giriş kapısı | `GET /api/auth/login` handoff'u bilmez; sıradan girişle aynı uçtur. Anonim `login` bütçesi istemci adresi başına 60 sn'de 120 istektir ([kenar güveni](auth-edge-trust.md#bütçeler)). | `src/app/api/auth/login/route.ts` |
 | `returnTo` | Yalnız sabit sayfa listesinden biri kabul edilir (`/`, `/identity`, `/email`, `/security`, `/sessions`, `/permissions`, `/club-profile`, `/delete-account`). Parça atılır; sorgudan yalnız sayfanın izin listesindeki parametre kalır (bugün yalnız `/email?intent=add-personal|make-personal-primary`; tekrarlanan ya da bilinmeyen değer atılır). Listede olmayan bir yol ya da başka bir köken `/` olur. Oturumsuz istekte proxy de `/login?returnTo=` adresine aynı izinli sorguyu taşır. | `normalizeReturnTo` ve `allowedReturnQuery`, `src/lib/return-query.ts` |
 | Oturum ömrü | `sky_session_expires` (Keycloak'ın bu oturumu bitireceği an) ID token'da geçerliyse BFF mutlak süresi `min(şimdi + yerel üst sınır, sky_session_expires)` olur. Yoksa ya da bozuksa başlangıç (`sky_session_started`, o da yoksa `auth_time`) + `OIDC_UPSTREAM_SESSION_MAX_SECONDS` tahmini kullanılır. Yerel üst sınır `min(8 saat, OIDC_UPSTREAM_SESSION_MAX_SECONDS)`'tur; boşta ömür 30 dakikadır. Süresi geçmiş Keycloak oturumu oturum yaratmaz (`oidc_login_failed` / `upstream_session_expired`, `/login?error=unavailable`). Ayrıntı: [Keycloak sözleşmesi](keycloak-26.7.4-contract.md#oturum-ömrü-claimleri). | `upstreamSessionBounds`, `SessionManager.create` |
 | Bozuk claim | Var ama bozuk (yanlış tür, kesirli, aralık dışı) bir `sky_session_*` claim'i atılır ve girişte bir kez, değeri yazılmadan `oidc_session_claims` / `session_claim_ignored` loglanır; giriş sürer. | `src/server/auth/oidc-flow.ts` |
@@ -24,6 +24,15 @@ Eski **native handoff** (Account Center'ın `POST /v1/native-handoff`, `GET /han
 | Loglar | `oidc_login_started`, `oidc_login_completed`, `oidc_login_failed` (+ `providerStage`, `purpose`, `oauthError`; [mimari](architecture.md#oturum-ve-çerezler)), `oidc_session_claims`. Handoff kodu, kanıt, yol ya da token hiçbir yerde yoktur: Account Center bunları almaz. | `src/server/auth/logging.ts` |
 
 `sky_embed`, `sky_session_started` ve `sky_session_expires` `account-center` istemcisinin `account-center-core-claims` kapsamındaki mapper'larla ID token'a, access token'a ve introspection'a yazılır (Keycloak reconcile). Üçü de isteğe bağlıdır: yoklukları girişi bozmaz, yalnız yukarıdaki geri dönüşler devreye girer.
+
+## SkyApp teması
+
+Yalnız gömülü hesap sayfalarında, `https://my.yildizskylab.com` kökenindeki ana çerçevede çalışın. Giriş ve kod doğrulama sayfalarına tema göndermeyin.
+
+1. Her yeni belgenin başında, sayfa betikleri çalışmadan önce `window.__SKYAPP_THEME__` alanına `"light"` veya `"dark"` yazın. Sistem seçiliyse de uygulamanın o anda gösterdiği temayı kullanın.
+2. Sayfa açıkken tema değiştiğinde ve uygulamaya geri dönüldüğünde önce alanı güncelleyin, ardından `window.dispatchEvent(new Event("skyapp:themechange"))` çağırın. WebView belge başında betik çalıştıramıyorsa ilk açılışta da bu adımı uygulayıp sonra yükleme ekranını kaldırın.
+
+Hesap Merkezi bu alanı yalnız SkyApp oturumu işaretliyken okur. Değer eksik veya geçersizse görünümü değiştirmez. Web tercihi korunur. Temayı giriş adresine, başlıklara, çerezlere veya tarayıcı depolamasına eklemeyin.
 
 ## Account Center'ın yapmadıkları
 

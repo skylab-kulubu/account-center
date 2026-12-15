@@ -22,7 +22,7 @@ function forbiddenResponse() {
 }
 
 function problemResponse(request: NextRequest, error: unknown) {
-  const problem = toAccountProblem(error);
+  const problem = toAccountProblem(error, request.method === "GET" ? "Cihazlar yüklenemedi" : "Çıkış yapılamadı");
   return noStore(NextResponse.json(
     { ...problem, instance: request.nextUrl.pathname },
     {

@@ -47,7 +47,7 @@ function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
 
 /** A Keycloak-side 401 ends the local session like every account route; a SkyNotify 401 only reports it. */
 async function failureResponse(request: NextRequest, services: Services, sessionUse: SessionUse, error: unknown) {
-  const response = problemResponse(request, toInboxProblem(error));
+  const response = problemResponse(request, toInboxProblem(error, request.method === "GET" ? undefined : "Bildirimler güncellenemedi"));
   if (response.status === 401 && !(error instanceof SkyNotifyInboxError)) {
     try {
       await services.sessions.revokeSession(sessionUse.session.id);

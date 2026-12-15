@@ -36,11 +36,12 @@ describe("Ekip sayfaları switch", () => {
     expect(box).toHaveAccessibleDescription(
       "Adın, soyadın, profil fotoğrafın, LinkedIn adresin, üniversiten, fakülten, bölümün ve ekip liderliğin ekibinin SKY LAB uygulamasındaki sayfasında yer alır.",
     );
-    expect(screen.getByRole("heading", { name: "Ekip sayfaları" })).toBeInTheDocument();
+    // The switch says it all; a heading would only repeat it
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     const notice = screen.getByRole("link", { name: "KVKK aydınlatma metni" });
     expect(notice).toHaveAttribute("href", "https://yildizskylab.com/kvkk-metni.pdf");
     expect(notice).toHaveAttribute("target", "_blank");
-    expect(screen.queryByRole("link", { name: "Açık Rıza Metni" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Açık rıza metni" })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -70,11 +71,11 @@ describe("Ekip sayfaları switch", () => {
   });
 
   it("keeps the switch as it was and shows the problem when the write fails", async () => {
-    fetch.mockResolvedValueOnce(respond({ title: "Ekip sayfası ayarına şu anda ulaşılamıyor", detail: "Biraz sonra yeniden dene.", status: 503 }, 503));
+    fetch.mockResolvedValueOnce(respond({ title: "Ekip sayfası ayarı kaydedilemedi", detail: "Biraz sonra yeniden dene.", status: 503 }, 503));
     renderSection("shown");
 
     fireEvent.click(screen.getByRole("switch", { name: SWITCH }));
-    await screen.findByText("Ekip sayfası ayarına şu anda ulaşılamıyor");
+    await screen.findByText("Ekip sayfası ayarı kaydedilemedi");
     expect(screen.getByRole("switch", { name: SWITCH })).toBeChecked();
   });
 
@@ -83,8 +84,8 @@ describe("Ekip sayfaları switch", () => {
     renderSection();
 
     fireEvent.click(screen.getByRole("switch", { name: SWITCH }));
-    await screen.findByText("Ekip sayfası ayarı: beklenmeyen yanıt");
-    expect(screen.getByText("Sayfayı yenileyip yeniden dene.")).toBeInTheDocument();
+    await screen.findByText("Ayar kaydedilemedi");
+    expect(screen.getByText("Sayfayı yenile.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: SWITCH })).toBeChecked();
   });
 
@@ -100,6 +101,6 @@ describe("Ekip sayfaları switch", () => {
   it("shows a failed read without a switch", () => {
     renderSection(null);
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByText("Ekip sayfası ayarı okunamadı. Sayfayı yenileyip yeniden dene.")).toBeInTheDocument();
+    expect(screen.getByText("Ekip sayfası ayarı yüklenemedi. Sayfayı yenile.")).toBeInTheDocument();
   });
 });

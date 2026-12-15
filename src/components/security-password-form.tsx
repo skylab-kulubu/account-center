@@ -1,11 +1,11 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
-import { Button } from "@skylab-kulubu/skylcn-ui";
+import { Button, Checkbox, DialogFooter, Field, Input } from "@skylab-kulubu/skylcn-ui";
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { FeedbackAlert, feedbackFor, sharedCopy, useWaitSeconds } from "@/components/security-shared";
 import type { Feedback } from "@/components/security-shared";
+import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import { isObject, runWithSudo, securityRequest } from "@/lib/security-client";
 import type { EnsureSudo } from "@/lib/security-client";
@@ -13,12 +13,12 @@ import type { EnsureSudo } from "@/lib/security-client";
 const MAX_PASSWORD_LENGTH = 1_024;
 
 export const passwordCopy = {
-  mismatch: "Parolalar birbiriyle aynı değil.",
-  policyLead: "Yeni parola realm kurallarına uymuyor.",
+  mismatch: "Parolalar eşleşmiyor.",
+  policyLead: "Bu parola kurallara uymuyor:",
   hints: ["En az 8 karakter", "Kullanıcı adın ya da e-posta adresin olamaz"],
-  changed: "Parolan değiştirildi.",
+  changed: "Parola değiştirildi.",
   set: "Parola belirlendi.",
-  othersLoggedOut: "Diğer cihazlardaki oturumlar kapatıldı.",
+  othersLoggedOut: "Diğer cihazlardan çıkış yapıldı.",
 } as const;
 
 type PasswordFormProps = {
@@ -32,7 +32,7 @@ type PasswordFormProps = {
 };
 
 /**
- * New password + confirmation + "log out other sessions" (default on). The
+ * In a dialog: new password + confirmation + "log out other sessions" (default on). The
  * form posts once, never keeps the password after the answer, and renders
  * the realm policy rejection from the server's own Turkish `detail`.
  */
@@ -107,78 +107,76 @@ export function PasswordForm({
     }
   };
 
-  const hintsId = `${baseId}-hints`;
+  const titleId = `${baseId}-title`;
   return (
-    <form className="security-panel" aria-labelledby={`${baseId}-title`} onSubmit={(event) => void submit(event)}>
-      <h3 id={`${baseId}-title`} className="security-panel__title">
-        <KeyRound aria-hidden="true" size={16} />
-        {hasPassword ? "Parolayı değiştir" : "Parola belirle"}
-      </h3>
-      <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-      <div className="sudo-field">
-        <label htmlFor={`${baseId}-password`}>Yeni parola</label>
-        <input
-          id={`${baseId}-password`}
-          name="newPassword"
-          type="password"
-          autoComplete="new-password"
-          autoFocus
-          required
-          maxLength={MAX_PASSWORD_LENGTH}
-          disabled={busy}
-          aria-describedby={hintsId}
-          aria-invalid={policyRejected || undefined}
-          value={password}
-          onChange={(event) => setPassword(event.currentTarget.value)}
-        />
-      </div>
-      <div className="sudo-field">
-        <label htmlFor={`${baseId}-confirmation`}>Yeni parola (tekrar)</label>
-        <input
-          id={`${baseId}-confirmation`}
-          name="confirmation"
-          type="password"
-          autoComplete="new-password"
-          required
-          maxLength={MAX_PASSWORD_LENGTH}
-          disabled={busy}
-          aria-invalid={mismatch || undefined}
-          aria-describedby={mismatch ? `${baseId}-mismatch` : undefined}
-          value={confirmation}
-          onChange={(event) => setConfirmation(event.currentTarget.value)}
-        />
-        {mismatch ? <small id={`${baseId}-mismatch`} className="security-field-error">{passwordCopy.mismatch}</small> : null}
-      </div>
-      <ul id={hintsId} className="security-hints" data-tone={policyRejected ? "danger" : undefined}>
-        {policyRejected ? <li className="security-hints__lead">{passwordCopy.policyLead}</li> : null}
-        {passwordCopy.hints.map((hint) => <li key={hint}>{hint}</li>)}
-      </ul>
-      <label className="security-checkbox">
-        <input
-          type="checkbox"
-          name="logoutOtherSessions"
-          checked={logoutOthers}
-          disabled={busy}
-          onChange={(event) => setLogoutOthers(event.currentTarget.checked)}
-        />
-        <span>
-          <strong>Diğer cihazlardaki oturumları kapat</strong>
-          <small>Bu cihazdaki oturumun açık kalır.</small>
-        </span>
-      </label>
-      <div className="security-panel__actions">
-        <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="outline">
-          Vazgeç
-        </Button>
-        <Button
-          type="submit"
-          disabled={busy || password.length === 0 || confirmation.length === 0 || mismatch}
-          size="lg"
-          variant="solid"
-        >
-          {pending ? <ActionProgress label="Kaydediliyor" /> : "Parolayı kaydet"}
-        </Button>
-      </div>
-    </form>
+    <TaskDialog
+      onDismiss={onCancel}
+      pending={pending}
+      title={hasPassword ? "Parolayı değiştir" : "Parola belirle"}
+      titleId={titleId}
+    >
+      <form className={taskFormClass} aria-labelledby={titleId} onSubmit={(event) => void submit(event)}>
+        <TaskBody>
+          <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+          <Field
+            invalid={policyRejected}
+            label="Yeni parola"
+            description={(
+              <>
+                {policyRejected ? <span className="block text-destructive">{passwordCopy.policyLead}</span> : null}
+                {passwordCopy.hints.map((hint) => <span className="block" key={hint}>{hint}</span>)}
+              </>
+            )}
+          >
+            <Input
+              name="newPassword"
+              type="password"
+              autoComplete="new-password"
+              autoFocus
+              required
+              maxLength={MAX_PASSWORD_LENGTH}
+              disabled={busy}
+              value={password}
+              onChange={(event) => setPassword(event.currentTarget.value)}
+            />
+          </Field>
+          <Field label="Yeni parola (tekrar)" error={mismatch ? passwordCopy.mismatch : undefined}>
+            <Input
+              name="confirmation"
+              type="password"
+              autoComplete="new-password"
+              required
+              maxLength={MAX_PASSWORD_LENGTH}
+              disabled={busy}
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.currentTarget.value)}
+            />
+          </Field>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+            <Checkbox
+              className="size-5"
+              name="logoutOtherSessions"
+              checked={logoutOthers}
+              disabled={busy}
+              onCheckedChange={(checked) => setLogoutOthers(checked)}
+            />
+            Diğer cihazlardan çıkış yap
+          </label>
+        </TaskBody>
+        <DialogFooter>
+          <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
+            Vazgeç
+          </Button>
+          <Button
+            type="submit"
+            disabled={busy || password.length === 0 || confirmation.length === 0 || mismatch}
+            size="lg"
+            variant="solid"
+          >
+            {pending ? <ActionProgress label="Kaydediliyor" /> : "Kaydet"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </TaskDialog>
   );
 }

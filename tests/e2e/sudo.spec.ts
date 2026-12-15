@@ -69,6 +69,8 @@ function failOnPageErrors(page: Page) {
   return errors;
 }
 
+type SudoResultWindow = Window & { sudoResult?: Promise<{ verified: boolean; expiresAt: string | null }> };
+
 /** Asks the provider for sudo like a non-React caller would and resolves with the result event. */
 function requestSudo(page: Page) {
   return page.evaluate(([request, result]) => new Promise<{ verified: boolean; expiresAt: string | null }>((resolve) => {
@@ -80,12 +82,19 @@ function requestSudo(page: Page) {
 /**
  * Opens the dialog through the request event. The dev server can still
  * reload the freshly compiled route once, which drops the event listener
- * with the old document, so the request is repeated on the new one.
+ * with the old document, so the request is repeated on the new one. The result
+ * is listened for before the request: a key press sent right after a script can
+ * reach the page first, and a listener added then waits for an event long gone.
  */
 async function openSudoDialog(page: Page) {
   const dialog = page.getByRole("dialog", { name: "Kimliğini doğrula" });
   for (let attempt = 0; ; attempt += 1) {
-    await page.evaluate((request) => window.dispatchEvent(new CustomEvent(request)), requestEvent).catch(() => undefined);
+    await page.evaluate(([request, result]) => {
+      (window as SudoResultWindow).sudoResult = new Promise((resolve) => {
+        window.addEventListener(result, (event) => resolve((event as CustomEvent).detail), { once: true });
+      });
+      window.dispatchEvent(new CustomEvent(request));
+    }, [requestEvent, resultEvent] as const).catch(() => undefined);
     try {
       await expect(dialog).toBeVisible({ timeout: 5_000 });
       return dialog;
@@ -96,11 +105,9 @@ async function openSudoDialog(page: Page) {
   }
 }
 
-/** Resolves with the provider's result event once the open dialog settles. */
+/** Resolves with the provider's result event once the dialog `openSudoDialog` opened settles. */
 function awaitSudoResult(page: Page) {
-  return page.evaluate((result) => new Promise<{ verified: boolean; expiresAt: string | null }>((resolve) => {
-    window.addEventListener(result, (event) => resolve((event as CustomEvent).detail), { once: true });
-  }), resultEvent);
+  return page.evaluate(() => (window as SudoResultWindow).sudoResult!);
 }
 
 async function mockMethods(page: Page, body: MethodsBody) {
@@ -136,7 +143,7 @@ test("password sudo shows the server's Turkish rejection, then verifies and keep
   });
 
   await gotoAuthenticatedPage(page, "/security");
-  await expect(page.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   const dialog = await openSudoDialog(page);
@@ -259,7 +266,7 @@ test("a rejected password and a cancelled passkey disable the focused control, a
 
   await dialog.getByRole("tab", { name: "Passkey" }).click();
   await dialog.getByRole("button", { name: "Passkey ile doğrula" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Passkey doğrulaması tamamlanmadı");
+  await expect(dialog.getByRole("alert")).toContainText("Passkey ile doğrulanmadı");
   await tabStaysInside();
   expect(errors).toEqual([]);
 });
@@ -290,13 +297,13 @@ test("lockout and Microsoft fallback states render the Turkish copy and the allo
   await openSudoDialog(page);
   const fallback = awaitSudoResult(page);
   await expect(dialog.getByRole("tab")).toHaveCount(0);
-  await expect(dialog.getByText("Hesabında parola, passkey ya da doğrulama uygulaması tanımlı değil.")).toBeVisible();
+  await expect(dialog.getByText("Hesabında parola, passkey ya da doğrulama uygulaması yok.")).toBeVisible();
   const form = dialog.locator("form");
   await expect(form).toHaveAttribute("action", "/api/account/sudo/reauthenticate");
   await expect(form).toHaveAttribute("method", "post");
   await expect(form.locator("input[name='csrfToken']")).toHaveValue(csrfToken);
   await expect(form.locator("input[name='returnTo']")).toHaveValue("/security");
-  await expect(dialog.getByRole("button", { name: "Microsoft ile yeniden doğrula" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "YTÜ hesabıyla doğrula" })).toBeVisible();
   await page.keyboard.press("Escape");
   expect(await fallback).toMatchObject({ verified: false });
 });
@@ -319,7 +326,7 @@ test("the Microsoft re-authentication return is announced, stripped from the add
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await gotoAuthenticatedPage(page, "/security?sudo=method_available");
-  await expect(page.getByRole("status").filter({ hasText: "Microsoft ile doğrulama gerekmiyor" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "YTÜ hesabıyla doğrulama gerekmiyor" })).toBeVisible();
   await expect(page).toHaveURL(`${baseUrl}/security`);
 });
 
@@ -360,13 +367,13 @@ test("the sudo token the Microsoft return earned carries a security change throu
   await page.getByRole("button", { name: "Parola belirle" }).click();
   const form = page.getByRole("form", { name: "Parola belirle" });
   await expect(form).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Kimliğini doğrula" })).toHaveCount(0);
   await form.getByLabel("Yeni parola", { exact: true }).fill(firstPassword);
   await form.getByLabel("Yeni parola (tekrar)").fill(firstPassword);
-  await form.getByRole("button", { name: "Parolayı kaydet" }).click();
+  await form.getByRole("button", { name: "Kaydet", exact: true }).click();
 
-  const notice = page.getByRole("status").filter({ hasText: "İşlem tamamlandı" });
-  await expect(notice).toContainText("Parola belirlendi.");
+  const notice = page.getByRole("status").filter({ hasText: "Parola belirlendi." });
+  await expect(notice).toBeVisible();
   // No second challenge: the mutation was sent once and no dialog was ever needed.
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(changes).toHaveLength(1);
@@ -503,7 +510,7 @@ test("passkey sudo converts the relayed options for the platform API and posts t
   expect(errors).toEqual([]);
 });
 
-test("mobile dialog stays inside the viewport with stacked tabs and a full-width action", async ({ context, page }, testInfo) => {
+test("mobile dialog stays inside the viewport with its tabs in one row and a full-width action", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `sudo-mobile-${testInfo.retry}`, page);
   await mockMethods(page, { methods: ["password", "passkey", "totp"], fallback: null, active: null, csrfToken });
@@ -519,7 +526,7 @@ test("mobile dialog stays inside the viewport with stacked tabs and a full-width
   expect(overflow).toBeLessThanOrEqual(1);
   const tabs = await dialog.getByRole("tab").all();
   const boxes = await Promise.all(tabs.map((tab) => tab.boundingBox()));
-  expect(new Set(boxes.map((candidate) => Math.round(candidate!.x))).size).toBe(1);
+  expect(new Set(boxes.map((candidate) => Math.round(candidate!.y))).size).toBe(1);
   const submit = dialog.getByRole("button", { name: "Doğrula" });
   const submitBox = (await submit.boundingBox())!;
   const panelBox = (await dialog.getByRole("tabpanel").boundingBox())!;

@@ -1,19 +1,13 @@
 "use client";
 
-import {
-  AlertCircle,
-  Laptop,
-  LogOut,
-  MonitorSmartphone,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
-import { Button, ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
+import { Laptop, LogOut, MonitorSmartphone, Smartphone } from "lucide-react";
+import { ConfirmDialog, DialogFooter, Notice } from "@skylab-kulubu/skylcn-ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { framedStateCard } from "@/components/framed-state";
-import { StatusBadge } from "@/components/settings";
-import { ActionProgress, EmptyState, RetryableError } from "@/components/ui-states";
+import { PageNotice } from "@/components/security-shared";
+import { DangerTextButton, SettingsGroup, SettingsRow } from "@/components/settings";
+import { TaskBody, TaskDetails, TaskDialog } from "@/components/task-dialog";
+import { EmptyState, LoadingList, RetryableError } from "@/components/ui-states";
 import type { ManagedAccountSession } from "@/server/keycloak-account/types";
 
 type SessionsPayload = {
@@ -35,6 +29,18 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeStyle: "short",
   timeZone: "Europe/Istanbul",
 });
+
+const dayFormatter = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
+const yearFormatter = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" });
+const timeFormatter = new Intl.DateTimeFormat("tr-TR", { timeStyle: "short", timeZone: "Europe/Istanbul" });
+
+/** When a device was last used, as short as it can be said: the hour today, the day before that. */
+export function lastSeen(value: string, now: Date = new Date()) {
+  const at = new Date(value);
+  const day = yearFormatter.format(at);
+  if (day === yearFormatter.format(now)) return `Bugün ${timeFormatter.format(at)}`;
+  return at.getUTCFullYear() === now.getUTCFullYear() ? dayFormatter.format(at) : day;
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -106,71 +112,75 @@ async function responseJson(response: Response) {
   }
 }
 
-function displayDeviceName(session: ManagedAccountSession) {
-  return [
-    session.device?.name,
-    session.device?.operatingSystem,
-    session.device?.operatingSystemVersion,
-  ].filter((value, index, values) => value && values.indexOf(value) === index).join(" · ") ||
-    session.browser ||
-    "Bilinmeyen cihaz";
+/** The device by its own name; Keycloak says "Other" when it has none. */
+function deviceName(session: ManagedAccountSession) {
+  const { name, operatingSystem } = session.device ?? {};
+  return (name && name !== "Other" ? name : operatingSystem) || session.browser || "Bilinmeyen cihaz";
 }
 
-function SessionCard({
-  session,
-  onRevoke,
-  pending,
-}: {
+/** "Mobile Safari/26.1" as "Safari": the version is in the details. */
+function browserName(browser: string | null) {
+  return browser?.split("/")[0]?.replace(/\b(?:Mobile|iOS|WebView)\b/g, "").replace(/\s+/g, " ").trim() || null;
+}
+
+function DeviceRow({ session, pending, onOpen }: {
   session: ManagedAccountSession;
-  onRevoke: (confirmation: Confirmation, trigger: HTMLButtonElement) => void;
   pending: boolean;
+  onOpen: (session: ManagedAccountSession, trigger: HTMLButtonElement) => void;
 }) {
   const DeviceIcon = session.device?.mobile ? Smartphone : Laptop;
-  const deviceName = displayDeviceName(session);
+  const browser = browserName(session.browser);
   return (
-    <article className="session-card">
-      <span className="session-card__icon" aria-hidden="true">
-        <DeviceIcon size={20} />
-      </span>
-      <span className="session-card__copy">
-        <strong>{deviceName}</strong>
-        <small>{session.browser ?? "Tarayıcı bilgisi yok"}</small>
-        <span className="session-card__times">
-          <span>Son erişim <time dateTime={session.lastAccessAt}>{dateFormatter.format(new Date(session.lastAccessAt))}</time></span>
-          <span>Başlangıç <time dateTime={session.startedAt}>{dateFormatter.format(new Date(session.startedAt))}</time></span>
-          <span>Süre sonu <time dateTime={session.expiresAt}>{dateFormatter.format(new Date(session.expiresAt))}</time></span>
-        </span>
-      </span>
-      <span className="session-card__action">
-        {session.current ? (
-          <StatusBadge tone="positive">Bu oturum</StatusBadge>
-        ) : (
-          <Button
-            type="button"
-            disabled={pending}
-            onClick={(event) => onRevoke(
-              {
-                kind: "one",
-                reference: session.reference!,
-                deviceName,
-              },
-              event.currentTarget,
-            )}
-            size="lg"
-            variant="destructive"
-          >
-            <LogOut aria-hidden="true" size={16} />
-            Oturumu kapat
-          </Button>
-        )}
-      </span>
-    </article>
+    <SettingsRow
+      detail={(
+        <>
+          {browser ? `${browser} · ` : null}
+          {session.current
+            ? <span className="text-success">Bu cihaz</span>
+            : <time dateTime={session.lastAccessAt}>{lastSeen(session.lastAccessAt)}</time>}
+        </>
+      )}
+      disabled={pending && !session.current}
+      icon={<DeviceIcon aria-hidden="true" />}
+      onPress={(event) => onOpen(session, event.currentTarget)}
+      title={deviceName(session)}
+    />
+  );
+}
+
+/** A device's details; another device is signed out from here, this one from the account menu. */
+function DeviceDialog({ session, onDismiss, onRevoke }: {
+  session: ManagedAccountSession;
+  onDismiss: () => void;
+  onRevoke: () => void;
+}) {
+  const time = (value: string) => <time dateTime={value}>{dateFormatter.format(new Date(value))}</time>;
+  const system = [session.device?.operatingSystem, session.device?.operatingSystemVersion].filter(Boolean).join(" ");
+  return (
+    <TaskDialog onDismiss={onDismiss} title={deviceName(session)}>
+      <TaskBody>
+        <TaskDetails
+          items={[
+            ...(system ? [{ label: "İşletim sistemi", value: system }] : []),
+            ...(session.browser ? [{ label: "Tarayıcı", value: session.browser.replace("/", " ") }] : []),
+            { label: "Son erişim", value: time(session.lastAccessAt) },
+            { label: "Giriş", value: time(session.startedAt) },
+            { label: "Bitiş", value: time(session.expiresAt) },
+          ]}
+        />
+      </TaskBody>
+      {session.current ? null : (
+        <DialogFooter>
+          <DangerTextButton onClick={onRevoke} type="button">Bu cihazdan çıkış yap</DangerTextButton>
+        </DialogFooter>
+      )}
+    </TaskDialog>
   );
 }
 
 const revokeFallback: SafeProblem = {
-  title: "Oturum kapatılamadı",
-  detail: "Oturumların değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+  title: "Çıkış yapılamadı",
+  detail: "Biraz sonra yeniden dene.",
 };
 
 /** A refused revoke, so that the confirmation dialog stays open and says why. */
@@ -185,8 +195,8 @@ function revokeProblemOf(error: unknown) {
 }
 
 const unavailableProblem: SafeProblem = {
-  title: "Oturumlar yüklenemedi",
-  detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+  title: "Cihazlar yüklenemedi",
+  detail: "Biraz sonra yeniden dene.",
 };
 
 export function SessionManager() {
@@ -194,6 +204,7 @@ export function SessionManager() {
   const [payload, setPayload] = useState<SessionsPayload | null>(null);
   const [problem, setProblem] = useState<SafeProblem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [opened, setOpened] = useState<ManagedAccountSession | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   /** The last question asked: its words stay on the dialog while it animates out. */
   const [shownConfirmation, setShownConfirmation] = useState<Confirmation | null>(null);
@@ -201,22 +212,29 @@ export function SessionManager() {
   const [actionProblem, setActionProblem] = useState<SafeProblem | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const firstLoadStarted = useRef(false);
-  const confirmationTrigger = useRef<HTMLElement | null>(null);
-  const successFeedback = useRef<HTMLParagraphElement | null>(null);
-  const successFocusTarget = useRef<"feedback" | "trigger" | null>(null);
+  /** The row a dialog was opened from; the focus goes back to it. */
+  const rowTrigger = useRef<HTMLElement | null>(null);
+  const successFeedback = useRef<HTMLDivElement | null>(null);
+  const focusSuccess = useRef(false);
 
-  const openConfirmation = useCallback((next: Confirmation, trigger: HTMLElement) => {
-    confirmationTrigger.current = trigger;
+  const openDevice = useCallback((session: ManagedAccountSession, trigger: HTMLElement) => {
+    rowTrigger.current = trigger;
+    setOpened(session);
+  }, []);
+
+  const openConfirmation = useCallback((next: Confirmation) => {
+    setOpened(null);
     setShownConfirmation(next);
     setConfirmation(next);
   }, []);
 
-  const closeConfirmation = useCallback(() => {
+  const closeDialogs = useCallback(() => {
+    setOpened(null);
     setConfirmation(null);
-    // The dialog also closes itself after a successful revoke; the effect below places focus then.
-    if (successFocusTarget.current) return;
-    const trigger = confirmationTrigger.current;
-    confirmationTrigger.current = null;
+    // The question also closes itself after a successful revoke; the effect below places focus then.
+    if (focusSuccess.current) return;
+    const trigger = rowTrigger.current;
+    rowTrigger.current = null;
     queueMicrotask(() => {
       if (trigger?.isConnected) trigger.focus();
     });
@@ -242,8 +260,8 @@ export function SessionManager() {
       const parsed = parsePayload(body);
       if (!parsed) {
         setProblem({
-          title: "Oturumlar: beklenmeyen yanıt",
-          detail: "Sayfayı yenileyip yeniden dene.",
+          title: "Cihazlar yüklenemedi",
+          detail: "Sayfayı yenile.",
         });
         return;
       }
@@ -262,14 +280,10 @@ export function SessionManager() {
   }, [load]);
 
   useEffect(() => {
-    const targetKind = successFocusTarget.current;
-    if (pending || confirmation || !targetKind) return;
-    const target = targetKind === "feedback"
-      ? successFeedback.current
-      : confirmationTrigger.current;
-    if (target?.isConnected) target.focus();
-    successFocusTarget.current = null;
-    confirmationTrigger.current = null;
+    if (pending || confirmation || !focusSuccess.current || !successFeedback.current) return;
+    focusSuccess.current = false;
+    rowTrigger.current = null;
+    successFeedback.current.focus();
   }, [confirmation, pending, success]);
 
   const revoke = async () => {
@@ -295,9 +309,9 @@ export function SessionManager() {
       if (response.status !== 204) {
         throw new RevokeFailure(parseProblem(await responseJson(response), revokeFallback));
       }
-      successFocusTarget.current = all ? "trigger" : "feedback";
+      focusSuccess.current = true;
       setConfirmation(null);
-      setSuccess(all ? "Diğer oturumlar kapatıldı." : "Oturum kapatıldı.");
+      setSuccess(all ? "Diğer cihazlardan çıkış yapıldı." : "Çıkış yapıldı.");
       await load(true);
     } catch (error) {
       throw new RevokeFailure(revokeProblemOf(error));
@@ -306,13 +320,7 @@ export function SessionManager() {
     }
   };
 
-  if (loading && !payload) {
-    return (
-      <section className={`${framedStateCard} session-state`} aria-label="Oturumlar yükleniyor">
-        <ActionProgress label="Güvenli oturumların yükleniyor" size={72} />
-      </section>
-    );
-  }
+  if (loading && !payload) return <LoadingList label="Cihazlar yükleniyor" rows={2} />;
 
   if (problem) {
     return (
@@ -327,77 +335,53 @@ export function SessionManager() {
 
   const sessions = payload?.sessions ?? [];
   const otherCount = sessions.filter((session) => !session.current).length;
-  const confirmationTitle = shownConfirmation?.kind === "all" ? "Diğer tüm oturumları kapat" : "Oturumu kapat";
+  const confirmationTitle = shownConfirmation?.kind === "all" ? "Diğer cihazlardan çıkış yap" : "Çıkış yap";
 
   return (
     <>
-      {success ? (
-        <p
-          ref={successFeedback}
-          className="session-feedback"
-          data-tone="success"
-          role="status"
-          tabIndex={-1}
-        >
-          <ShieldCheck aria-hidden="true" size={17} />
-          {success}
-        </p>
-      ) : null}
-      {actionProblem ? (
-        <div className="session-feedback" data-tone="danger" role="alert">
-          <AlertCircle aria-hidden="true" size={17} />
-          <span><strong>{actionProblem.title}</strong>{actionProblem.detail}</span>
-        </div>
-      ) : null}
+      {success ? <PageNotice ref={successFeedback} tone="positive" title={success} /> : null}
+      {actionProblem ? <Notice title={actionProblem.title} tone="danger">{actionProblem.detail}</Notice> : null}
       {sessions.length > 0 ? (
-        <section className="session-list" aria-label="Açık oturumlar">
-          {sessions.map((session) => (
-            <SessionCard
-              key={session.reference ?? "current"}
-              session={session}
-              onRevoke={openConfirmation}
-              pending={pending}
-            />
-          ))}
+        <section aria-label="Oturum açık cihazlar">
+          <SettingsGroup>
+            {sessions.map((session) => (
+              <DeviceRow key={session.reference ?? "current"} onOpen={openDevice} pending={pending} session={session} />
+            ))}
+          </SettingsGroup>
         </section>
       ) : (
-        <EmptyState
-          detail="Kimlik hesabın için görüntülenebilir aktif bir oturum bulunmuyor."
-          icon={MonitorSmartphone}
-          title="Açık oturum bulunamadı"
-        />
+        <EmptyState icon={MonitorSmartphone} title="Oturum açık cihaz yok" />
       )}
-      <section className="session-actions" aria-labelledby="session-actions-title">
-        <span>
-          <strong id="session-actions-title">Diğer cihazlardaki erişim</strong>
-          <small>Şu an kullandığın cihazdaki oturumun açık kalır.</small>
-        </span>
-        <Button
-          type="button"
-          disabled={pending}
-          aria-disabled={otherCount === 0 || pending}
-          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-          onClick={(event) => {
-            if (otherCount > 0 && !pending) {
-              openConfirmation({ kind: "all" }, event.currentTarget);
-            }
+      {otherCount > 0 ? (
+        <SettingsGroup>
+          <SettingsRow
+            disabled={pending}
+            icon={<LogOut aria-hidden="true" />}
+            onPress={(event) => {
+              rowTrigger.current = event.currentTarget;
+              openConfirmation({ kind: "all" });
+            }}
+            title="Diğer cihazlardan çıkış yap"
+            tone="danger"
+          />
+        </SettingsGroup>
+      ) : null}
+      {opened ? (
+        <DeviceDialog
+          onDismiss={closeDialogs}
+          onRevoke={() => {
+            if (opened.reference) openConfirmation({ kind: "one", reference: opened.reference, deviceName: deviceName(opened) });
           }}
-          size="lg"
-          variant="destructive"
-        >
-          <LogOut aria-hidden="true" size={16} />
-          Diğer tüm oturumları kapat
-        </Button>
-      </section>
+          session={opened}
+        />
+      ) : null}
       <ConfirmDialog
         open={confirmation !== null}
-        onOpenChange={(open) => { if (!open) closeConfirmation(); }}
+        onOpenChange={(open) => { if (!open) closeDialogs(); }}
         title={confirmationTitle}
-        description={shownConfirmation?.kind === "one"
-          ? `${shownConfirmation.deviceName} cihazındaki hesabına erişim sona erecek. Şu an kullandığın oturum açık kalacak.`
-          : "Bu cihaz dışındaki tüm açık oturumlarda hesabına erişim sona erecek. Şu an kullandığın oturum açık kalacak."}
+        description={shownConfirmation?.kind === "one" ? <span className="wrap-anywhere">{shownConfirmation.deviceName}</span> : undefined}
         actionLabel={confirmationTitle}
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonucu oturum listesinden denetle."
+        stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive
         pending={pending}
         onAction={revoke}
