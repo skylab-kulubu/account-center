@@ -75,8 +75,9 @@ async function gotoEmail(page: Page) {
   const refresh = page.waitForResponse((response) => response.url().endsWith("/api/auth/session/refresh"));
   const response = await page.goto("/email");
   expect((await refresh).status()).toBe(204);
-  await expect(page.getByRole("heading", { level: 1, name: "E-posta" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Okul e-postası" })).toBeVisible();
+  // A code still waiting opens its dialog on load, over a page hidden from the accessibility tree
+  await expect(page.getByRole("heading", { level: 1, name: "E-posta", includeHidden: true })).toBeVisible();
+  await expect(page.getByText("Okul e-postası", { exact: true }).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   return response;
 }
@@ -183,6 +184,12 @@ async function recordMutation(route: Route, mutations: Mutation[]) {
   });
 }
 
+/** The personal address's row opens its dialog; changing and removing start there. */
+async function openPersonal(page: Page, action: "Değiştir" | "Kaldır") {
+  await page.getByRole("button", { name: "Kişisel e-posta", exact: true }).click();
+  await page.getByRole("dialog", { name: "Kişisel e-posta", exact: true }).getByRole("button", { name: action }).click();
+}
+
 async function openAddForm(page: Page) {
   await page.getByRole("button", { name: "Kişisel e-posta ekle" }).click();
   const form = page.getByRole("form", { name: "Kişisel e-posta ekle" });
@@ -260,7 +267,7 @@ test("add → code → confirm → primary switch → remove, with the identity 
   await completeSudoDialog(page);
   const codeForm = page.getByRole("form", { name: "Doğrulama kodunu gir" });
   await expect(codeForm).toBeVisible();
-  await expect(codeForm).toContainText(`${personalEmail} adresine 6 haneli bir kod gönderdik.`);
+  await expect(page.getByRole("dialog", { name: "Doğrulama kodunu gir" })).toContainText(`${personalEmail} adresine 6 haneli bir kod gönderdik.`);
   await expect(codeForm.getByRole("timer")).toHaveText(/Kalan süre: (?:10:00|9:\d{2})/);
   const codeInput = codeForm.getByLabel("Doğrulama kodu");
   await expect(codeInput).toBeFocused();
@@ -283,12 +290,12 @@ test("add → code → confirm → primary switch → remove, with the identity 
   // The identity summary shows the new primary.
   await openFromPersonalInfo(page, "/identity");
   await expect(page.getByRole("heading", { level: 1, name: "Kimlik" })).toBeVisible();
-  await expect(page.getByText(new RegExp(`^${personalEmail.replace(/\./g, "\\.")} · SKY LAB e-postaları bu adrese gelir`))).toBeVisible();
-  await page.getByRole("link", { name: "E-posta ayarları" }).click();
+  await expect(page.getByRole("link", { name: "E-posta", exact: true })).toHaveAccessibleDescription(personalEmail);
+  await page.getByRole("link", { name: "E-posta", exact: true }).click();
   await expect(page).toHaveURL(`${baseUrl}/email`);
 
   // Remove: the confirmation states that the school address takes over.
-  await page.getByRole("button", { name: `${personalEmail} — Kaldır` }).click();
+  await openPersonal(page, "Kaldır");
   const dialog = page.getByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(0);
@@ -297,7 +304,9 @@ test("add → code → confirm → primary switch → remove, with the identity 
   await expect(page.getByRole("status").filter({ hasText: "Kişisel e-posta kaldırıldı." })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Kişisel e-posta ekle" })).toBeEnabled();
-  await expect(page.getByRole("group", { name: "Birincil e-posta" }).getByRole("radio", { name: /Okul e-postası/ })).toBeChecked();
+  // The school address is the only one left: it is the primary and there is nothing to choose
+  await expect(page.getByRole("listitem").filter({ hasText: "Birincil e-posta" })).toContainText(schoolEmail);
+  await expect(page.getByRole("radio")).toHaveCount(0);
 
   expect(proofs).toEqual([{ password: sudoPassword }]);
   expect(mutations.map(({ method, path, body }) => [method, path, body])).toEqual([
@@ -434,7 +443,7 @@ test("a reload between the mail and the code brings the code panel back without 
   await gotoEmail(page);
   const restored = page.getByRole("form", { name: "Doğrulama kodunu gir" });
   await expect(restored).toBeVisible();
-  await expect(restored).toContainText(`${personalEmail} adresine 6 haneli bir kod gönderdik.`);
+  await expect(page.getByRole("dialog", { name: "Doğrulama kodunu gir" })).toContainText(`${personalEmail} adresine 6 haneli bir kod gönderdik.`);
   await expect(restored).toContainText("4 deneme hakkın kaldı.");
   await expect(restored.getByRole("timer")).toHaveText(/Kalan süre: (?:10:00|9:\d{2})/);
   await expect(restored.getByLabel("Doğrulama kodu")).toBeFocused();
@@ -498,14 +507,14 @@ test("changing the personal address that is primary moves the primary to the new
   });
 
   await gotoEmail(page);
-  await page.getByRole("button", { name: `${personalEmail} — Değiştir` }).click();
+  await openPersonal(page, "Değiştir");
   const form = page.getByRole("form", { name: "Kişisel e-postayı değiştir" });
   await expect(form).toContainText("Birincil adresin de değişir.");
   await form.getByLabel("Yeni e-posta adresi").fill(newAddress);
   await form.getByRole("button", { name: "Kod gönder" }).click();
   await completeSudoDialog(page);
   const code = page.getByRole("form", { name: "Doğrulama kodunu gir" });
-  await expect(code).toContainText(`${personalEmail} adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.`);
+  await expect(page.getByRole("dialog", { name: "Doğrulama kodunu gir" })).toContainText(`${personalEmail} adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.`);
   await code.getByLabel("Doğrulama kodu").fill(mailedCode);
   await code.getByRole("button", { name: "Doğrula" }).click();
   await expect(page.getByRole("status").filter({ hasText: `${newAddress} doğrulandı.` })).toContainText(
@@ -515,7 +524,7 @@ test("changing the personal address that is primary moves the primary to the new
   await expect(page.getByRole("group", { name: "Birincil e-posta" }).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
 
   await openFromPersonalInfo(page, "/identity");
-  await expect(page.getByText(new RegExp(`^${newAddress.replace(/\./g, "\\.")} · SKY LAB e-postaları bu adrese gelir`))).toBeVisible();
+  await expect(page.getByRole("link", { name: "E-posta", exact: true })).toHaveAccessibleDescription(newAddress);
   expect(proofs).toEqual([{ password: sudoPassword }]);
   expect(errors).toEqual([]);
 });
@@ -568,33 +577,31 @@ test("a legacy primary is shown as not yet proven and becomes the personal e-mai
   });
 
   await gotoEmail(page);
-  await expect(page.getByText("Kodla doğrulanmadı", { exact: true })).toBeVisible();
-  await expect(page.getByText(
-    "Birincil adresin.",
-    { exact: true },
-  )).toBeVisible();
-  await expect(page.getByText("Kişisel e-posta yok", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Birincil e-posta" })).toContainText(
+  const legacyRow = page.getByRole("button", { name: "Birincil e-posta", exact: true });
+  await expect(legacyRow).toHaveAccessibleDescription(`${legacyAddress} Kodla doğrulanmadı`);
+  await expect(page.getByRole("button", { name: "Kişisel e-posta ekle" })).toHaveCount(0);
+  await expect(page.getByText(/Aşağıdan okul ya da kişisel adresini seç/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Birincil e-posta" })).toContainText(
     `Birincil adresin ${legacyAddress}, doğrulanmadı.`,
   );
 
-  await page.getByRole("button", { name: `${legacyAddress} — Kodla doğrula` }).click();
-  const start = page.getByRole("form", { name: "Birincil adresini doğrula" });
+  await legacyRow.click();
+  const start = page.getByRole("dialog", { name: "Birincil adresini doğrula" });
   await expect(start).toContainText(legacyAddress);
   await start.getByRole("button", { name: "Kod gönder" }).click();
   await completeSudoDialog(page);
-  const code = page.getByRole("form", { name: "Doğrulama kodunu gir" });
+  const code = page.getByRole("dialog", { name: "Doğrulama kodunu gir" });
   await expect(code).toContainText(`${legacyAddress} adresine 6 haneli bir kod gönderdik.`);
   await expect(code).toContainText("Birincil adresin olarak kalır.");
-  await code.getByLabel("Doğrulama kodu").fill(mailedCode);
+  await code.getByRole("textbox", { name: "Doğrulama kodu" }).fill(mailedCode);
   await code.getByRole("button", { name: "Doğrula" }).click();
   await expect(page.getByRole("status").filter({ hasText: `${legacyAddress} doğrulandı.` })).toBeVisible();
-  await expect(page.getByText("Kodla doğrulandı.")).toBeVisible();
-  await expect(page.getByText("Kodla doğrulanmadı", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Kişisel e-posta", exact: true })).toHaveAccessibleDescription(legacyAddress);
+  await expect(page.getByText(/Kodla doğrulanmadı/)).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Birincil e-posta" }).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
 
   await openFromPersonalInfo(page, "/identity");
-  await expect(page.getByText(new RegExp(`^${legacyAddress.replace(/\./g, "\\.")} · SKY LAB e-postaları bu adrese gelir`))).toBeVisible();
+  await expect(page.getByRole("link", { name: "E-posta", exact: true })).toHaveAccessibleDescription(legacyAddress);
 
   expect(proofs).toEqual([{ password: sudoPassword }]);
   expect(mutations.map(({ method, path, body }) => [method, path, body])).toEqual([
@@ -659,22 +666,22 @@ test("an unlinked school address cannot become primary and a primary personal ad
   await mockSudo(page);
 
   await gotoEmail(page);
-  const schoolRow = page.locator(".settings-row").filter({ hasText: schoolEmail }).first();
-  await expect(schoolRow.getByText("Doğrulandı", { exact: true })).toHaveCount(0);
-  await expect(schoolRow.getByRole("link", { name: "YTÜ hesabını bağla" })).toHaveAttribute("href", "/identity");
+  await expect(page.getByText("YTÜ hesabın bağlı değil; birincil adres yapılamaz.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "YTÜ hesabını bağla" })).toHaveAttribute("href", "/identity");
   const group = page.getByRole("group", { name: "Birincil e-posta" });
   const schoolOption = group.getByRole("radio", { name: /Okul e-postası/ });
   await expect(schoolOption).toBeDisabled();
   await expect(group).toContainText("YTÜ hesabın bağlı değil.");
-  await expect(group.getByRole("link", { name: "YTÜ hesabını bağla" })).toHaveAttribute("href", "/identity");
-  await expect(page.getByRole("button", { name: "Kaydet", exact: true })).toBeDisabled();
+  // Nothing else was chosen, so there is nothing to save
+  await expect(page.getByRole("button", { name: "Kaydet", exact: true })).toHaveCount(0);
 
   // Decided before Sudo mode: nothing could take over, so removal is not offered at all.
-  const remove = page.getByRole("button", { name: `${personalEmail} — Kaldır` });
-  await expect(remove).toBeDisabled();
-  await expect(remove).toHaveAccessibleDescription(/doğrulanmış okul e-postan yok/);
-  await expect(page.getByRole("button", { name: `${personalEmail} — Değiştir` })).toBeEnabled();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Kişisel e-posta", exact: true }).click();
+  const personal = page.getByRole("dialog", { name: "Kişisel e-posta", exact: true });
+  await expect(personal).toContainText("doğrulanmış okul e-postan yok");
+  await expect(personal.getByRole("button", { name: "Kaldır" })).toHaveCount(0);
+  await expect(personal.getByRole("link", { name: "YTÜ hesabını bağla" })).toHaveAttribute("href", "/identity");
+  await expect(personal.getByRole("button", { name: "Değiştir" })).toBeEnabled();
   expect(network.urls().some((url) => url.includes("/api/account/email/personal"))).toBe(false);
   expect(network.urls().some((url) => url.includes("/api/account/sudo/"))).toBe(false);
   expect(errors).toEqual([]);
@@ -734,7 +741,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 
       // Linked to YTÜ, the school address can take over and removal is offered.
       state.verifiedYtu = true;
       await gotoEmail(page);
-      await page.getByRole("button", { name: `${personalEmail} — Kaldır` }).click();
+      await page.getByRole("button", { name: "Kişisel e-posta", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Kişisel e-posta", exact: true })).toBeVisible();
+      await analyze("personal address dialog");
+      await page.getByRole("dialog", { name: "Kişisel e-posta", exact: true }).getByRole("button", { name: "Kaldır" }).click();
       const dialog = page.getByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
       await expect(dialog).toBeVisible();
       await analyze("remove dialog");
@@ -746,9 +756,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 
       state.personalEmailVerified = false;
       state.primary = "none";
       await gotoEmail(page);
-      await expect(page.getByText("Kodla doğrulanmadı", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Kodla doğrulanmadı/)).toBeVisible();
       await analyze("legacy primary");
-      await page.getByRole("button", { name: `${personalEmail} — Kodla doğrula` }).click();
+      await page.getByRole("button", { name: "Birincil e-posta", exact: true }).click();
       const prove = page.getByRole("form", { name: "Birincil adresini doğrula" });
       await expect(prove).toBeVisible();
       await analyze("legacy primary proof");
@@ -758,9 +768,13 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 
       await page.getByRole("button", { name: "Başka bir adres ekle" }).click();
       await expect(page.getByRole("form", { name: "Kişisel e-posta ekle" })).toBeVisible();
       await analyze("add form");
-      await page.getByRole("form", { name: "Kişisel e-posta ekle" }).getByLabel("E-posta adresi").fill("ada.new@example.com");
+      const longAddress = `${"a".repeat(64)}@example.com`;
+      await page.getByRole("form", { name: "Kişisel e-posta ekle" }).getByLabel("E-posta adresi").fill(longAddress);
       await page.getByRole("form", { name: "Kişisel e-posta ekle" }).getByRole("button", { name: "Kod gönder" }).click();
       await expect(page.getByRole("form", { name: "Doğrulama kodunu gir" })).toBeVisible();
+      // The dialog clips overflow, so the document alone cannot tell whether the address fits.
+      const recipient = page.getByRole("dialog").getByText(longAddress);
+      expect(await recipient.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await analyze("code panel");
 
       expect(errors).toEqual([]);

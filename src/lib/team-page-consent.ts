@@ -23,8 +23,6 @@ export const TEAM_PAGE_DESCRIPTION =
 /** Core's text of `ekip-sayfasi-itiraz-v1`, word for word: label and description. */
 export const TEAM_PAGE_TEXT = `${TEAM_PAGE_LABEL}. ${TEAM_PAGE_DESCRIPTION}`;
 
-export const TEAM_PAGE_TITLE = "Ekip sayfaları";
-
 /** The person on the team pages: `shown` (no objection) or `hidden` (an open objection). */
 export type TeamPageConsentState = "shown" | "hidden";
 

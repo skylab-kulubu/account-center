@@ -152,7 +152,9 @@ describe("Account REST-backed pages", () => {
     expect(status).toHaveTextContent("Parola");
     // A passkey makes the verification app optional; only the missing personal e-mail is advice
     expect(status).toHaveTextContent("İsteğe bağlı");
-    expect(within(status).getByRole("link", { name: "Ekle" })).toHaveAttribute("href", "/email");
+    const missing = within(status).getByRole("link", { name: "Kişisel e-posta" });
+    expect(missing).toHaveAttribute("href", "/email");
+    expect(missing).toHaveAccessibleDescription("Eklenmedi");
   });
 
   it("shows the K4c nudge the e-mail answer names, linking into the e-mail page", async () => {
@@ -198,12 +200,13 @@ describe("Account REST-backed pages", () => {
     // The wide screen's cards; a phone has its own list (below)
     const cards = within(container.querySelector<HTMLElement>(".home-grid")!);
     for (const [name, href] of [
-      ["Kişisel bilgiler", "/personal-info"],
-      ["Parola ve güvenlik", "/security"],
-      ["Cihazlar", "/sessions"],
-      ["Kulüp profili", "/club-profile"],
+      ["Ad", "/identity"],
+      ["Parola", "/security"],
+      ["Oturum açık cihazlar", "/sessions"],
+      ["E-posta", "/email"],
+      ["SKY numarası", "/club-profile"],
       ["İletişim tercihleri", "/communication-preferences"],
-      ["Veri ve gizlilik", "/privacy"],
+      ["KVKK metinleri, hesabı silme", "/privacy"],
       ["Yetkiler", "/permissions"],
       ["Uygulama ayarları", "/app-preferences"],
     ] as const) {
@@ -223,31 +226,36 @@ describe("Account REST-backed pages", () => {
     // The wide screen's title is the person's name; each layout hides the other's parts
     expect(screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }).closest("section")).toHaveAttribute("data-wide-only");
 
-    const profile = screen.getByRole("link", { name: /^Ada Lovelace/ });
+    const profile = screen.getByRole("link", { name: "Ada Lovelace" });
     expect(profile).toHaveAttribute("href", "/personal-info");
-    expect(profile).toHaveAttribute("data-phone-only");
-    expect(profile).toHaveTextContent("ada@example.invalid · @ada");
+    expect(profile.closest("[data-phone-only]")).not.toBeNull();
+    expect(profile).toHaveAccessibleDescription(/ada@example\.invalid\s*@ada/);
     // The photo or initials are drawn, not read out twice
-    expect(profile.querySelector(".home-profile__avatar")).toHaveAttribute("aria-hidden", "true");
+    expect(within(profile.closest("li")!).getByText("AL").closest("[aria-hidden='true']")).not.toBeNull();
 
     const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
     expect(list).toHaveAttribute("data-phone-only");
     const rows = within(list).getAllByRole("link");
-    expect(rows.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([
+    for (const [index, [name, href]] of ([
       ["Kişisel bilgiler", "/personal-info"],
       // The missing personal e-mail is the one open piece of advice
-      ["Parola ve güvenlik1 öneri", "/security"],
+      ["Parola ve güvenlik 1 öneri", "/security"],
       ["Veri ve gizlilik", "/privacy"],
       ["Uygulamalar", "/apps"],
-    ]);
-    for (const row of rows) expect(row.querySelector("svg.cell__icon")).toHaveAttribute("aria-hidden", "true");
+    ] as const).entries()) {
+      expect(rows[index]).toHaveAccessibleName(name);
+      expect(rows[index]).toHaveAttribute("href", href);
+    }
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      for (const icon of row.closest("li")!.querySelectorAll("svg")) expect(icon).toHaveAttribute("aria-hidden", "true");
+    }
 
-    // The security status stays on both; its shortcuts and the other cards are for wide screens
+    // The security status stays on both; the other groups are shortcuts for wide screens
     const status = screen.getByRole("region", { name: "Güvenlik durumu" });
-    expect(status).not.toHaveAttribute("data-wide-only");
-    expect(status.querySelector(".card__actions")).toHaveAttribute("data-wide-only");
+    expect(status.closest("[data-wide-only]")).toBeNull();
     for (const name of ["Kişisel bilgiler", "Kulüp profili", "Veri ve gizlilik", "Uygulamalar"]) {
-      expect(within(container.querySelector<HTMLElement>(".home-grid")!).getByRole("region", { name })).toHaveAttribute("data-wide-only");
+      expect(within(container.querySelector<HTMLElement>(".home-grid")!).getByRole("region", { name }).closest("[data-wide-only]")).not.toBeNull();
     }
   });
 
@@ -301,7 +309,7 @@ describe("Account REST-backed pages", () => {
       const emails = screen.getByRole("region", { name: "E-posta" });
       const row = within(emails).getByRole("link", { name: /Kulüp e-postası/ });
       expect(row).toHaveAttribute("href", "/email");
-      expect(row).toHaveTextContent("ada.lovelace@yildizskylab.com");
+      expect(row).toHaveAccessibleDescription("ada.lovelace@yildizskylab.com");
     } finally {
       pageData.overview.value.profile.attributes = attributes;
     }
@@ -337,9 +345,9 @@ describe("Account REST-backed pages", () => {
     const details = document.querySelector("details");
     expect(details).not.toHaveAttribute("open");
     expect(details).toHaveTextContent("Teknik ayrıntılar");
-    expect(screen.getByText("events:write")).not.toBeVisible();
+    expect(screen.getByText("core · events:write")).not.toBeVisible();
     expect(screen.getByText("/UYELER/ARGE/WEBLAB/LIDERLER")).not.toBeVisible();
-    expect(screen.getByText("url:create")).not.toBeVisible();
+    expect(screen.getByText("core · url:create")).not.toBeVisible();
   });
 
   it("keeps application permissions and shows a banner when Account REST groups are unavailable", async () => {
@@ -381,9 +389,9 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByText("Ekibin yok")).toBeInTheDocument();
     expect(screen.getByText("Üye")).toBeInTheDocument();
     expect(screen.getByText("Uygulama yetkin yok")).toBeInTheDocument();
-    // Both empty sections keep the card frame of the rows they stand in for.
-    expect(screen.getByText("Ekibin yok").closest(".settings-group")).not.toBeNull();
-    expect(screen.getByText("Uygulama yetkin yok").closest(".settings-group")).not.toBeNull();
+    // Both empty sections keep the frame of the rows they stand in for.
+    expect(screen.getByText("Ekibin yok").closest("[data-slot='list-panel']")).not.toBeNull();
+    expect(screen.getByText("Uygulama yetkin yok").closest("[data-slot='list-panel']")).not.toBeNull();
     expect(screen.queryByText("Rol kodları")).not.toBeInTheDocument();
     expect(screen.getByText("Grup yolları")).not.toBeVisible();
   });

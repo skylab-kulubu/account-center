@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SessionManager } from "@/components/session-manager";
+import { lastSeen, SessionManager } from "@/components/session-manager";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -45,6 +45,14 @@ function sessionsResponse(sessions = [currentSession, otherSession]) {
   return json({ sessions, csrfToken: "session-bound-csrf" });
 }
 
+/** Opens a device's details and asks to sign it out. */
+async function askSignOut(name = "iPhone") {
+  const row = await screen.findByRole("button", { name });
+  fireEvent.click(row);
+  fireEvent.click(within(await screen.findByRole("dialog", { name })).getByRole("button", { name: "Bu cihazdan çıkış yap" }));
+  return row;
+}
+
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -52,16 +60,36 @@ afterEach(() => {
 });
 
 describe("SessionManager", () => {
-  it("shows safe device details and exposes revoke only for another session", async () => {
+  it("lists each device with one line, keeps the rest in its details and never signs this one out", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse());
 
-    const { container } = render(<SessionManager />);
+    render(<SessionManager />);
 
-    expect(await screen.findByText("MacBook · macOS · 15.6")).toBeInTheDocument();
-    expect(screen.getByText("iPhone · iOS · 26.0")).toBeInTheDocument();
-    expect(screen.getByText("Bu cihaz")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Çıkış yap" })).toHaveLength(1);
-    expect(container.textContent).not.toContain(otherReference);
+    const mac = await screen.findByRole("button", { name: "MacBook" });
+    expect(mac).toHaveAccessibleDescription("Chrome · Bu cihaz");
+    const phone = screen.getByRole("button", { name: "iPhone" });
+    expect(phone).toHaveAccessibleDescription(/^Safari · 19 Eylül/);
+
+    fireEvent.click(mac);
+    const own = await screen.findByRole("dialog", { name: "MacBook" });
+    expect(own).toHaveTextContent("macOS 15.6");
+    expect(own).toHaveTextContent("Chrome 140.0");
+    expect(within(own).queryByRole("button", { name: "Bu cihazdan çıkış yap" })).not.toBeInTheDocument();
+    fireEvent.click(within(own).getByRole("button", { name: "Kapat" }));
+    await waitFor(() => expect(mac).toHaveFocus());
+
+    fireEvent.click(phone);
+    const other = await screen.findByRole("dialog", { name: "iPhone" });
+    expect(other).toHaveTextContent("iOS 26.0");
+    expect(within(other).getByRole("button", { name: "Bu cihazdan çıkış yap" })).toBeEnabled();
+    expect(document.body.textContent).not.toContain(otherReference);
+  });
+
+  it("says when a device was last used as shortly as it can", () => {
+    const now = new Date("2026-12-15T09:00:00.000Z");
+    expect(lastSeen("2026-12-15T06:40:00.000Z", now)).toBe("Bugün 09:40");
+    expect(lastSeen("2026-12-14T18:00:00.000Z", now)).toBe("14 Aralık");
+    expect(lastSeen("2025-12-14T18:00:00.000Z", now)).toBe("14 Aralık 2025");
   });
 
   it("confirms and idempotently revokes one opaque session reference", async () => {
@@ -71,9 +99,9 @@ describe("SessionManager", () => {
       .mockResolvedValueOnce(sessionsResponse([currentSession]));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
+    await askSignOut();
     const dialog = screen.getByRole("alertdialog", { name: "Çıkış yap" });
-    expect(within(dialog).getByText("iPhone · iOS · 26.0")).toBeVisible();
+    expect(within(dialog).getByText("iPhone")).toBeVisible();
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith(
@@ -85,9 +113,8 @@ describe("SessionManager", () => {
         headers: { "x-csrf-token": "session-bound-csrf" },
       },
     ));
-    const success = await screen.findByText("Çıkış yapıldı.");
-    expect(success).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("iPhone · iOS · 26.0")).not.toBeInTheDocument());
+    const success = (await screen.findByText("Çıkış yapıldı.")).closest<HTMLElement>("[role='status']")!;
+    await waitFor(() => expect(screen.queryByRole("button", { name: "iPhone" })).not.toBeInTheDocument());
     await waitFor(() => expect(success).toHaveFocus());
   });
 
@@ -98,8 +125,7 @@ describe("SessionManager", () => {
       .mockResolvedValueOnce(sessionsResponse([currentSession]));
     render(<SessionManager />);
 
-    const trigger = await screen.findByRole("button", { name: "Diğer cihazlardan çıkış yap" });
-    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole("button", { name: "Diğer cihazlardan çıkış yap" }));
     const dialog = screen.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
     expect(request).toHaveBeenCalledTimes(1);
     fireEvent.click(within(dialog).getByRole("button", { name: "Diğer cihazlardan çıkış yap" }));
@@ -108,18 +134,17 @@ describe("SessionManager", () => {
       "/api/account/sessions",
       expect.objectContaining({ method: "DELETE" }),
     ));
-    expect(await screen.findByText("Diğer cihazlardan çıkış yapıldı.")).toBeInTheDocument();
-    await waitFor(() => expect(trigger).toHaveFocus());
-    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    const success = (await screen.findByText("Diğer cihazlardan çıkış yapıldı.")).closest("[role='status']");
+    await waitFor(() => expect(success).toHaveFocus());
+    // No other device is left, so there is nothing to offer
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument());
   });
 
   it("starts on Vazgeç and restores trigger focus after keyboard cancellation", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse());
     render(<SessionManager />);
 
-    const trigger = await screen.findByRole("button", { name: "Çıkış yap" });
-    trigger.focus();
-    fireEvent.click(trigger);
+    const trigger = await askSignOut();
     const dialog = screen.getByRole("alertdialog", { name: "Çıkış yap" });
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toHaveFocus());
 
@@ -140,7 +165,7 @@ describe("SessionManager", () => {
     render(<SessionManager />);
 
     expect(await screen.findByText("Cihazlar yüklenemedi")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Çıkış yap" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "iPhone" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument();
   });
 
@@ -169,7 +194,7 @@ describe("SessionManager", () => {
       }, 503));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
+    await askSignOut();
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
@@ -177,7 +202,7 @@ describe("SessionManager", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Çıkış yapılamadı Biraz sonra yeniden dene.");
     expect(screen.getByRole("alertdialog")).toBe(dialog);
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toHaveFocus());
-    expect(screen.getByText("iPhone · iOS · 26.0", { selector: ".session-card strong" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "iPhone", hidden: true })).toBeInTheDocument();
   });
 
   it("tells a network failure inside the dialog too", async () => {
@@ -186,7 +211,7 @@ describe("SessionManager", () => {
       .mockRejectedValueOnce(new TypeError("offline"));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
+    await askSignOut();
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
@@ -199,12 +224,16 @@ describe("SessionManager", () => {
       .mockReturnValueOnce(new Promise(() => undefined));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
+    await askSignOut();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const dialog = screen.getByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
     act(() => vi.advanceTimersByTime(25_000));
 
     expect(within(dialog).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonucu listeden kontrol et.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    vi.useRealTimers();
+    expect(await screen.findByRole("button", { name: "iPhone" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Diğer cihazlardan çıkış yap" })).toBeDisabled();
   });
 });

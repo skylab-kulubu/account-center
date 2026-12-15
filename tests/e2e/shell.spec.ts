@@ -591,9 +591,10 @@ test("phones open every page from Hesap Merkezi's list and go back with the arro
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const rows = list.getByRole("link");
   await expect(rows.first()).toHaveAttribute("href", "/personal-info");
-  for (const row of await rows.all()) {
+  // The link's press area is the whole row (its ::after covers the list item)
+  for (const row of await list.getByRole("listitem").all()) {
     const box = (await row.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(56);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
   await list.getByRole("link", { name: /^Veri ve gizlilik/ }).click();
@@ -660,12 +661,18 @@ test("session management confirms a revoke and keeps the current browser signed 
   });
 
   await page.goto("/sessions");
-  await expect(page.getByText("MacBook · macOS · 15.6")).toBeVisible();
-  await expect(page.getByText("iPhone · iOS · 26.0")).toBeVisible();
+  const currentDevice = page.getByRole("button", { name: "MacBook", exact: true });
+  const otherDevice = page.getByRole("button", { name: "iPhone", exact: true });
+  await expect(currentDevice).toHaveAccessibleDescription("Chrome · Bu cihaz");
+  await expect(otherDevice).toBeVisible();
   expect(await page.locator("body").textContent()).not.toContain(reference);
 
-  const revokeTrigger = page.getByRole("button", { name: "Çıkış yap", exact: true });
-  await revokeTrigger.click();
+  // A device opens its details; signing it out there asks first
+  const askSignOut = async () => {
+    await otherDevice.click();
+    await page.getByRole("dialog", { name: "iPhone" }).getByRole("button", { name: "Bu cihazdan çıkış yap" }).click();
+  };
+  await askSignOut();
   const dialog = page.getByRole("alertdialog", { name: "Çıkış yap", exact: true });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(0);
@@ -691,18 +698,18 @@ test("session management confirms a revoke and keeps the current browser signed 
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(revokeTrigger).toBeFocused();
+  await expect(otherDevice).toBeFocused();
 
-  await revokeTrigger.click();
+  await askSignOut();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Çıkış yap", exact: true }).click();
 
   await expect.poll(() => revokeStatus).toBe(204);
-  const singleSuccess = page.getByText("Çıkış yapıldı.", { exact: true });
+  const singleSuccess = page.getByRole("status").filter({ hasText: "Çıkış yapıldı." });
   await expect(singleSuccess).toBeVisible();
   await expect(singleSuccess).toBeFocused();
-  await expect(page.getByText("iPhone · iOS · 26.0")).toBeHidden();
-  await expect(page.getByText("MacBook · macOS · 15.6")).toBeVisible();
+  await expect(otherDevice).toBeHidden();
+  await expect(currentDevice).toBeVisible();
   expect(revokeHeaders?.["x-csrf-token"]).toBe(csrfToken);
   expect(revokeHeaders?.origin).toBe(baseUrl);
   expect(
@@ -717,11 +724,12 @@ test("session management confirms a revoke and keeps the current browser signed 
   await bulkDialog.getByRole("button", { name: "Diğer cihazlardan çıkış yap" }).click();
 
   await expect.poll(() => bulkRevokeStatus).toBe(204);
-  await expect(page.getByText("Diğer cihazlardan çıkış yapıldı.")).toBeVisible();
+  const bulkSuccess = page.getByRole("status").filter({ hasText: "Diğer cihazlardan çıkış yapıldı." });
+  await expect(bulkSuccess).toBeVisible();
   // The action button carries the trigger's name until the closing dialog has left the page.
   await expect(bulkDialog).toBeHidden();
-  await expect(bulkTrigger).toBeFocused();
-  await expect(bulkTrigger).toHaveAttribute("aria-disabled", "true");
+  await expect(bulkSuccess).toBeFocused();
+  await expect(bulkTrigger).toHaveCount(0);
 });
 
 test("reduced motion removes ambient animation in the authenticated shell", async ({ context, page }, testInfo) => {
@@ -897,7 +905,7 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
 
     await page.goto("/apps");
     const card = page.getByRole("region", { name: "Uygulamaları aç" });
-    await expect(card.getByRole("link")).toHaveText(["YönetimÜyeler ve etkinlikler", "MailKulüp e-postası"]);
+    await expect(card.getByRole("link")).toHaveText(["Yönetim", "Mail"]);
     await expect(card.getByRole("link", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
     // Two pages within the minute: core was asked once
     expect((await (await inspector.get(`${mockCoreUrl}/__e2e/shell/${encodeURIComponent(fixture.subject)}`)).json()).calls).toBe(1);

@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Notice, ToggleRow } from "@skylab-kulubu/skylcn-ui";
+import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { SettingsGroup, SettingsToggle } from "@/components/settings";
 import { PRIVACY_NOTICE_URL } from "@/lib/communication-preferences";
-import { isTeamPageConsentState, TEAM_PAGE_DESCRIPTION, TEAM_PAGE_LABEL, TEAM_PAGE_TITLE } from "@/lib/team-page-consent";
+import { isTeamPageConsentState, TEAM_PAGE_DESCRIPTION, TEAM_PAGE_LABEL } from "@/lib/team-page-consent";
 import type { TeamPageConsentState } from "@/lib/team-page-consent";
 import { isObject, responseJson, securityRequest } from "@/lib/security-client";
 
@@ -58,7 +59,6 @@ type SectionProps = {
  * turning it on ends it and core shows them again.
  */
 export function TeamPageConsentSection({ initial, csrfToken, returnTo }: SectionProps) {
-  const headingId = useId();
   const descriptionId = useId();
   const [state, setState] = useState(initial);
   const [pending, setPending] = useState(false);
@@ -94,18 +94,16 @@ export function TeamPageConsentSection({ initial, csrfToken, returnTo }: Section
   }
 
   return (
-    <section className="settings-section" aria-labelledby={headingId}>
-      <div className="settings-section__heading">
-        <h2 id={headingId}>{TEAM_PAGE_TITLE}</h2>
-        <p>
-          <a href={PRIVACY_NOTICE_URL} rel="noopener noreferrer" target="_blank">KVKK aydınlatma metni</a>
-        </p>
-      </div>
-      <div aria-atomic="true" role="status">
+    <SettingsGroup
+      bare
+      footer={<a href={PRIVACY_NOTICE_URL} rel="noopener noreferrer" target="_blank">KVKK aydınlatma metni</a>}
+    >
+      <div aria-atomic="true" className="*:mb-3" role="status">
         {feedback?.tone === "success" ? <Notice role={undefined} tone="success">{feedback.message}</Notice> : null}
       </div>
       {feedback?.tone === "danger" ? (
         <Notice
+          className="mb-3"
           action={feedback.problem.status === 401 ? (
             <Button render={<Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`} />} size="sm" variant="link">
               Yeniden giriş yap
@@ -120,7 +118,7 @@ export function TeamPageConsentSection({ initial, csrfToken, returnTo }: Section
       {state === null ? (
         <Notice tone="warning">Ekip sayfası ayarı yüklenemedi. Sayfayı yenile.</Notice>
       ) : (
-        <ToggleRow
+        <SettingsToggle
           aria-describedby={descriptionId}
           aria-label={TEAM_PAGE_LABEL}
           checked={state === "shown"}
@@ -130,6 +128,6 @@ export function TeamPageConsentSection({ initial, csrfToken, returnTo }: Section
           title={TEAM_PAGE_LABEL}
         />
       )}
-    </section>
+    </SettingsGroup>
   );
 }

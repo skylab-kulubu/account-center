@@ -62,9 +62,11 @@ describe("CommunicationPreferencesEditor", () => {
 
     const table = screen.getByRole("table", { name: "Duyuru ve haber e-postası tercihleri" });
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Kaynak", "Duyurular", "Haberler", "İşlem"]);
-    for (const group of ["Kulüp geneli", "Ekiplerim", "Takip ettiğim ekipler"]) {
+    for (const group of ["Ekiplerim", "Takip ettiğim ekipler"]) {
       expect(within(table).getByRole("rowheader", { name: group })).toBeInTheDocument();
     }
+    // The club-wide row names itself; no group heading repeats it
+    expect(within(table).getAllByRole("rowheader", { name: /^Kulüp geneli/ })).toHaveLength(1);
     expect(screen.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Kulüp geneli · Haberler" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "WEBLAB · Haberler" })).toBeChecked();
@@ -158,7 +160,7 @@ describe("CommunicationPreferencesEditor", () => {
     renderEditor();
 
     const input = screen.getByRole("combobox", { name: "Takip edilecek ekip" });
-    expect(screen.getByRole("button", { name: "Takip et" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Takip et" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Listeyi aç" }));
     fireEvent.click(await screen.findByRole("option", { name: /ROBOLAB/ }));
     expect(input).toHaveValue("ROBOLAB · Robotik Laboratuvarı");

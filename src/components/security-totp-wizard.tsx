@@ -1,12 +1,12 @@
 "use client";
 
-import { RotateCcw, Smartphone } from "lucide-react";
-import { Button } from "@skylab-kulubu/skylcn-ui";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Button, DialogFooter, Field, Input } from "@skylab-kulubu/skylcn-ui";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { QrCode } from "@/components/qr-code";
-import { FeedbackAlert, feedbackFor, sharedCopy, useWaitSeconds } from "@/components/security-shared";
+import { FeedbackAlert, feedbackFor, fieldError, sharedCopy, useWaitSeconds } from "@/components/security-shared";
 import type { Feedback } from "@/components/security-shared";
+import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import { MAX_CREDENTIAL_LABEL_LENGTH, normalizeLabel } from "@/lib/labels";
 import { groupSecret, isObject, runWithSudo, securityRequest } from "@/lib/security-client";
@@ -92,7 +92,6 @@ export function TotpSetupWizard({
   onCsrfRenewed,
   onAuthenticationRequired,
 }: TotpSetupWizardProps) {
-  const baseId = useId();
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [stage, setStage] = useState<"starting" | "ready" | "expired" | "failed">("starting");
   const [pending, setPending] = useState(false);
@@ -207,92 +206,82 @@ export function TotpSetupWizard({
     }
   };
 
-  const titleId = `${baseId}-title`;
   return (
-    <section className="security-panel" aria-labelledby={titleId} aria-busy={pending}>
-      <h3 id={titleId} className="security-panel__title">
-        <Smartphone aria-hidden="true" size={16} />
-        {totpCopy.title}
-      </h3>
+    <TaskDialog description={totpCopy.effect} onDismiss={onCancel} pending={pending} title={totpCopy.title}>
       {stage === "starting" ? (
-        <div className="security-panel__state">
-          <ActionProgress label={totpCopy.starting} />
-        </div>
+        <TaskBody>
+          <div className="flex justify-center py-8 text-sm text-muted-foreground">
+            <ActionProgress label={totpCopy.starting} />
+          </div>
+        </TaskBody>
       ) : stage === "failed" || stage === "expired" ? (
-        <div className="security-panel__state">
-          <FeedbackAlert feedback={feedback ?? { tone: "warning", detail: totpCopy.setupFailed }} waitSeconds={waitSeconds} />
-          <div className="security-panel__actions">
-            <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="outline">
+        <>
+          <TaskBody>
+            <FeedbackAlert feedback={feedback ?? { tone: "warning", detail: totpCopy.setupFailed }} waitSeconds={waitSeconds} />
+          </TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
               Vazgeç
             </Button>
             <Button type="button" disabled={busy} onClick={() => void start()} size="lg" variant="solid">
-              <RotateCcw aria-hidden="true" size={16} />
               {totpCopy.restart}
             </Button>
-          </div>
-        </div>
+          </DialogFooter>
+        </>
       ) : setup ? (
-        <form className="security-totp" onSubmit={(event) => void confirm(event)}>
-          <p className="email-code__lead">{totpCopy.effect}</p>
-          <ol className="security-steps">
-            <li>
+        <form className={taskFormClass} onSubmit={(event) => void confirm(event)}>
+          <TaskBody>
+            <div className="flex flex-col items-center gap-3 text-center text-sm">
               <p>{totpCopy.scan}</p>
-              <div className="security-qr">
+              {/* Always on white: a scanner needs the code dark on light in both themes */}
+              <div className="rounded-xl bg-white p-2">
                 <QrCode value={setup.otpauthUri} label={totpCopy.qrLabel} />
               </div>
-              <p className="security-totp__manual">
-                <span>{totpCopy.manualLead}</span>
-                <code className="security-secret" translate="no" aria-label="Elle giriş anahtarı">{groupSecret(setup.secret)}</code>
-              </p>
-              <small className="security-totp__policy">
+              <p className="text-xs text-muted-foreground">{totpCopy.manualLead}</p>
+              <code
+                className="rounded-lg bg-muted px-3 py-2 font-mono text-sm tracking-wider text-foreground wrap-anywhere select-all"
+                translate="no"
+                aria-label="Elle giriş anahtarı"
+              >
+                {groupSecret(setup.secret)}
+              </code>
+              <p className="text-xs text-muted-foreground">
                 Son geçerlilik saati: {expiryFormatter.format(new Date(setup.expiresAt))}
-              </small>
-            </li>
-            <li>
-              <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-              <div className="sudo-field">
-                <label htmlFor={`${baseId}-label`}>Uygulama adı</label>
-                <small id={`${baseId}-label-hint`}>{totpCopy.labelHint}</small>
-                <input
-                  id={`${baseId}-label`}
-                  name="label"
-                  type="text"
-                  autoComplete="off"
-                  required
-                  maxLength={MAX_LABEL_LENGTH}
-                  disabled={busy}
-                  aria-describedby={labelError ? `${baseId}-label-error` : `${baseId}-label-hint`}
-                  aria-invalid={labelError ? true : undefined}
-                  value={label}
-                  onChange={(event) => {
-                    setLabel(event.currentTarget.value);
-                    setLabelError(null);
-                  }}
-                />
-                {labelError ? <small id={`${baseId}-label-error`} className="security-field-error">{labelError}</small> : null}
-              </div>
-              <div className="sudo-field">
-                <label htmlFor={`${baseId}-code`}>Uygulamadaki kod</label>
-                <small id={`${baseId}-code-hint`}>{totpCopy.codeHint(setup.policy.digits)}</small>
-                <input
-                  id={`${baseId}-code`}
-                  name="code"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9 ]*"
-                  autoComplete="one-time-code"
-                  required
-                  maxLength={12}
-                  disabled={busy}
-                  aria-describedby={`${baseId}-code-hint`}
-                  value={code}
-                  onChange={(event) => setCode(event.currentTarget.value)}
-                />
-              </div>
-            </li>
-          </ol>
-          <div className="security-panel__actions">
-            <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="outline">
+              </p>
+            </div>
+            <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+            <Field label="Uygulama adı" hint={totpCopy.labelHint} error={fieldError(labelError)}>
+              <Input
+                name="label"
+                type="text"
+                autoComplete="off"
+                required
+                maxLength={MAX_LABEL_LENGTH}
+                disabled={busy}
+                value={label}
+                onChange={(event) => {
+                  setLabel(event.currentTarget.value);
+                  setLabelError(null);
+                }}
+              />
+            </Field>
+            <Field label="Uygulamadaki kod" hint={totpCopy.codeHint(setup.policy.digits)}>
+              <Input
+                name="code"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9 ]*"
+                autoComplete="one-time-code"
+                required
+                maxLength={12}
+                disabled={busy}
+                value={code}
+                onChange={(event) => setCode(event.currentTarget.value)}
+              />
+            </Field>
+          </TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
               Vazgeç
             </Button>
             <Button
@@ -303,9 +292,9 @@ export function TotpSetupWizard({
             >
               {pending ? <ActionProgress label="Doğrulanıyor" /> : "Doğrula ve ekle"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       ) : null}
-    </section>
+    </TaskDialog>
   );
 }

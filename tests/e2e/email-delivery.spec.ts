@@ -66,11 +66,10 @@ test("/email names the address SkyNotify no longer mails, read through the real 
     await page.route("**/api/account/email/pending", (route) => route.fulfill({ json: { pending: null } }));
 
     await page.goto("/email");
-    const personal = page.getByRole("group", { name: personalEmail });
+    const personal = page.getByRole("button", { name: "Kişisel e-posta", exact: true });
     await expect(personal).toBeVisible();
-    await expect(personal).toHaveAccessibleDescription(warning);
+    await expect(personal).toHaveAccessibleDescription(`${personalEmail} ${warning}`);
     await expect(page.getByText(warning)).toHaveCount(1);
-    await expect(page.getByRole("group", { name: schoolEmail })).toHaveCount(0);
     await expectAccessible(page);
 
     // The overview's own read, from the page (the session cookie): only the kind, never SkyNotify's address or date.
@@ -121,8 +120,6 @@ test("the overview's line links to /email, where the address carries the warning
 
   await line.click();
   await expect(page).toHaveURL(`${baseUrl}/email`);
-  const school = page.getByRole("group", { name: schoolEmail });
-  await expect(school).toHaveAccessibleDescription(warning);
+  await expect(page.getByRole("listitem").filter({ hasText: warning })).toContainText(schoolEmail);
   await expect(page.getByText(warning)).toHaveCount(1);
-  await expect(page.getByRole("group", { name: personalEmail })).toHaveCount(0);
 });

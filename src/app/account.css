@@ -1,28 +1,22 @@
 /*
- * Account Center's frame and page language: on wide screens Google Account / Microsoft My Account
- * (a top bar shared with every SKY LAB product, six sections in a side menu, calm cards, 14 px
- * text); on phones (768 px and narrower) Meta's Accounts Center (no menu, the home page lists the
- * sections, grouped rows on a page one step darker than the rows, full-width pages with a back
- * arrow). Light and dark from skylcn-ui's tokens only. Loaded after globals.css; the page rules
- * there still draw the forms and lists, these rules give them the new size and surfaces.
+ * Account Center's frame: on wide screens Google Account / Microsoft My Account (a top bar shared
+ * with every SKY LAB product, six sections in a side menu); on phones (768 px and narrower) Meta's
+ * Accounts Center (no menu, the home page lists the sections, full-width pages with a back arrow,
+ * the page one step darker than the grouped rows). What is inside a page is skylcn-ui's: see
+ * `src/components/settings.tsx` and `task-dialog.tsx`. Light and dark from skylcn-ui's tokens only.
  */
 
 :root {
   --shell-bar-height: 56px;
-  --radius-card: 12px;
-  --radius-group: 14px;
   /*
-   * A phone's grouped rows sit on the cards' own surface, so every text colour inside keeps the
-   * contrast it has today; the page under them steps down instead: skylcn's darkest surface in
-   * the dark theme (the iOS / Meta dark grouped list), the usual page in the light one.
+   * The grouped rows sit on skylcn's popover surface in both layouts, so every text colour inside
+   * keeps its contrast; on a phone the page under them steps down instead: skylcn's darkest
+   * surface in the dark theme (the iOS / Meta dark grouped list), the usual page in the light one.
    */
-  --surface-group: var(--surface-card);
   --surface-phone-page: var(--sidebar);
 }
 
 [data-theme="light"] {
-  --surface-card: #ffffff;
-  --surface-raised: #ffffff;
   --surface-phone-page: var(--background);
 }
 
@@ -196,10 +190,23 @@ body {
   outline: none;
 }
 
-.shell-content > .page-stack,
-.shell-content > .home {
-  width: auto;
+/* On short screens the list scrolls above the message, leaving every action reachable. */
+.shell-content:has(> [data-reauth-result]) {
+  max-height: calc(100dvh - var(--shell-bar-height) - 7rem - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  padding-bottom: 1rem;
+}
+
+.shell[data-embedded] .shell-content:has(> [data-reauth-result]) {
+  max-height: calc(100dvh - 7rem - env(safe-area-inset-bottom));
+}
+
+.page-stack,
+.home {
+  display: flex;
   max-width: 760px;
+  flex-direction: column;
+  gap: 24px;
   margin-inline: auto;
 }
 
@@ -244,10 +251,6 @@ body {
 
 /* ---------- sayfa başlığı ---------- */
 
-.page-header {
-  margin-bottom: 24px;
-}
-
 .page-header h1 {
   margin: 0;
   color: var(--foreground-strong);
@@ -286,10 +289,6 @@ body {
 }
 
 @media (max-width: 768px) {
-  .page-header {
-    margin-bottom: 20px;
-  }
-
   .page-header h1 {
     font-size: 26px;
     font-weight: 650;
@@ -324,712 +323,42 @@ body {
   }
 }
 
-/* ---------- bölüm sayfalarındaki kartlar ---------- */
-
-.section-card {
-  margin-top: 16px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-card);
-}
-
-.section-card h2 {
-  margin: 0;
-  padding: 18px 20px 8px;
-  color: var(--foreground-strong);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.section-card__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.section-card__row {
-  display: grid;
-  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) auto;
-  min-height: 52px;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
-  border-top: 1px solid var(--border-subtle);
-  color: var(--foreground);
-}
-
-.section-card__row:hover {
-  background: var(--accent);
-}
-
-.section-card__row[data-tone="danger"] .section-card__label {
-  color: var(--destructive);
-}
-
-.section-card__label {
-  font-weight: 500;
-}
-
-.section-card__value {
-  overflow: hidden;
-  color: var(--muted-foreground);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.section-card__chevron {
-  color: var(--subtle-foreground);
-}
-
-@media (max-width: 860px) {
-  .section-card__row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-  }
-
-  .section-card__value {
-    grid-row: 2;
-    grid-column: 1;
-  }
-
-  .section-card__chevron {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-  }
-}
-
-
-
-/* ---------- ortak bölüm, satır, rozet, düğme ---------- */
-
-.shell-content > .page-stack {
-  width: auto;
-  max-width: 760px;
-}
-
-.settings-section {
-  margin-top: 28px;
-}
-
-.settings-section__heading {
-  margin-bottom: 8px;
-  padding-inline: 0;
-}
-
-.settings-section__heading h2,
-.security-panel__title {
-  color: var(--foreground-strong);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.settings-section__heading p {
-  margin-top: 2px;
-  color: var(--subtle-foreground);
-  font-size: 13px;
-}
-
-.settings-group,
-.session-list,
-.preferences-table-frame,
-.permission-app,
-.technical-details,
-.wallet-card,
-.profile-picture-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-  box-shadow: none;
-}
-
-.settings-row {
-  min-height: 60px;
-  gap: 14px;
-  padding: 12px 16px;
-}
-
-.settings-row + .settings-row {
-  border-top-color: var(--border-subtle);
-}
-
-.settings-row__icon {
-  width: 20px;
-  height: 20px;
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground);
-}
-
-.settings-row__copy strong,
-.session-card__copy strong,
-.profile-picture-card__copy strong,
-.preferences-row__copy strong,
-.session-actions strong {
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 550;
-}
-
-.settings-row__copy small,
-.profile-picture-card__copy small,
-.preferences-row__copy small,
-.session-actions small {
-  margin-top: 2px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-.settings-row__chevron {
-  color: var(--subtle-foreground);
-}
-
-/* Rozetler: yalnız durum (olumlu/uyarı) hap olarak; nötr kaynak etiketleri düz ikincil yazı */
-.status-badge {
-  min-height: 22px;
-  padding: 2px 8px;
-  font-size: 12px;
-  font-weight: 550;
-}
-
-.status-badge[data-tone="neutral"] {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--subtle-foreground);
-  font-weight: 450;
-}
-
-.status-badge[data-tone="positive"],
-.pill[data-tone="positive"] {
-  border-color: color-mix(in srgb, var(--success) 30%, transparent);
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 10%, transparent);
-}
-
-.status-badge[data-tone="warning"],
-.pill[data-tone="warning"] {
-  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 550;
-  white-space: nowrap;
-}
-
-/* Yazılı düğme: simge solda, tek satır */
-.security-action,
-.button {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  color: var(--foreground);
-  background: transparent;
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.security-action:hover,
-.button:hover {
-  background: var(--accent);
-}
-
-.security-action[data-tone="danger"] {
-  border-color: color-mix(in srgb, var(--destructive) 35%, transparent);
-  color: var(--destructive);
-  background: transparent;
-}
-
-.security-action[data-tone="danger"]:hover {
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
-}
-
-.button--small {
-  min-height: 28px;
-  padding: 4px 10px;
-  font-size: 13px;
-}
-
-.button,
-.security-action:not([data-tone="danger"]) {
-  border-radius: 999px;
-  border-color: var(--border-strong);
-  color: var(--primary);
-}
-
-.security-group-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border-subtle);
-  background: transparent;
-}
-
-.security-group-actions__hint,
-.security-hints,
-.field__hint {
-  font-size: 13px;
-}
-
-/* Bildirim kutuları: sakin, tek renk çizgi */
-.email-nudge,
-.email-delivery-notice,
-.club-profile-notice,
-.permissions-notice,
-.action-notice {
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--warning);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-  color: var(--foreground);
-}
-
-.action-notice[data-tone="positive"] {
-  border-left-color: var(--success);
-}
-
-.email-nudge__icon {
-  display: none;
-}
-
-.email-nudge strong,
-.email-nudge h2 {
-  font-size: 14px;
-}
-
-.email-nudge p,
-.email-nudge__body p {
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-.email-delivery-notice {
-  color: var(--foreground);
-}
-
-/* Girdi alanları */
-.field input,
-.sudo-field input,
-.deletion-confirmation input:not([type="hidden"]),
-.security-secret {
-  border-color: var(--input);
-  background: var(--input-background);
-  color: var(--foreground);
-  font-size: 14px;
-}
-
-.field input::placeholder {
-  color: var(--subtle-foreground);
-}
-
-.field label,
-.field > span {
-  font-size: 13px;
-}
-
-/* Oturumlar: cihaz, tarayıcı, zamanlar okunur boyda */
-.session-card__icon {
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground);
-}
-
-.session-card__copy small,
-.session-card__copy > span {
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-.session-card__times {
-  color: var(--subtle-foreground);
-  font-size: 12px;
-}
-
-.session-card__times time {
-  color: var(--muted-foreground);
-}
-
-.session-actions {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-}
-
-.session-card + .session-card {
-  border-top-color: var(--border-subtle);
-}
-
-/* Yetkiler */
-.permission-app__header {
-  background: transparent;
-}
-
-.technical-details__body code {
-  background: var(--muted);
-}
-
-/* Silme */
-.danger-card {
-  border: 1px solid color-mix(in srgb, var(--destructive) 35%, transparent);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-}
-
-.danger-card__icon {
-  display: none;
-}
-
-.danger-card h2 {
-  font-size: 16px;
-}
-
-.danger-card li {
-  color: var(--foreground);
-  font-size: 14px;
-}
-
-.danger-card li svg {
-  color: var(--destructive);
-}
-
-/* İletişim tercihleri */
-.preferences-row__copy small,
-.preferences-cell__note {
-  color: var(--subtle-foreground);
-  font-size: 12px;
-}
-
-.preferences-table th,
-.preferences-group > :first-child {
-  color: var(--subtle-foreground);
-  font-size: 12px;
-}
-
-.preferences-address {
-  font-size: 14px;
-}
-
-/* Bildirimler: başlık sayfa adını tekrar etmesin; düğme sağda kalsın */
-.inbox__heading {
-  justify-content: flex-end;
-}
-
-.inbox__heading h2 {
-  display: none;
-}
-
-.inbox__retention {
-  color: var(--subtle-foreground);
-  font-size: 13px;
-}
-
-.inbox__item {
-  padding: 14px 16px;
-}
-
-.inbox__summary,
-.inbox__time {
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-/* Ön yükleme iskeleti ve diyaloglar token'la */
-.sudo-tabs {
-  background: var(--muted);
-}
-
-.student-card-feedback[data-tone="success"],
-.session-feedback {
-  color: var(--success);
-}
-
-.security-feedback,
-.security-field-error,
-.sudo-field .security-field-error,
-.sudo-dialog__feedback,
-.session-feedback[data-tone="danger"],
-.student-card-feedback[data-tone="danger"] {
-  color: var(--destructive);
-}
-
-.profile-picture-card__avatar {
-  background: var(--muted);
-}
-
 /* ---------- Ana sayfa ---------- */
 
+/* Geniş ekran: ortada kişi, altında iki sütun */
 .home-person {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 16px;
+  padding: 16px 0 8px;
+  text-align: center;
 }
 
 .home-person h1 {
   margin: 0;
   color: var(--foreground-strong);
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 500;
   letter-spacing: -0.01em;
 }
 
 .home-person p {
   margin: 4px 0 0;
   color: var(--muted-foreground);
-  font-size: 14px;
-}
-
-.home-person__warning {
-  color: var(--warning) !important;
-}
-
-.home-person__avatar {
-  width: 64px !important;
-  height: 64px !important;
-  flex: 0 0 auto;
-  font-size: 22px !important;
-}
-
-/* Ortada kişi, altında kart ızgarası */
-.home-person {
-  flex-direction: column;
-  padding: 16px 0 8px;
-  text-align: center;
-}
-
-.home-person .home-person__avatar {
-  width: 84px !important;
-  height: 84px !important;
-  font-size: 28px !important;
-}
-
-.home-person h1 {
-  font-size: 26px;
-  font-weight: 500;
-}
-
-/* Gizli (öteki düzenin) parçalar boşluk almasın diye aralık `gap` ile */
-.home {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
 }
 
 .home-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px 16px;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-card);
-}
-
-.card--wide {
-  grid-column: 1 / -1;
-}
-
-.card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.card__head h2 {
-  margin: 0;
-  color: var(--foreground-strong);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.card__checks,
-.card__links {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.card__checks li {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.card__label {
-  flex: 0 0 200px;
-  color: var(--foreground);
-}
-
-.card__value {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted-foreground);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.home-check__state {
-  flex: 0 0 auto;
-  color: var(--warning);
-}
-
-.home-check__state[data-ok] {
-  color: var(--success);
-}
-
-.card__pairs {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-}
-
-.card__pairs div {
-  display: grid;
-  gap: 2px;
-}
-
-.card__pairs dt {
-  color: var(--subtle-foreground);
-  font-size: 13px;
-}
-
-.card__pairs dd {
-  margin: 0;
-  overflow: hidden;
-  color: var(--foreground);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 16px;
-}
-
-.card__links a {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid var(--border-subtle);
-  color: var(--foreground);
-}
-
-.card__links a:hover {
-  color: var(--primary);
-}
-
-@media (max-width: 860px) {
+@media (max-width: 768px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .card__label {
-    flex-basis: auto;
-    flex: 1;
-  }
-  .card__value {
-    flex: 0 1 auto;
-    max-width: 45%;
-    text-align: right;
-  }
 }
-
-.home-check__state--optional {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 999px;
-}
-
-/* ---------- en küçük yazı 13 px (ikincil satırlar, ipuçları) ---------- */
-
-.shell-content small,
-.shell-content .field__hint,
-.shell-content .email-primary__option small,
-.shell-content .email-primary__none,
-.shell-content .email-primary__sudo,
-.shell-content .security-panel__actions small,
-.shell-content .deletion-step p,
-.shell-content .wallet-card__note,
-.shell-content .wallet-card__platform-note {
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.shell-content .email-primary__option strong,
-.shell-content .email-primary__option span {
-  font-size: 14px;
-}
-
-/* Silme: kilit simgesi kutusu yok; başlık ve düğme sakin */
-.deletion-step__icon {
-  display: none;
-}
-
-.deletion-step {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-}
-
-.deletion-step h2,
-.deletion-step strong {
-  font-size: 15px;
-}
-
-/* Bildirimler, telefon: başlık kesilmesin; düğmeler alta */
-@media (max-width: 860px) {
-  .inbox__item > div:not([class*="absolute"]) {
-    flex-wrap: wrap;
-  }
-
-  .inbox__item .truncate {
-    white-space: normal;
-  }
-
-  .inbox__item > div > div:last-child:has(.inbox__actions) {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
-
-/* ---------- telefon: Hesap Merkezi düzeni (Meta Hesap Merkezi kalıbı) ---------- */
 
 /* Ana sayfa başlığı: telefonda görünür; geniş ekranda gizli ya da yalnız ekran okuyucuya */
 .home-title h1 {
@@ -1057,321 +386,12 @@ body {
   }
 }
 
-/* Grup başlığı ve gruplanmış satırlar (simge, ad, sayı, ok) */
-.group-title {
-  margin: 0 0 8px;
-  padding-inline: 4px;
-  color: var(--foreground-strong);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.cell-group {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-group);
-  background: var(--surface-group);
-}
-
-.cell {
-  position: relative;
-  display: flex;
-  min-height: 56px;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px 10px 16px;
-  color: var(--foreground);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-/* Ayraç simgeden sonra başlar */
-.cell-group li + li .cell::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 52px;
-  border-top: 1px solid var(--border-subtle);
-  content: "";
-}
-
-.cell:hover,
-.cell:active,
-.home-profile:hover,
-.home-profile:active {
-  background: var(--accent);
-}
-
-.cell:focus-visible {
-  outline-offset: -3px;
-}
-
-.cell__icon {
-  flex: 0 0 auto;
-  color: var(--foreground);
-}
-
-.cell__title {
-  flex: 1;
-  min-width: 0;
-}
-
-.cell__chevron {
-  flex: 0 0 auto;
-  color: var(--subtle-foreground);
-}
-
-.cell__badge {
-  min-width: 22px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: var(--primary-foreground);
-  background: var(--primary);
-  font-size: 12px;
-  font-weight: 650;
-  text-align: center;
-}
-
-/* Kişi kartı: fotoğraf, ad, e-posta ve kullanıcı adı; Kişisel bilgiler'e açılır */
-.home-profile {
-  display: flex;
-  min-height: 76px;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-group);
-  background: var(--surface-group);
-  color: var(--foreground);
-}
-
-.home-profile__avatar {
-  display: flex;
-  flex: 0 0 auto;
-}
-
-.home-profile__avatar > * {
-  width: 52px !important;
-  height: 52px !important;
-  font-size: 18px !important;
-}
-
-.home-profile__text {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.home-profile__text strong,
-.home-profile__text small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.home-profile__text strong {
-  color: var(--foreground-strong);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.home-profile__text small {
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-.page-stack > .home-settings {
-  margin-top: 24px;
-}
-
+/* Telefonda sayfa kartlardan bir adım koyu (koyu temada); kartların yazı karşıtlığı değişmez */
 @media (max-width: 768px) {
-  /* Telefonda sayfa kartlardan bir adım koyu (koyu temada); kartların yazı karşıtlığı değişmez */
   html,
   body,
   .shell,
   .shell-bar {
     background: var(--surface-phone-page);
-  }
-
-  .home {
-    gap: 24px;
-  }
-
-  .home-title + .home-person + .home-profile {
-    margin-top: -4px;
-  }
-
-  /* Güvenlik durumu: başlık dışarıda, denetimler bir grup; her satır ad üstte, değer altta */
-  .home .card {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .home .card__head {
-    margin: 0 0 8px;
-    padding-inline: 4px;
-  }
-
-  .home .card__head h2 {
-    font-size: 17px;
-  }
-
-  .home .card__checks {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-group);
-    background: var(--surface-group);
-  }
-
-  .home .card__checks li {
-    position: relative;
-    display: grid;
-    min-height: 60px;
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-    align-content: center;
-    align-items: center;
-    gap: 0 14px;
-    padding: 10px 14px 10px 16px;
-    border-top: 0;
-  }
-
-  .home .card__checks li + li::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 50px;
-    border-top: 1px solid var(--border-subtle);
-    content: "";
-  }
-
-  .home .card__checks .home-check__state {
-    grid-row: 1 / span 2;
-    grid-column: 1;
-    justify-self: center;
-  }
-
-  .home .card__label {
-    grid-row: 1;
-    grid-column: 2;
-    font-size: 15px;
-    font-weight: 500;
-  }
-
-  .home .card__value {
-    max-width: none;
-    grid-row: 2;
-    grid-column: 2;
-    font-size: 13px;
-    text-align: left;
-  }
-
-  /* 32 px düğme, görünmez kenarla 44 px dokunma alanı */
-  .home .card__checks .button {
-    position: relative;
-    min-height: 32px;
-    grid-row: 1 / span 2;
-    grid-column: 3;
-    padding: 6px 14px;
-  }
-
-  .home .card__checks .button::after {
-    position: absolute;
-    inset: -6px -4px;
-    content: "";
-  }
-
-  /* Bölüm sayfaları: grup başlığı dışarıda, satırlar yuvarlak köşeli bir grup */
-  .section-card {
-    margin-top: 24px;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .section-card h2 {
-    padding: 0 4px 8px;
-    font-size: 17px;
-  }
-
-  .section-card__rows {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-group);
-    background: var(--surface-group);
-  }
-
-  .section-card__row {
-    position: relative;
-    min-height: 60px;
-    align-content: center;
-    padding: 10px 14px 10px 16px;
-    border-top: 0;
-  }
-
-  /* Değeri olmayan satır tek satır: ad ortada */
-  .section-card__value:empty {
-    display: none;
-  }
-
-  .section-card li + li .section-card__row::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 16px;
-    border-top: 1px solid var(--border-subtle);
-    content: "";
-  }
-
-  .section-card__row:focus-visible {
-    outline-offset: -3px;
-  }
-
-  .section-card__label {
-    font-size: 15px;
-  }
-
-  .section-card__value {
-    font-size: 13px;
-  }
-
-  /* Alt sayfalardaki ayar grupları aynı başlık ve köşelerle */
-  .settings-section {
-    margin-top: 24px;
-  }
-
-  .settings-section__heading {
-    margin-bottom: 8px;
-    padding-inline: 4px;
-  }
-
-  .settings-section__heading h2,
-  .security-panel__title {
-    font-size: 17px;
-  }
-
-  .settings-group,
-  .session-list,
-  .session-actions,
-  .preferences-table-frame,
-  .permission-app,
-  .technical-details,
-  .wallet-card,
-  .profile-picture-card,
-  .deletion-step,
-  .danger-card {
-    border-radius: var(--radius-group);
-  }
-
-  .settings-row__copy strong {
-    font-size: 15px;
   }
 }

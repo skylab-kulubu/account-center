@@ -1,9 +1,10 @@
 "use client";
 
-import { BellOff, CornerDownRight, EyeOff, Plus, RotateCcw, UserMinus } from "lucide-react";
-import { Button, Combobox, Notice, Switch, ToggleRow } from "@skylab-kulubu/skylcn-ui";
+import { BellOff, CornerDownRight, EyeOff, RotateCcw, UserMinus } from "lucide-react";
+import { Button, cn, Combobox, ControlSizeProvider, Notice, Switch } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { SettingsGroup, SettingsToggle } from "@/components/settings";
 import {
   categoryGroupId,
   clubCategory,
@@ -299,9 +300,6 @@ export function CommunicationPreferencesEditor({
   const focusedRow = useRef<HTMLTableRowElement>(null);
   const focusedMaster = useRef<HTMLDivElement>(null);
   const moveFocusToFeedback = useRef(false);
-  const masterHeadingId = useId();
-  const tableHeadingId = useId();
-  const followHeadingId = useId();
 
   const names = useMemo(() => teamNames(view), [view]);
   const key = focusKey(focusCategory);
@@ -397,9 +395,10 @@ export function CommunicationPreferencesEditor({
 
   return (
     <>
-      <div className="preferences-feedback" ref={feedbackRef} tabIndex={-1}>
+      <div>
+      <div className="preferences-feedback outline-hidden *:data-[slot=notice]:mb-3" ref={feedbackRef} tabIndex={-1}>
         {/* In the DOM from the start, so a screen reader announces what is put in it; the Notice gives up its own role. */}
-        <div aria-atomic="true" className="preferences-feedback__live" role="status">
+        <div aria-atomic="true" className="preferences-feedback__live *:mb-3" role="status">
           {feedback?.tone === "success" ? <Notice role={undefined} tone="success">{feedback.message}</Notice> : null}
         </div>
         {feedback?.tone === "danger" ? (
@@ -418,31 +417,25 @@ export function CommunicationPreferencesEditor({
         ) : null}
       </div>
 
-      <section className="settings-section" aria-labelledby={masterHeadingId}>
-        <div className="settings-section__heading">
-          <h2 id={masterHeadingId}>Tümü</h2>
-        </div>
-        <div className="preferences-master" data-focused={key === "master" || undefined} ref={focusedMaster}>
-          <ToggleRow
-            aria-label="Duyuru ve haber e-postaları"
-            checked={masterOn}
-            disabled={busy}
-            onCheckedChange={(checked) => toggle(MASTER_CATEGORY, "Duyuru ve haber e-postaları", checked)}
-            title="Duyuru ve haber e-postaları"
-          />
-        </div>
-      </section>
+      <div ref={focusedMaster}>
+        <SettingsToggle
+          aria-label="Duyuru ve haber e-postaları"
+          checked={masterOn}
+          className={cn(key === "master" && "border-primary")}
+          disabled={busy}
+          onCheckedChange={(checked) => toggle(MASTER_CATEGORY, "Duyuru ve haber e-postaları", checked)}
+          title="Duyuru ve haber e-postaları"
+        />
+      </div>
+      </div>
 
-      <section className="settings-section" aria-labelledby={tableHeadingId}>
-        <div className="settings-section__heading">
-          <h2 id={tableHeadingId}>Kaynaklar</h2>
-        </div>
+      <SettingsGroup bare>
         {!masterOn ? (
-          <Notice className="preferences-master-off" icon={BellOff} tone="warning">
+          <Notice className="mb-3" icon={BellOff} tone="warning">
             Tümü kapalı; seçimlerin korunur.
           </Notice>
         ) : null}
-        <div className="preferences-table-frame" data-dimmed={!masterOn || undefined}>
+        <div className="overflow-hidden rounded-xl border border-border bg-popover" data-dimmed={!masterOn || undefined}>
           <table aria-busy={busy || undefined} className="preferences-table">
             <caption className="sr-only">Duyuru ve haber e-postası tercihleri</caption>
             <thead>
@@ -454,7 +447,6 @@ export function CommunicationPreferencesEditor({
               </tr>
             </thead>
             <tbody>
-              <GroupHeading>Kulüp geneli</GroupHeading>
               <PreferenceRow
                 action="reset"
                 category={clubCategory}
@@ -504,38 +496,40 @@ export function CommunicationPreferencesEditor({
             </tbody>
           </table>
         </div>
-      </section>
+      </SettingsGroup>
 
-      <section className="settings-section" aria-labelledby={followHeadingId}>
-        <div className="settings-section__heading">
-          <h2 id={followHeadingId}>Ekip takip et</h2>
-          <p>Yalnız herkese ve tüm üyelere açık duyurular gelir.</p>
-        </div>
+      <SettingsGroup
+        bare
+        footer={view.followable.length ? "Yalnız herkese ve tüm üyelere açık duyurular gelir." : undefined}
+        title="Ekip takip et"
+      >
         {view.followable.length ? (
-          <div className="preferences-follow">
-            <Combobox
-              aria-label="Takip edilecek ekip"
-              className="preferences-follow__input"
-              disabled={busy}
-              emptyText="Ekip bulunamadı."
-              items={view.followable.map((team) => ({
-                value: team.groupId,
-                label: team.code && team.code !== team.displayName ? `${team.code} · ${team.displayName}` : team.displayName,
-              }))}
-              onValueChange={setFollowChoice}
-              placeholder="Ekip ara"
-              value={followChoice}
-            />
-            <Button disabled={busy || !followChoice} onClick={follow} size="lg" type="button" variant="primary">
-              <Plus aria-hidden="true" />
-              Takip et
-            </Button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <ControlSizeProvider size="lg">
+              <Combobox
+                aria-label="Takip edilecek ekip"
+                className="flex-1 bg-popover"
+                disabled={busy}
+                emptyText="Ekip bulunamadı."
+                items={view.followable.map((team) => ({
+                  value: team.groupId,
+                  label: team.code && team.code !== team.displayName ? `${team.code} · ${team.displayName}` : team.displayName,
+                }))}
+                onValueChange={setFollowChoice}
+                placeholder="Ekip ara"
+                value={followChoice}
+              />
+            </ControlSizeProvider>
+            {followChoice ? (
+              <Button disabled={busy} onClick={follow} size="lg" type="button" variant="solid">
+                Takip et
+              </Button>
+            ) : null}
           </div>
         ) : (
-          <p className="preferences-follow__empty">Takip edebileceğin başka bir ekip yok.</p>
+          <p className="px-4 text-sm text-muted-foreground">Takip edebileceğin başka bir ekip yok.</p>
         )}
-      </section>
-
+      </SettingsGroup>
     </>
   );
 }

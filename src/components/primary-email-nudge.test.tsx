@@ -110,8 +110,7 @@ describe("PrimaryEmailNudgeCard", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Bir daha gösterme" }));
 
-    const status = await screen.findByText(primaryEmailNudgeCopy.dismissed);
-    expect(status).toHaveAttribute("role", "status");
+    const status = (await screen.findByText(primaryEmailNudgeCopy.dismissed)).closest("[role='status']");
     await waitFor(() => expect(status).toHaveFocus());
     expect(screen.queryByRole("region", { name: primaryEmailNudgeCopy.title })).not.toBeInTheDocument();
     expect(spy).toHaveBeenCalledTimes(1);

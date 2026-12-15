@@ -367,7 +367,7 @@ test("the sudo token the Microsoft return earned carries a security change throu
   await page.getByRole("button", { name: "Parola belirle" }).click();
   const form = page.getByRole("form", { name: "Parola belirle" });
   await expect(form).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Kimliğini doğrula" })).toHaveCount(0);
   await form.getByLabel("Yeni parola", { exact: true }).fill(firstPassword);
   await form.getByLabel("Yeni parola (tekrar)").fill(firstPassword);
   await form.getByRole("button", { name: "Kaydet", exact: true }).click();
@@ -510,7 +510,7 @@ test("passkey sudo converts the relayed options for the platform API and posts t
   expect(errors).toEqual([]);
 });
 
-test("mobile dialog stays inside the viewport with stacked tabs and a full-width action", async ({ context, page }, testInfo) => {
+test("mobile dialog stays inside the viewport with its tabs in one row and a full-width action", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `sudo-mobile-${testInfo.retry}`, page);
   await mockMethods(page, { methods: ["password", "passkey", "totp"], fallback: null, active: null, csrfToken });
@@ -526,7 +526,7 @@ test("mobile dialog stays inside the viewport with stacked tabs and a full-width
   expect(overflow).toBeLessThanOrEqual(1);
   const tabs = await dialog.getByRole("tab").all();
   const boxes = await Promise.all(tabs.map((tab) => tab.boundingBox()));
-  expect(new Set(boxes.map((candidate) => Math.round(candidate!.x))).size).toBe(1);
+  expect(new Set(boxes.map((candidate) => Math.round(candidate!.y))).size).toBe(1);
   const submit = dialog.getByRole("button", { name: "Doğrula" });
   const submitBox = (await submit.boundingBox())!;
   const panelBox = (await dialog.getByRole("tabpanel").boundingBox())!;

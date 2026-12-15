@@ -51,7 +51,7 @@ describe("İletişim tercihleri page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "İletişim tercihleri" })).toBeInTheDocument();
     expect(screen.queryByText("Bu postaları SKY LAB üyesi olduğun ya da takip ettiğin için alıyorsun.")).not.toBeInTheDocument();
-    expect(screen.getByText("ada@std.yildiz.edu.tr")).toBeInTheDocument();
+    expect(screen.getByText("Birincil adresin: ada@std.yildiz.edu.tr")).toBeInTheDocument();
     expect(screen.getByText(/Mezun olunca okul adresin kapanır/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
     expect(screen.getByTestId("preferences-editor")).toHaveAttribute("data-csrf", "session-bound-csrf");
@@ -156,6 +156,7 @@ describe("İletişim tercihleri page", () => {
       preferences: { status: "problem", problem: { type: "x", title: "Ulaşılamıyor", status: 503, detail: "x" } },
     }));
     const html = renderToString(await CommunicationPreferencesPage({ searchParams: Promise.resolve({}) }));
-    expect(html).not.toMatch(/\sstyle=/);
+    // Besides the settled state of skylcn-ui's list (its empty and loading states fade into it)
+    expect(html.replaceAll(/ style="opacity:1(?:;transform:none)?"/g, "")).not.toMatch(/\sstyle=/);
   });
 });

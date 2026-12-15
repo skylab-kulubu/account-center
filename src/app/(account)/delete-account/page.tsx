@@ -1,4 +1,3 @@
-import { AlertTriangle, Check } from "lucide-react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountDeletionConfirmation } from "@/components/account-deletion-confirmation";
@@ -7,7 +6,7 @@ import { accountRoute } from "@/config/account-routes";
 import { ACCOUNT_DELETION_PROOF_COOKIE } from "@/server/auth/http";
 import { getAuthServices } from "@/server/auth/services";
 import { currentAccountSession } from "@/server/access-gate/current-session";
-import { AccountPageHeader } from "@/components/settings";
+import { AccountPageHeader, SettingsGroup } from "@/components/settings";
 
 const route = accountRoute("/delete-account");
 
@@ -42,22 +41,9 @@ export default async function DeleteAccountPage({
   return (
     <div className="page-stack">
       <AccountPageHeader route={route} />
-      <section className="danger-card" aria-labelledby="delete-title">
-        <span className="danger-card__icon" aria-hidden="true">
-          <AlertTriangle size={23} />
-        </span>
-        <div>
-          <h2 id="delete-title">Hesap silindiğinde</h2>
-          <ul>
-            {consequences.map((item) => (
-              <li key={item}>
-                <Check aria-hidden="true" size={16} />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <SettingsGroup title="Hesap silindiğinde">
+        {consequences.map((item) => <li className="px-4 py-3.5 text-sm" key={item}>{item}</li>)}
+      </SettingsGroup>
       <AccountDeletionConfirmation
         csrfToken={csrfToken}
         deletionError={deletionError}

@@ -148,21 +148,17 @@ test("a Verified YTÜ account sees the locked name, the YTÜ link and the e-mail
   await expect(page.getByRole("main").getByRole("link", { name: "Geri: Kişisel bilgiler" })).toHaveAttribute("href", "/personal-info");
 
   await expect(page.getByText("Ada Lovelace")).toBeVisible();
-  await expect(page.getByText("Yanlışsa yönetim ekibine yaz.")).toBeVisible();
-  await expect(page.getByText("YTÜ hesabından", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Düzenle" })).toHaveCount(0);
+  await expect(page.getByText("Adın YTÜ hesabından gelir. Yanlışsa yönetim ekibine yaz.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ad soyad" })).toHaveCount(0);
   await expect(page.locator("input[name='firstName'], input[name='lastName']")).toHaveCount(0);
 
   await expect(page.getByText("ada.lovelace", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Kullanıcı adını değiştir" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Kullanıcı adı", exact: true })).toBeEnabled();
 
-  await expect(page.getByText("YTÜ hesabın bağlı", { exact: true })).toBeVisible();
-  await expect(page.getByText("ada@std.yildiz.edu.tr", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Bağlı · ada@std.yildiz.edu.tr", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toHaveCount(0);
 
-  await expect(page.getByText("Birincil e-posta")).toBeVisible();
-  await expect(page.getByText("Okul e-postası")).toBeVisible();
-  await expect(page.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
+  await expect(page.getByRole("link", { name: "E-posta", exact: true })).toHaveAttribute("href", "/email");
   // The page itself never asks for Sudo mode.
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -189,12 +185,11 @@ test("an unverified account edits its name in place; the core mirror's soft fail
   });
 
   await gotoIdentity(page);
-  await expect(page.getByText("YTÜ hesabın bağlı değil")).toBeVisible();
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
   await expect(page.getByText("Yakında", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
+  await expect(page.getByRole("link", { name: "E-posta", exact: true })).toHaveAttribute("href", "/email");
 
-  const trigger = page.getByRole("button", { name: "Düzenle", exact: true });
+  const trigger = page.getByRole("button", { name: "Ad soyad", exact: true });
   await trigger.click();
   const form = page.getByRole("form", { name: "Adı düzenle" });
   await expect(form).toBeVisible();
@@ -220,7 +215,7 @@ test("an unverified account edits its name in place; the core mirror's soft fail
   await expect(form).toBeHidden();
   await expect(page.getByText("Augusta Ada King")).toBeVisible();
 
-  await page.getByRole("button", { name: "Düzenle", exact: true }).click();
+  await page.getByRole("button", { name: "Ad soyad", exact: true }).click();
   await page.getByRole("form", { name: "Adı düzenle" }).getByLabel("Soyad", { exact: true }).fill("Byron");
   await page.getByRole("form", { name: "Adı düzenle" }).getByRole("button", { name: "Kaydet" }).click();
   const second = page.getByRole("status").filter({ hasText: "Adın güncellendi." });
@@ -286,7 +281,7 @@ test("username change: confirmation dialog, 428 → sudo dialog → success, the
 
   await gotoIdentity(page);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const trigger = page.getByRole("button", { name: "Kullanıcı adını değiştir" });
+  const trigger = page.getByRole("button", { name: "Kullanıcı adı", exact: true });
   await trigger.click();
   const form = page.getByRole("form", { name: "Kullanıcı adını değiştir" });
   await expect(form).toBeVisible();
@@ -328,7 +323,7 @@ test("username change: confirmation dialog, 428 → sudo dialog → success, the
   expect(attempts.map(({ body }) => body)).toEqual([{ username: "ada.byron" }, { username: "ada.byron" }]);
 
   // A taken name lands on the field; the form stays open.
-  await page.getByRole("button", { name: "Kullanıcı adını değiştir" }).click();
+  await page.getByRole("button", { name: "Kullanıcı adı", exact: true }).click();
   const retry = page.getByRole("form", { name: "Kullanıcı adını değiştir" });
   await retry.getByLabel("Yeni kullanıcı adı").fill("taken.name");
   await retry.getByRole("button", { name: "Devam et" }).click();
@@ -472,12 +467,10 @@ test("YTÜ link: the consequences dialog, the start call, the Keycloak round tri
   expect(arrival.href).not.toContain("kc_action");
   expect(network.urls().filter((url) => new URL(url).hostname === keycloakHost)).toEqual([authorizationUrl]);
 
-  // The page shows the server's identity after the link: locked name, verified badge, no link button.
-  await expect(page.getByText("YTÜ hesabın bağlı", { exact: true })).toBeVisible();
-  await expect(page.getByText("ada@std.yildiz.edu.tr", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("YTÜ hesabından", { exact: true })).toBeVisible();
-  await expect(page.getByText("Yanlışsa yönetim ekibine yaz.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Düzenle" })).toHaveCount(0);
+  // The page shows the server's identity after the link: locked name, linked account, no link button.
+  await expect(page.getByText("Bağlı · ada@std.yildiz.edu.tr", { exact: true })).toBeVisible();
+  await expect(page.getByText("Adın YTÜ hesabından gelir. Yanlışsa yönetim ekibine yaz.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ad soyad" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await page.content()).not.toContain(csrfToken);
@@ -503,8 +496,7 @@ test("YTÜ link: a cancelled or failed round trip is announced, stripped from th
   await expect(cancelled).toContainText("Değişiklik yapılmadı.");
   await expect(cancelled).toBeFocused();
   await expect(page).toHaveURL(`${baseUrl}/identity`);
-  await expect(page.getByText("YTÜ hesabın bağlı değil")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Düzenle", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Ad soyad", exact: true })).toBeEnabled();
 
   // Retry: the same button, this time the IdP round trip fails. (The page has
   // just come back from a full navigation, so wait for the row, not the
@@ -526,7 +518,6 @@ test("YTÜ link: a cancelled or failed round trip is announced, stripped from th
 
   // A crafted address cannot make the page claim a link the identity does not show.
   await gotoIdentity(page, "/identity?ytu=linked");
-  await expect(page.getByText("YTÜ hesabın bağlı değil")).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page).toHaveURL(`${baseUrl}/identity`);
   expect(errors).toEqual([]);
@@ -540,8 +531,8 @@ test("a running cooldown disables the username change and says when it reopens",
   await mockIdentity(page, { ...verified, usernameChangeAvailableAt: availableAt });
 
   await gotoIdentity(page);
-  const button = page.getByRole("button", { name: "Kullanıcı adını değiştir" });
-  await expect(button).toBeDisabled();
+  const button = page.getByRole("button", { name: "Kullanıcı adı", exact: true });
+  await expect(button).toHaveCount(0);
   await expect(page.getByText(/Kullanıcı adını en erken .+ tarihinde değiştirebilirsin \(5 gün sonra\)\./)).toBeVisible();
   await expect(page.getByRole("form")).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -581,12 +572,12 @@ test("the identity page with its forms and dialog passes axe and fits a 320px We
 
       await analyze("read view");
 
-      await page.getByRole("button", { name: "Düzenle", exact: true }).click();
+      await page.getByRole("button", { name: "Ad soyad", exact: true }).click();
       await expect(page.getByRole("form", { name: "Adı düzenle" })).toBeVisible();
       await analyze("name form");
       await page.getByRole("form", { name: "Adı düzenle" }).getByRole("button", { name: "Vazgeç" }).click();
 
-      await page.getByRole("button", { name: "Kullanıcı adını değiştir" }).click();
+      await page.getByRole("button", { name: "Kullanıcı adı", exact: true }).click();
       const form = page.getByRole("form", { name: "Kullanıcı adını değiştir" });
       await form.getByLabel("Yeni kullanıcı adı").fill("ada.byron");
       await form.getByRole("button", { name: "Devam et" }).click();

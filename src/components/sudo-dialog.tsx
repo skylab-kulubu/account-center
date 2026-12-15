@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertCircle, Fingerprint, KeyRound, ShieldCheck, Smartphone, Mail } from "lucide-react";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
+import { Button, Field, Input, Notice, Tab, Tabs, TabsList, TabsPanel } from "@skylab-kulubu/skylcn-ui";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { soleFieldClass, TaskBody, TaskDialog } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import {
   serializeAssertion,
@@ -191,7 +191,6 @@ export function SudoDialog({
   description,
 }: SudoDialogProps) {
   const router = useRouter();
-  const baseId = useId();
   const [methods, setMethods] = useState<MethodsPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -418,204 +417,160 @@ export function SudoDialog({
     }
   };
 
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!methods || methods.methods.length < 2 || !tab) return;
-    const index = methods.methods.indexOf(tab);
-    let next: SudoMethod | undefined;
-    if (event.key === "ArrowRight") next = methods.methods[(index + 1) % methods.methods.length];
-    else if (event.key === "ArrowLeft") next = methods.methods[(index - 1 + methods.methods.length) % methods.methods.length];
-    else if (event.key === "Home") next = methods.methods[0];
-    else if (event.key === "End") next = methods.methods.at(-1);
-    if (!next) return;
-    event.preventDefault();
+  const selectTab = (next: SudoMethod) => {
     setAutoFocusPanel(false);
     setTab(next);
     setFeedback(null);
-    document.getElementById(`${baseId}-tab-${next}`)?.focus();
   };
 
   const busy = pending || waitSeconds > 0;
-  return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open && !pending) onDismiss(); }}>
-      <DialogContent className="sudo-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
-        </DialogHeader>
-        <DialogBody className="account-dialog__body">
-          {loading ? (
-            <div className="sudo-dialog__state">
-              <ActionProgress label={copy.loading} />
-            </div>
-          ) : loadError ? (
-            <div className="sudo-dialog__state">
-              <p className="sudo-dialog__feedback" data-tone="danger" role="alert">
-                <AlertCircle aria-hidden="true" size={16} />
-                <span>{loadError}</span>
-              </p>
-              <Button className="sudo-dialog__retry" type="button" onClick={() => void load()} size="lg" variant="outline">
-                Yeniden dene
-              </Button>
-            </div>
-          ) : methods && methods.methods.length === 0 ? (
-            <div className="sudo-dialog__fallback">
-              <p><strong>{copy.fallbackLead}</strong></p>
-              {methods.fallback === "microsoft" ? null : <p>Yönetim ekibine yaz.</p>}
-              {methods.fallback === "microsoft" ? <form action="/api/account/sudo/reauthenticate" method="post">
-                <input type="hidden" name="csrfToken" value={methods.csrfToken} />
-                <input type="hidden" name="returnTo" value={returnTo} />
-                <Button type="submit" size="lg" variant="solid">
-                  <ShieldCheck aria-hidden="true" size={16} />
-                  YTÜ hesabıyla doğrula
-                </Button>
-              </form> : null}
-            </div>
-          ) : methods && tab ? (
+  const submitButton = (ready: boolean) => (
+    <Button className="w-full" type="submit" disabled={busy || !ready} size="lg" variant="solid">
+      {pending ? <ActionProgress label="Doğrulanıyor" /> : "Doğrula"}
+    </Button>
+  );
+  /** The proof at Microsoft: the only one for an account without its own methods, the last choice for the rest. */
+  const microsoft = (csrfToken: string, variant: "solid" | "ghost") => (
+    <form action="/api/account/sudo/reauthenticate" method="post">
+      <input type="hidden" name="csrfToken" value={csrfToken} />
+      <input type="hidden" name="returnTo" value={returnTo} />
+      <Button className="w-full" type="submit" disabled={pending} size="lg" variant={variant}>
+        YTÜ hesabıyla doğrula
+      </Button>
+    </form>
+  );
+  const panel = (method: SudoMethod) => {
+    if (method === "password") {
+      return (
+        <form className="flex flex-col gap-4" onSubmit={(event) => void submitSecret(event, "password")}>
+          <Field className={soleFieldClass} label="Parola">
+            <Input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              autoFocus={autoFocusPanel}
+              required
+              maxLength={1_024}
+              disabled={busy}
+              value={password}
+              onChange={(event) => setPassword(event.currentTarget.value)}
+            />
+          </Field>
+          {submitButton(password.length > 0)}
+        </form>
+      );
+    }
+    if (method === "totp") {
+      return (
+        <form className="flex flex-col gap-4" onSubmit={(event) => void submitSecret(event, "totp")}>
+          <Field className={soleFieldClass} description="Doğrulama uygulamandaki kod." label="Doğrulama kodu">
+            <Input
+              name="code"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9 ]*"
+              autoComplete="one-time-code"
+              autoFocus={autoFocusPanel}
+              required
+              maxLength={12}
+              disabled={busy}
+              value={code}
+              onChange={(event) => setCode(event.currentTarget.value)}
+            />
+          </Field>
+          {submitButton(/^\d{4,10}$/.test(code.replace(/\s+/g, "")))}
+        </form>
+      );
+    }
+    if (method === "email-code") {
+      return (
+        <div className="flex flex-col gap-3">
+          {emailSent ? (
             <>
-              <div className="sudo-tabs" role="tablist" aria-label="Doğrulama yöntemi">
-                {methods.methods.map((method) => {
-                  const selected = method === tab;
-                  const Icon = method === "password" ? KeyRound : method === "passkey" ? Fingerprint : method === "email-code" ? Mail : Smartphone;
-                  return (
-                    <button
-                      key={method}
-                      className="sudo-tab"
-                      type="button"
-                      role="tab"
-                      id={`${baseId}-tab-${method}`}
-                      aria-selected={selected}
-                      aria-controls={`${baseId}-panel-${method}`}
-                      tabIndex={selected ? 0 : -1}
-                      disabled={pending}
-                      onClick={() => {
-                        setAutoFocusPanel(false);
-                        setTab(method);
-                        setFeedback(null);
-                      }}
-                      onKeyDown={onTabKeyDown}
-                    >
-                      <Icon aria-hidden="true" size={15} />
-                      {tabLabels[method]}
-                    </button>
-                  );
-                })}
-              </div>
-              {feedback ? (
-                <p className="sudo-dialog__feedback" data-tone={feedback.tone} role="alert">
-                  <AlertCircle aria-hidden="true" size={16} />
-                  <span>
-                    {feedback.detail}
-                    {waitSeconds > 0 ? ` ${copy.waitPrefix} ${formatWait(waitSeconds)}.` : null}
-                  </span>
-                </p>
-              ) : null}
-              <div
-                className="sudo-panel"
-                role="tabpanel"
-                id={`${baseId}-panel-${tab}`}
-                aria-labelledby={`${baseId}-tab-${tab}`}
-              >
-                {tab === "password" ? (
-                  <form className="sudo-form" onSubmit={(event) => void submitSecret(event, "password")}>
-                    <div className="sudo-field">
-                      <label htmlFor={`${baseId}-password`}>Parola</label>
-                      <input
-                        key="password"
-                        id={`${baseId}-password`}
-                        name="password"
-                        type="password"
-                        autoComplete="current-password"
-                        autoFocus={autoFocusPanel}
-                        required
-                        maxLength={1_024}
-                        disabled={busy}
-                        value={password}
-                        onChange={(event) => setPassword(event.currentTarget.value)}
-                      />
-                    </div>
-                    <Button type="submit" disabled={busy || password.length === 0} size="lg" variant="solid">
-                      {pending ? <ActionProgress label="Doğrulanıyor" /> : "Doğrula"}
-                    </Button>
-                  </form>
-                ) : tab === "totp" ? (
-                  <form className="sudo-form" onSubmit={(event) => void submitSecret(event, "totp")}>
-                    <div className="sudo-field">
-                      <label htmlFor={`${baseId}-code`}>Doğrulama kodu</label>
-                      <small id={`${baseId}-code-hint`}>Doğrulama uygulamandaki kod.</small>
-                      <input
-                        key="code"
-                        id={`${baseId}-code`}
-                        name="code"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9 ]*"
-                        autoComplete="one-time-code"
-                        aria-describedby={`${baseId}-code-hint`}
-                        autoFocus={autoFocusPanel}
-                        required
-                        maxLength={12}
-                        disabled={busy}
-                        value={code}
-                        onChange={(event) => setCode(event.currentTarget.value)}
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={busy || !/^\d{4,10}$/.test(code.replace(/\s+/g, ""))}
-                      size="lg"
-                      variant="solid"
-                    >
-                      {pending ? <ActionProgress label="Doğrulanıyor" /> : "Doğrula"}
-                    </Button>
-                  </form>
-                ) : tab === "email-code" ? (
-                  <div className="sudo-form">
-                    {emailSent ? null : <p className="sudo-panel__hint">Kod birincil e-posta adresine gider.</p>}
-                    {emailSent ? (
-                      <>
-                        <p role="status">Kod birincil e-posta adresine gönderildi; 10 dakika geçerli.</p>
-                        <form className="sudo-form" onSubmit={(event) => void submitSecret(event, "email-code")}>
-                          <div className="sudo-field">
-                            <label htmlFor={`${baseId}-email-code`}>E-postadaki kod</label>
-                            <small id={`${baseId}-email-hint`}>Kodu kimseyle paylaşma.</small>
-                            <input ref={emailInput} id={`${baseId}-email-code`} name="code" type="text" inputMode="numeric"
-                              autoComplete="one-time-code" aria-describedby={`${baseId}-email-hint`} maxLength={20}
-                              required disabled={busy} value={code} onChange={(event) => setCode(event.currentTarget.value)} />
-                          </div>
-                          <Button type="submit" disabled={busy || !/^\d{6}$/.test(code.replace(/\s+/g, ""))} size="lg" variant="solid">
-                            {pending ? <ActionProgress label="Doğrulanıyor" /> : "Doğrula"}
-                          </Button>
-                        </form>
-                      </>
-                    ) : null}
-                    <Button type="button" disabled={busy || resendSeconds > 0} onClick={() => void sendEmailCode()} size="lg" variant={emailSent ? "outline" : "solid"}>
-                      {pending ? <ActionProgress label="Kod gönderiliyor" /> : emailSent
-                        ? `Yeniden kod gönder${resendSeconds > 0 ? ` (${resendSeconds} saniye)` : ""}` : "E-postama kod gönder"}
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="sudo-form">
-                    <Button type="button" autoFocus={autoFocusPanel} disabled={busy} onClick={() => void runPasskey()} size="lg" variant="solid">
-                      {pending ? <ActionProgress label="Passkey bekleniyor" /> : (
-                        <><Fingerprint aria-hidden="true" size={16} />Passkey ile doğrula</>
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </div>
-              {methods.fallback === "microsoft" ? (
-                <form className="sudo-form sudo-dialog__fallback" action="/api/account/sudo/reauthenticate" method="post">
-                  <input type="hidden" name="csrfToken" value={methods.csrfToken} />
-                  <input type="hidden" name="returnTo" value={returnTo} />
-                  <Button type="submit" disabled={pending} size="lg" variant="outline">
-                    <ShieldCheck aria-hidden="true" size={16} />YTÜ hesabıyla doğrula
-                  </Button>
-                </form>
-              ) : null}
+              <p className="text-sm text-muted-foreground" role="status">Kod birincil e-posta adresine gönderildi; 10 dakika geçerli.</p>
+              <form className="flex flex-col gap-4" onSubmit={(event) => void submitSecret(event, "email-code")}>
+                <Field className={soleFieldClass} description="Kodu kimseyle paylaşma." label="E-postadaki kod">
+                  <Input
+                    ref={emailInput}
+                    name="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={20}
+                    required
+                    disabled={busy}
+                    value={code}
+                    onChange={(event) => setCode(event.currentTarget.value)}
+                  />
+                </Field>
+                {submitButton(/^\d{6}$/.test(code.replace(/\s+/g, "")))}
+              </form>
             </>
-          ) : null}
-        </DialogBody>
-      </DialogContent>
-    </Dialog>
+          ) : <p className="text-sm text-muted-foreground">Kod birincil e-posta adresine gider.</p>}
+          <Button
+            className="w-full"
+            type="button"
+            disabled={busy || resendSeconds > 0}
+            onClick={() => void sendEmailCode()}
+            size="lg"
+            variant={emailSent ? "ghost" : "solid"}
+          >
+            {pending ? <ActionProgress label="Kod gönderiliyor" /> : emailSent
+              ? `Yeniden kod gönder${resendSeconds > 0 ? ` (${resendSeconds} saniye)` : ""}` : "E-postama kod gönder"}
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <Button className="w-full" type="button" autoFocus={autoFocusPanel} disabled={busy} onClick={() => void runPasskey()} size="lg" variant="solid">
+        {pending ? <ActionProgress label="Passkey bekleniyor" /> : "Passkey ile doğrula"}
+      </Button>
+    );
+  };
+
+  return (
+    <TaskDialog description={description} onDismiss={onDismiss} pending={pending} title={title}>
+      <TaskBody>
+        {loading ? (
+          <div className="flex justify-center py-8 text-sm text-muted-foreground">
+            <ActionProgress label={copy.loading} />
+          </div>
+        ) : loadError ? (
+          <>
+            <Notice role="alert" tone="danger">{loadError}</Notice>
+            <Button className="w-full" type="button" onClick={() => void load()} size="lg" variant="solid">
+              Yeniden dene
+            </Button>
+          </>
+        ) : methods && methods.methods.length === 0 ? (
+          <>
+            <p className="text-sm">{copy.fallbackLead}</p>
+            {methods.fallback === "microsoft"
+              ? microsoft(methods.csrfToken, "solid")
+              : <p className="text-sm text-muted-foreground">Yönetim ekibine yaz.</p>}
+          </>
+        ) : methods && tab ? (
+          <>
+            <Tabs onValueChange={(next) => selectTab(next as SudoMethod)} value={tab}>
+              <TabsList activateOnFocus aria-label="Doğrulama yöntemi">
+                {methods.methods.map((method) => (
+                  <Tab className="data-active:font-medium data-active:text-foreground" disabled={pending} key={method} value={method}>{tabLabels[method]}</Tab>
+                ))}
+              </TabsList>
+              {feedback ? (
+                <Notice className="mt-4" role="alert" tone={feedback.tone}>
+                  {feedback.detail}
+                  {waitSeconds > 0 ? ` ${copy.waitPrefix} ${formatWait(waitSeconds)}.` : null}
+                </Notice>
+              ) : null}
+              {methods.methods.map((method) => (
+                <TabsPanel key={method} value={method}>{method === tab ? panel(method) : null}</TabsPanel>
+              ))}
+            </Tabs>
+            {methods.fallback === "microsoft" ? microsoft(methods.csrfToken, "ghost") : null}
+          </>
+        ) : null}
+      </TaskBody>
+    </TaskDialog>
   );
 }
