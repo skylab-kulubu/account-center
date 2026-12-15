@@ -100,12 +100,12 @@ export type TotpSetupPayload = {
 export type CredentialCreatedPayload = { credential: SecurityCredentialView };
 
 const copy = {
-  invalidRequest: "İstek anlaşılamadı. Sayfayı yenileyip yeniden dene.",
-  unavailable: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden dene.",
-  contract: "Kimlik hizmetinin yanıtı desteklenen sürümle eşleşmedi. Değişiklik yapılmadı.",
-  unexpected: "Beklenmeyen bir sorun oluştu. Değişiklik yapılmadı.",
+  invalidRequest: "Bir sorun oluştu. Sayfayı yenile.",
+  unavailable: "Şu anda yapılamıyor. Biraz sonra yeniden dene.",
+  contract: "Bir sorun oluştu. Değişiklik yapılmadı.",
+  unexpected: "Bir sorun oluştu. Değişiklik yapılmadı.",
   tooManyAttempts: "Çok fazla deneme yaptın. Biraz sonra yeniden dene.",
-  credentialNotFound: "Kimlik bilgisi bulunamadı. Listeyi yenileyip yeniden dene.",
+  credentialNotFound: "Bu yöntem bulunamadı. Sayfayı yenile.",
 } as const;
 
 class SecurityRequestError extends Error {

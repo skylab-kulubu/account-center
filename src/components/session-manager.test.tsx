@@ -59,8 +59,8 @@ describe("SessionManager", () => {
 
     expect(await screen.findByText("MacBook · macOS · 15.6")).toBeInTheDocument();
     expect(screen.getByText("iPhone · iOS · 26.0")).toBeInTheDocument();
-    expect(screen.getByText("Bu oturum")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Oturumu kapat" })).toHaveLength(1);
+    expect(screen.getByText("Bu cihaz")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Çıkış yap" })).toHaveLength(1);
     expect(container.textContent).not.toContain(otherReference);
   });
 
@@ -71,10 +71,10 @@ describe("SessionManager", () => {
       .mockResolvedValueOnce(sessionsResponse([currentSession]));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oturumu kapat" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Oturumu kapat" });
-    expect(within(dialog).getByText(/cihazındaki hesabına erişim sona erecek/i)).toBeVisible();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Çıkış yap" });
+    expect(within(dialog).getByText("iPhone · iOS · 26.0")).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith(
       `/api/account/sessions/${encodeURIComponent(otherReference)}`,
@@ -85,7 +85,7 @@ describe("SessionManager", () => {
         headers: { "x-csrf-token": "session-bound-csrf" },
       },
     ));
-    const success = await screen.findByText("Oturum kapatıldı.");
+    const success = await screen.findByText("Çıkış yapıldı.");
     expect(success).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("iPhone · iOS · 26.0")).not.toBeInTheDocument());
     await waitFor(() => expect(success).toHaveFocus());
@@ -98,17 +98,17 @@ describe("SessionManager", () => {
       .mockResolvedValueOnce(sessionsResponse([currentSession]));
     render(<SessionManager />);
 
-    const trigger = await screen.findByRole("button", { name: "Diğer tüm oturumları kapat" });
+    const trigger = await screen.findByRole("button", { name: "Diğer cihazlardan çıkış yap" });
     fireEvent.click(trigger);
-    const dialog = screen.getByRole("alertdialog", { name: "Diğer tüm oturumları kapat" });
+    const dialog = screen.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
     expect(request).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Diğer tüm oturumları kapat" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Diğer cihazlardan çıkış yap" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith(
       "/api/account/sessions",
       expect.objectContaining({ method: "DELETE" }),
     ));
-    expect(await screen.findByText("Diğer oturumlar kapatıldı.")).toBeInTheDocument();
+    expect(await screen.findByText("Diğer cihazlardan çıkış yapıldı.")).toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(trigger).toHaveAttribute("aria-disabled", "true");
   });
@@ -117,10 +117,10 @@ describe("SessionManager", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse());
     render(<SessionManager />);
 
-    const trigger = await screen.findByRole("button", { name: "Oturumu kapat" });
+    const trigger = await screen.findByRole("button", { name: "Çıkış yap" });
     trigger.focus();
     fireEvent.click(trigger);
-    const dialog = screen.getByRole("alertdialog", { name: "Oturumu kapat" });
+    const dialog = screen.getByRole("alertdialog", { name: "Çıkış yap" });
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toHaveFocus());
 
     fireEvent.keyDown(dialog, { key: "Escape" });
@@ -139,24 +139,24 @@ describe("SessionManager", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse(sessions));
     render(<SessionManager />);
 
-    expect(await screen.findByText("Oturumlar: beklenmeyen yanıt")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Oturumu kapat" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Diğer tüm oturumları kapat" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Cihazlar yüklenemedi")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Çıkış yap" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument();
   });
 
   it("keeps an empty state and a retryable upstream-unavailable state usable", async () => {
     const request = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json({
-        title: "Kimlik hizmetine şu anda ulaşılamıyor",
-        detail: "Hesap bilgilerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        title: "Hesap bilgileri yüklenemedi",
+        detail: "Biraz sonra yeniden dene.",
       }, 503))
       .mockResolvedValueOnce(sessionsResponse([]));
     render(<SessionManager />);
 
-    expect(await screen.findByText("Kimlik hizmetine şu anda ulaşılamıyor")).toBeInTheDocument();
+    expect(await screen.findByText("Hesap bilgileri yüklenemedi")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
 
-    expect(await screen.findByText("Açık oturum bulunamadı")).toBeInTheDocument();
+    expect(await screen.findByText("Oturum açık cihaz yok")).toBeInTheDocument();
     expect(request).toHaveBeenCalledTimes(2);
   });
 
@@ -164,20 +164,20 @@ describe("SessionManager", () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(sessionsResponse())
       .mockResolvedValueOnce(json({
-        title: "Kimlik hizmetine şu anda ulaşılamıyor",
-        detail: "Oturumların değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        title: "Çıkış yapılamadı",
+        detail: "Biraz sonra yeniden dene.",
       }, 503));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
     // The refusal is said where it was asked, and the dialog stays until the person leaves it.
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Oturumların değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Çıkış yapılamadı Biraz sonra yeniden dene.");
     expect(screen.getByRole("alertdialog")).toBe(dialog);
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toHaveFocus());
-    expect(screen.getByText("iPhone · iOS · 26.0")).toBeInTheDocument();
+    expect(screen.getByText("iPhone · iOS · 26.0", { selector: ".session-card strong" })).toBeInTheDocument();
   });
 
   it("tells a network failure inside the dialog too", async () => {
@@ -186,11 +186,11 @@ describe("SessionManager", () => {
       .mockRejectedValueOnce(new TypeError("offline"));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Oturum kapatılamadı");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Çıkış yapılamadı");
   });
 
   it("points at the list when the server does not answer", async () => {
@@ -199,12 +199,12 @@ describe("SessionManager", () => {
       .mockReturnValueOnce(new Promise(() => undefined));
     render(<SessionManager />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const dialog = screen.getByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Oturumu kapat" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
     act(() => vi.advanceTimersByTime(25_000));
 
-    expect(within(dialog).getByRole("status")).toHaveTextContent("Sunucu yanıt vermedi. İstek iptal edilmedi; sonucu oturum listesinden denetle.");
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonucu listeden kontrol et.");
   });
 });

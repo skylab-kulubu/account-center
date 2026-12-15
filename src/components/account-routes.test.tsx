@@ -108,9 +108,9 @@ describe("account route metadata", () => {
   it("titles a page from its metadata and links a sub-page back to its section, with no description", () => {
     const { container, unmount } = render(<AccountPageHeader route={accountRoute("/identity")} />);
     expect(screen.getByRole("heading", { level: 1, name: "Kimlik" })).toBeInTheDocument();
-    const back = screen.getByRole("link", { name: "Kişisel bilgiler" });
+    const back = screen.getByRole("link", { name: "Geri: Kişisel bilgiler" });
     expect(back).toHaveAttribute("href", "/personal-info");
-    // On every screen: a phone draws the arrow alone, the name stays for screen readers
+    // On every screen: a phone draws the arrow alone, the name ("Geri: …") stays for screen readers
     expect(back).not.toHaveAttribute("data-phone-only");
     expect(back.querySelector(".page-header__back-arrow")).not.toBeNull();
     expect(back.querySelector(".page-header__back-label")).toHaveTextContent("Kişisel bilgiler");
@@ -120,7 +120,7 @@ describe("account route metadata", () => {
     // A section's page leads back to the home list on a phone only (wide screens have the side menu)
     const section = render(<AccountPageHeader route={accountRoute("/security")} />);
     expect(screen.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeInTheDocument();
-    const home = screen.getByRole("link", { name: ACCOUNT_CENTER_TITLE });
+    const home = screen.getByRole("link", { name: `Geri: ${ACCOUNT_CENTER_TITLE}` });
     expect(home).toHaveAttribute("href", "/");
     expect(home).toHaveAttribute("data-phone-only");
     section.unmount();

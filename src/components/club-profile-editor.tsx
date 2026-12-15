@@ -59,25 +59,21 @@ type FocusTarget =
 const LOGIN_HREF = "/login?returnTo=%2Fclub-profile";
 const PICTURE_ACCEPT = CLUB_PROFILE_PICTURE_TYPES.join(",");
 
-const fieldCopy: Readonly<Record<ClubProfileEditableField, { label: string; hint: string; placeholder: string }>> = {
+const fieldCopy: Readonly<Record<ClubProfileEditableField, { label: string; placeholder: string }>> = {
   university: {
     label: "Üniversite",
-    hint: "Öğrenim gördüğün üniversite.",
     placeholder: "Yıldız Teknik Üniversitesi",
   },
   faculty: {
     label: "Fakülte",
-    hint: "Bağlı olduğun fakülte ya da enstitü.",
     placeholder: "Elektrik-Elektronik Fakültesi",
   },
   department: {
     label: "Bölüm",
-    hint: "Kayıtlı olduğun bölüm.",
     placeholder: "Bilgisayar Mühendisliği",
   },
   linkedin: {
     label: "LinkedIn bağlantısı",
-    hint: "https:// ile başlayan linkedin.com profil adresin. Boş bırakırsan bağlantı kaldırılır.",
     placeholder: "https://www.linkedin.com/in/kullanici-adin",
   },
 };
@@ -90,8 +86,8 @@ const fieldIcons: Readonly<Record<ClubProfileEditableField, typeof GraduationCap
 };
 
 const unavailableProblem: SafeProblem = {
-  title: "Kulüp profiline şu anda ulaşılamıyor",
-  detail: "Core hizmeti yanıt vermedi. Kulüp profilin değişmedi; kısa bir süre sonra yeniden deneyebilirsin.",
+  title: "Bağlantı kurulamadı",
+  detail: "Değişiklik kaydedilmedi. Yeniden dene.",
   status: 503,
 };
 
@@ -191,13 +187,13 @@ function dirtyFields(profile: ClubProfileView, values: FormValues) {
 
 function localFieldError(field: ClubProfileEditableField, value: string): string | null {
   if (hasForbiddenCharacters(value)) {
-    return `${fieldCopy[field].label} görünmez, biçimlendirme ya da kontrol karakteri içeremez.`;
+    return `${fieldCopy[field].label} geçersiz karakter içeriyor.`;
   }
   const trimmed = value.trim();
   if (field === "linkedin") {
     if (trimmed.length > CLUB_PROFILE_LINKEDIN_MAX_LENGTH) return `LinkedIn bağlantısı en fazla ${CLUB_PROFILE_LINKEDIN_MAX_LENGTH} karakter olabilir.`;
     if (trimmed.length > 0 && !isLinkedinProfileUrl(trimmed)) {
-      return "LinkedIn bağlantısı https:// ile başlamalı ve linkedin.com ya da www.linkedin.com adresinde olmalı.";
+      return "LinkedIn bağlantısı https://linkedin.com/ ya da https://www.linkedin.com/ ile başlamalı.";
     }
     return null;
   }
@@ -206,9 +202,9 @@ function localFieldError(field: ClubProfileEditableField, value: string): string
 }
 
 function localPictureError(file: File): string | null {
-  if (!isClubProfilePictureType(file.type)) return "Bu dosya türü desteklenmiyor. PNG, JPEG ya da WebP seç.";
-  if (file.size === 0) return "Seçtiğin dosya boş görünüyor. Başka bir fotoğraf seç.";
-  if (file.size > CLUB_PROFILE_PICTURE_MAX_BYTES) return "Fotoğraf 5 MB sınırını aşıyor. Daha küçük bir dosya seç.";
+  if (!isClubProfilePictureType(file.type)) return "PNG, JPEG ya da WebP seç.";
+  if (file.size === 0) return "Dosya boş; başka bir fotoğraf seç.";
+  if (file.size > CLUB_PROFILE_PICTURE_MAX_BYTES) return "Fotoğraf 5 MB’den büyük; daha küçük bir dosya seç.";
   return null;
 }
 
@@ -319,8 +315,8 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       setFeedback({
         tone: "danger",
         problem: {
-          title: "Kulüp profili: beklenmeyen yanıt",
-          detail: "Sayfayı yenileyip yeniden dene.",
+          title: "Kaydedilemedi",
+          detail: "Sayfayı yenile.",
           status: 502,
         },
       });
@@ -344,7 +340,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       return;
     }
     if (!dirty) {
-      setFeedback({ tone: "success", message: "Kaydedilecek bir değişiklik yok." });
+      setFeedback({ tone: "success", message: "Değişiklik yok." });
       return;
     }
     setPending("save");
@@ -356,8 +352,8 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
         headers: { "content-type": "application/json" },
         body: JSON.stringify(changes),
       }, {
-        title: "Kulüp bilgilerin kaydedilemedi",
-        detail: "Kulüp profilin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        title: "Kaydedilemedi",
+        detail: "Biraz sonra yeniden dene.",
         status: 500,
       });
       if (!result) return;
@@ -365,7 +361,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       focusAfterUpdate.current = { kind: "feedback" };
       setFeedback({
         tone: "success",
-        message: result.changed ? "Kulüp bilgilerin kaydedildi." : "Bilgilerin zaten güncel; kaydedilecek bir değişiklik yoktu.",
+        message: result.changed ? "Kaydedildi." : "Değişiklik yok.",
       });
     } finally {
       setPending(null);
@@ -405,14 +401,14 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       form.set(CLUB_PROFILE_PICTURE_FIELD, selection.file, selection.file.name);
       const result = await request("/api/account/club-profile/picture", { method: "POST", body: form }, {
         title: "Fotoğraf yüklenemedi",
-        detail: "Profil fotoğrafın değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
         status: 500,
       });
       if (!result) return;
       setSelection(null);
       applyProfile(result.profile);
       focusAfterUpdate.current = { kind: "feedback" };
-      setFeedback({ tone: "success", message: "Profil fotoğrafın güncellendi." });
+      setFeedback({ tone: "success", message: "Fotoğraf güncellendi." });
     } finally {
       setPending(null);
     }
@@ -425,7 +421,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
     try {
       const result = await request("/api/account/club-profile/picture", { method: "DELETE" }, {
         title: "Fotoğraf kaldırılamadı",
-        detail: "Profil fotoğrafın değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
         status: 500,
       });
       setConfirmRemoval(false);
@@ -435,7 +431,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       }
       applyProfile(result.profile);
       focusAfterUpdate.current = { kind: "feedback" };
-      setFeedback({ tone: "success", message: "Profil fotoğrafın kaldırıldı." });
+      setFeedback({ tone: "success", message: "Fotoğraf kaldırıldı." });
     } finally {
       setPending(null);
     }
@@ -458,7 +454,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
           <span className="profile-picture-card__avatar" data-empty={shownPicture ? undefined : ""}>
             {shownPicture ? (
               <Image
-                alt={selection ? "Seçtiğin fotoğrafın önizlemesi" : "Mevcut profil fotoğrafın"}
+                alt={selection ? "Yeni fotoğraf önizlemesi" : "Profil fotoğrafı"}
                 height={96}
                 onError={() => setFailedPicture(shownPicture)}
                 src={shownPicture}
@@ -471,16 +467,14 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
           </span>
           <span className="profile-picture-card__copy">
             <strong>
-              {selection ? "Yeni fotoğraf seçildi" : hasPicture ? "Fotoğraf yüklü" : "Henüz fotoğraf yok"}
+              {selection ? "Yeni fotoğraf" : hasPicture ? "Fotoğraf yüklü" : "Fotoğraf yok"}
             </strong>
             <small>
               {selection
-                ? `${selection.file.name} · ${Math.max(1, Math.round(selection.file.size / 1_024))} KB. Yüklemeden önce önizlemeyi kontrol et.`
-                : hasPicture
-                  ? "Yeni bir fotoğraf seçerek değiştirebilir ya da tamamen kaldırabilirsin."
-                  : "Bir fotoğraf seçtiğinde önce burada önizlemesini görürsün."}
+                ? `${selection.file.name} · ${Math.max(1, Math.round(selection.file.size / 1_024))} KB`
+                : "Kulüp uygulamalarında kullanılır."}
             </small>
-            {selection ? <StatusBadge tone="warning">Önizleme, henüz yüklenmedi</StatusBadge> : null}
+            {selection ? <StatusBadge tone="warning">Yüklenmedi</StatusBadge> : null}
             {selectionError ? (
               <span className="field__error" role="alert">{selectionError}</span>
             ) : null}
@@ -563,7 +557,6 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
           {editableFields.map((field) => {
             const Icon = fieldIcons[field];
             const inputId = `${idPrefix}-${field}`;
-            const hintId = `${inputId}-hint`;
             const errorId = `${inputId}-error`;
             const error = fieldErrors[field];
             return (
@@ -575,7 +568,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
                 <input
                   ref={(element) => { fieldRefs.current[field] = element; }}
                   id={inputId}
-                  aria-describedby={error ? `${errorId} ${hintId}` : hintId}
+                  aria-describedby={error ? errorId : undefined}
                   aria-invalid={error ? true : undefined}
                   autoComplete={field === "linkedin" ? "url" : "off"}
                   disabled={pending !== null}
@@ -593,7 +586,6 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
                   value={values[field]}
                 />
                 {error ? <span className="field__error" id={errorId} role="alert">{error}</span> : null}
-                <span className="field__hint" id={hintId}>{fieldCopy[field].hint}</span>
               </div>
             );
           })}
@@ -627,10 +619,9 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
           setConfirmRemoval(false);
           focusAfterUpdate.current = { kind: "remove-trigger" };
         }}
-        title="Profil fotoğrafını kaldır"
-        description="Fotoğrafın kulüp uygulamalarından kaldırılacak. İstediğin zaman yeni bir fotoğraf yükleyebilirsin."
+        title="Fotoğraf kaldırılsın mı?"
         actionLabel="Fotoğrafı kaldır"
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür."
+        stallMessage="Yanıt gecikti; istek sürüyor."
         destructive
         pending={pending === "remove"}
         onAction={() => void remove()}

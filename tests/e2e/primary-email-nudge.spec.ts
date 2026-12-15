@@ -129,7 +129,7 @@ test("on /email the nudge preselects the personal address and saving still runs 
   await nudge.getByRole("button", { name: "Kişisel adresi birincil yap" }).click();
   const group = page.getByRole("group", { name: "Birincil e-posta" });
   await expect(group.getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
-  const save = page.getByRole("button", { name: "Birincil adresi kaydet" });
+  const save = page.getByRole("button", { name: "Kaydet", exact: true });
   await expect(save).toBeFocused();
   await expect(save).toBeInViewport();
   expect(primaryCalls).toEqual([]);
@@ -139,7 +139,7 @@ test("on /email the nudge preselects the personal address and saving still runs 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("textbox", { name: "Parola" }).fill(sudoPassword);
   await dialog.getByRole("button", { name: "Doğrula" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Birincil adresin güncellendi" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Birincil adresin artık" })).toBeVisible();
   await expect(nudge).toHaveCount(0);
   expect(primaryCalls).toEqual([{ which: "personal" }, { which: "personal" }]);
   expect(errors).toEqual([]);
@@ -182,7 +182,7 @@ test("\"Bir daha gösterme\" stores the dismissal for the person through the rea
   await nudge.getByRole("button", { name: "Bir daha gösterme" }).click();
   expect((await answer).status()).toBe(204);
 
-  const status = page.getByText("Bu öneri bir daha gösterilmeyecek.", { exact: false });
+  const status = page.getByText("Öneri kapatıldı.", { exact: false });
   await expect(status).toBeVisible();
   await expect(status).toBeFocused();
   await expect(nudge).toHaveCount(0);

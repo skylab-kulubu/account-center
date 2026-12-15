@@ -50,7 +50,7 @@ async function resetOne(app: string, csrfToken: string) {
       headers: { "x-csrf-token": csrfToken },
     });
   } catch {
-    throw new ResetFailure("Bağlantı kurulamadı. İnternet bağlantını kontrol edip yeniden dene.");
+    throw new ResetFailure("Bağlantı kurulamadı. Yeniden dene.");
   }
   if (response.status !== 204) throw new ResetFailure(await problemTitle(response), response.status === 401);
 }
@@ -155,7 +155,7 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
         ))}
         {items.length > 1 ? (
           <div className="settings-row" data-has-trailing="">
-            <span className="settings-row__copy"><small>Bütün uygulamalar varsayılan görünüme döner.</small></span>
+            <span className="settings-row__copy" />
             <div className="settings-row__trailing">
               <button className="security-action" data-tone="danger" type="button" onClick={() => open({ kind: "all" })}>
                 Tümünü sıfırla
@@ -169,7 +169,7 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
         onOpenChange={(next) => { if (!next) setTarget(null); }}
         title={question}
         actionLabel={shown?.kind === "all" ? "Tümünü sıfırla" : "Sıfırla"}
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonucu sayfayı yenileyince görürsün."
+        stallMessage="Yanıt gelmedi. Sonucu görmek için sayfayı yenile."
         destructive
         onAction={reset}
         failureMessage={failureText}

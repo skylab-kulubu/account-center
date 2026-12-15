@@ -97,10 +97,10 @@ async function gotoDeletePage(page: Page) {
 /** Walks intent → Sudo mode → typed confirmation → submit, as the person does. */
 async function confirmDeletion(page: Page) {
   const prepare = page.waitForResponse((response) => response.url().endsWith("/api/account/deletion/prepare"));
-  await page.getByRole("button", { name: "Hesabımı silmek istiyorum" }).click();
+  await page.getByRole("button", { name: "Devam et" }).click();
   expect((await prepare).status()).toBe(200);
 
-  const confirmation = page.getByLabel("Onay metni");
+  const confirmation = page.getByLabel(/Onaylamak için/);
   await expect(confirmation).toBeVisible();
   // What the deletion cannot reach is said on the confirmation itself.
   await expect(page.getByRole("listitem").filter({ hasText: "şifreli yedeklerde en çok 90 gün" })).toBeVisible();
@@ -109,7 +109,7 @@ async function confirmDeletion(page: Page) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
-  const submit = page.getByRole("button", { name: "Hesabımı kalıcı olarak sil" });
+  const submit = page.getByRole("button", { name: "Hesabı sil" });
   await expect(submit).toBeDisabled();
   await confirmation.fill("hesabımı sil");
   await expect(submit).toBeDisabled();
@@ -138,7 +138,7 @@ test("deletes with the Sudo mode proof alone, without a Keycloak step", async ({
 
   await gotoDeletePage(page);
   // The confirmation text is unreachable before the intent and Sudo mode.
-  await expect(page.getByLabel("Onay metni")).toHaveCount(0);
+  await expect(page.getByLabel(/Onaylamak için/)).toHaveCount(0);
 
   await confirmDeletion(page);
   await expect(page).toHaveURL(/\/account-deletion$/);
@@ -183,9 +183,9 @@ test("the receipt from prepare never starts a deletion before the typed confirma
   await gotoDeletePage(page);
 
   const prepare = page.waitForResponse((response) => response.url().endsWith("/api/account/deletion/prepare"));
-  await page.getByRole("button", { name: "Hesabımı silmek istiyorum" }).click();
+  await page.getByRole("button", { name: "Devam et" }).click();
   expect((await prepare).status()).toBe(200);
-  await expect(page.getByLabel("Onay metni")).toBeVisible();
+  await expect(page.getByLabel(/Onaylamak için/)).toBeVisible();
 
   // Same site, now holding the receipt: the public status page, and a
   // direct read of its endpoint.
@@ -219,8 +219,8 @@ test("the receipt from prepare never starts a deletion before the typed confirma
     expect(await coreIntakes(inspector, fixture.subject)).toEqual([]);
 
     // The probes left the pending confirmation intact: typing it still deletes.
-    const confirmation = page.getByLabel("Onay metni");
-    const submit = page.getByRole("button", { name: "Hesabımı kalıcı olarak sil" });
+    const confirmation = page.getByLabel(/Onaylamak için/);
+    const submit = page.getByRole("button", { name: "Hesabı sil" });
     await expect(async () => {
       await confirmation.fill("HESABIMI SİL");
       await expect(submit).toBeEnabled({ timeout: 1_000 });
@@ -249,11 +249,11 @@ test("asks for Sudo mode again when core refuses the proof, and changes nothing"
   await confirmDeletion(page);
 
   await expect(page).toHaveURL(/\/delete-account\?deletionError=sudo_rejected$/);
-  await expect(page.getByRole("status")).toContainText("kimlik doğrulaman kabul edilmedi ya da süresi doldu");
-  await expect(page.getByRole("status")).toContainText("Hesabında hiçbir değişiklik yapılmadı");
+  await expect(page.getByRole("status")).toContainText("Kimliğin doğrulanamadı");
+  await expect(page.getByRole("status")).toContainText("hesabında değişiklik yapılmadı");
   // Back at the start: the next attempt goes through Sudo mode before any confirmation.
-  await expect(page.getByRole("button", { name: "Hesabımı silmek istiyorum" })).toBeVisible();
-  await expect(page.getByLabel("Onay metni")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Devam et" })).toBeVisible();
+  await expect(page.getByLabel(/Onaylamak için/)).toHaveCount(0);
 
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
   try {

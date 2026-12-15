@@ -185,7 +185,7 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
       },
       "skyforms:read-all": {
         label: "Bütün formları okuma",
-        description: "Denetim için her formu, yanıtlarını ve iş akışlarını okuma yetkisi; hiçbirini değiştiremezsin. Forms bu yetkiyi şu an uygulamıyor.",
+        description: "Her formu, yanıtlarını ve iş akışlarını okuma yetkisi; değiştiremezsin. Forms bu yetkiyi şu an uygulamıyor.",
       },
       "skyforms:*": {
         label: "Tüm formlarda tam yetki",
@@ -235,8 +235,8 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
         description: "Onay bekleyen gönderimleri onaylayabilir ya da reddedebilirsin.",
       },
       "skynotify:system-mails:read": {
-        label: "Sistem postalarını okuma",
-        description: "Kişilere tek tek giden sistem postalarının içeriğini görebilirsin.",
+        label: "Sistem e-postalarını okuma",
+        description: "Kişilere tek tek giden sistem e-postalarının içeriğini görebilirsin.",
       },
       "skynotify:audit:read": {
         label: "İçerik açılış kaydı",
@@ -259,11 +259,11 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
     roles: {
       "skymail:use": {
         label: "Kendi kulüp adresin",
-        description: "Sana verilmiş kulüp adresine gelen postaları okuyup yanıtlayabilirsin.",
+        description: "Sana verilmiş kulüp adresine gelen e-postaları okuyup yanıtlayabilirsin.",
       },
       "skymail:manage": {
         label: "Ortak kutu ve kulüp adresleri",
-        description: "info@ ve sahipsiz postaları okuyup yanıtlayabilir, atayabilir; üyelere kulüp adresi verebilir ve geri alabilirsin.",
+        description: "info@ ve sahipsiz e-postaları okuyup yanıtlayabilir, atayabilir; üyelere kulüp adresi verebilir ve geri alabilirsin.",
       },
       "skymail:read": {
         label: "Salt okur denetim",
@@ -347,7 +347,7 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
 export const siteRoleCatalog: Readonly<Record<string, PermissionLabel>> = {
   "cms:access": {
     label: "İçerik düzenleme",
-    description: "Bu sitenin CMS editörünü açıp sayfa içeriklerini düzenleyebilirsin; hangi ekip sayfalarını değiştirebileceğin ekip üyeliğine bağlıdır.",
+    description: "Bu sitenin sayfalarını düzenleyebilirsin; hangi ekip sayfalarını değiştirebileceğin ekip üyeliğine bağlı.",
   },
   "client:admin": {
     label: "Site yönetimi",

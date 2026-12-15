@@ -33,7 +33,7 @@ export function InboxNotice({ problem }: { problem: Problem }) {
     // released a new login would not change that, so nothing is offered but the sentence.
     return (
       <Notice icon={BellOff} title={problem.title} tone="info">
-        {problem.detail}
+        {problem.detail || undefined}
       </Notice>
     );
   }
@@ -48,7 +48,7 @@ export function InboxNotice({ problem }: { problem: Problem }) {
       title={problem.title}
       tone={off ? "info" : "warning"}
     >
-      {problem.detail}
+      {problem.detail || undefined}
     </Notice>
   );
 }
@@ -159,7 +159,7 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
       <ListPanel
         emptyIcon={Inbox}
         framed
-        status={items.length === 0 ? { kind: "empty", message: "Henüz bildirimin yok." } : { kind: "ready" }}
+        status={items.length === 0 ? { kind: "empty", message: "Bildirim yok." } : { kind: "ready" }}
       >
         {items.map((item) => {
           const isUnread = item.readAt === null;

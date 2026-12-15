@@ -225,6 +225,7 @@ describe("SkyPass Google Wallet BFF routes", () => {
     routeMocks.revokeGoogle.mockRejectedValue(new CoreSkyPassWalletError("unavailable"));
     const failed = await DELETE(request("DELETE"));
     expect(failed.status).toBe(503);
+    await expect(failed.json()).resolves.toMatchObject({ title: "Pas kaldırılamadı" });
     expect(failed.cookies.get(SESSION_COOKIE)?.value).toBe("rotated-handle");
   });
 });

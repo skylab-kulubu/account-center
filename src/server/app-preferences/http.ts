@@ -31,27 +31,26 @@ const PROBLEM_BASE = "https://my.yildizskylab.com/problems/";
 
 export const appPreferencesDisabledProblem: AccountProblem = {
   type: `${PROBLEM_BASE}app-preferences-disabled`,
-  title: "Uygulama ayarları bu ortamda kapalı",
+  title: "Uygulama ayarları kullanılamıyor",
   status: 503,
-  detail: "Hiçbir şey değişmedi.",
+  detail: "Değişiklik yapılmadı.",
 };
 
-const invalidAppProblem: AccountProblem = {
-  type: `${PROBLEM_BASE}app-preferences-invalid`,
-  title: "İstek okunamadı",
-  status: 400,
-  detail: "Sayfayı yenileyip yeniden dene.",
-};
+const RESET_FAILED_TITLE = "Sıfırlanamadı";
 
-export function toAppPreferencesProblem(error: unknown): AccountProblem {
-  if (!(error instanceof CoreAppPreferencesError)) return toAccountProblem(error);
+function invalidAppProblem(title: string): AccountProblem {
+  return { type: `${PROBLEM_BASE}app-preferences-invalid`, title, status: 400, detail: "Sayfayı yenile." };
+}
+
+export function toAppPreferencesProblem(error: unknown, failedTitle = "Uygulama ayarları yüklenemedi"): AccountProblem {
+  if (!(error instanceof CoreAppPreferencesError)) return toAccountProblem(error, failedTitle);
   switch (error.failure) {
     case "unauthorized":
       return {
         type: `${PROBLEM_BASE}app-preferences-reauthentication`,
         title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Oturumunun core erişimi doğrulanamadı; ayarların değişmedi.",
+        detail: "Oturumunun süresi doldu.",
       };
     case "forbidden":
     case "subject_inactive":
@@ -59,32 +58,32 @@ export function toAppPreferencesProblem(error: unknown): AccountProblem {
         type: `${PROBLEM_BASE}app-preferences-forbidden`,
         title: "Uygulama ayarları bu hesap için kullanılamıyor",
         status: 403,
-        detail: "Ayarların değişmedi.",
+        detail: "Değişiklik yapılmadı.",
       };
     case "rate_limited":
       return {
         type: `${PROBLEM_BASE}app-preferences-rate-limited`,
-        title: "Çok fazla istek",
+        title: "Çok fazla deneme yaptın",
         status: 429,
         detail: "Bir dakika sonra yeniden dene.",
       };
     case "contract":
       return {
         type: `${PROBLEM_BASE}app-preferences-contract`,
-        title: "Uygulama ayarları: beklenmeyen yanıt",
+        title: failedTitle,
         status: 502,
-        detail: "Sayfayı yenileyip yeniden dene.",
+        detail: "Sayfayı yenile.",
       };
     case "off":
     case "rejected":
     case "invalid_input":
-      return { ...invalidAppProblem, title: "Core isteği kabul etmedi" };
+      return invalidAppProblem(failedTitle);
     case "unavailable":
       return {
         type: `${PROBLEM_BASE}app-preferences-core-unavailable`,
-        title: "Uygulama ayarlarına şu anda ulaşılamıyor",
+        title: failedTitle,
         status: 503,
-        detail: "Ayarların değişmedi. Biraz sonra yeniden dene.",
+        detail: "Biraz sonra yeniden dene.",
       };
   }
 }
@@ -123,13 +122,13 @@ export async function resetAppPreferences(request: NextRequest, app: string) {
   const sessionUse: SessionUse = authorization.value;
   const preferences = appPreferencesServiceFor(services);
   if (!preferences) return withRotatedHandle(problemResponse(request, appPreferencesDisabledProblem), sessionUse);
-  if (!isAppPreferenceApp(app)) return withRotatedHandle(problemResponse(request, invalidAppProblem), sessionUse);
+  if (!isAppPreferenceApp(app)) return withRotatedHandle(problemResponse(request, invalidAppProblem(RESET_FAILED_TITLE)), sessionUse);
 
   try {
     await preferences.reset(sessionUse.session, app);
     return withRotatedHandle(noStore(new NextResponse(null, { status: 204 })), sessionUse);
   } catch (error) {
-    const response = problemResponse(request, toAppPreferencesProblem(error));
+    const response = problemResponse(request, toAppPreferencesProblem(error, RESET_FAILED_TITLE));
     // A Keycloak-side 401 ends the local session like every account route; a core 401 only reports it.
     if (response.status === 401 && !(error instanceof CoreAppPreferencesError)) {
       try {

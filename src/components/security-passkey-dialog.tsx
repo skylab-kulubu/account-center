@@ -1,7 +1,7 @@
 "use client";
 
 import { Fingerprint } from "lucide-react";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
+import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { FeedbackAlert, feedbackFor, sharedCopy, useWaitSeconds } from "@/components/security-shared";
@@ -17,13 +17,12 @@ const MAX_LABEL_LENGTH = MAX_CREDENTIAL_LABEL_LENGTH;
 
 export const passkeyCopy = {
   title: "Passkey ekle",
-  description: "Passkey’e bir ad ver; ardından cihazın kilidiyle (parmak izi, yüz tanıma ya da cihaz şifresi) passkey oluşturulur.",
-  labelHint: "Passkey’i listede tanımanı sağlar; örneğin “MacBook” ya da “iPhone”.",
-  unsupported: "Bu tarayıcı passkey eklemeyi desteklemiyor. Güncel bir tarayıcı ya da SKY LAB uygulaması kullan.",
-  cancelled: "Passkey oluşturma tamamlanmadı ya da zaman aşımına uğradı. Yeniden dene.",
-  alreadyOnDevice: "Bu cihazdaki passkey zaten hesabında kayıtlı.",
+  labelHint: "Örneğin “MacBook” ya da “iPhone”.",
+  unsupported: "Bu tarayıcı passkey desteklemiyor; başka bir tarayıcı dene.",
+  cancelled: "Passkey oluşturulmadı. Yeniden dene.",
+  alreadyOnDevice: "Bu cihazın passkey’i zaten ekli.",
   failed: "Passkey oluşturulamadı. Yeniden dene.",
-  duplicate: "Aynı adda bir passkey zaten var. Başka bir ad seç.",
+  duplicate: "Bu adda bir passkey var; başka bir ad seç.",
   added: "Passkey eklendi.",
   waiting: "Passkey bekleniyor",
 } as const;
@@ -221,7 +220,6 @@ export function PasskeyAddDialog({
       <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
         <DialogHeader>
           <DialogTitle>{passkeyCopy.title}</DialogTitle>
-          <DialogDescription>{passkeyCopy.description}</DialogDescription>
         </DialogHeader>
         {!supported ? (
           <DialogBody className="account-dialog__body">

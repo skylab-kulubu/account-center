@@ -20,17 +20,16 @@ import { isObject, responseJson, securityRequest } from "@/lib/security-client";
  */
 export const primaryEmailNudgeCopy = {
   title: "Okul adresin kapanırsa hesabına ulaşamayabilirsin",
+  detail: "Parola sıfırlama birincil adresine gider.",
   makePersonalPrimary: {
-    detail: (address: string) => `Parola sıfırlama birincil adresine gider. ${address} adresini birincil yap.`,
     action: "Kişisel adresi birincil yap",
   },
   addPersonal: {
-    detail: "Parola sıfırlama birincil adresine gider. Kişisel bir adres ekle.",
     action: "Kişisel adres ekle",
   },
   dismiss: "Bir daha gösterme",
   dismissing: "Kaydediliyor",
-  dismissed: "Bu öneri bir daha gösterilmeyecek.",
+  dismissed: "Öneri kapatıldı.",
   dismissFailed: "Öneri kapatılamadı. Biraz sonra yeniden dene.",
 } as const;
 
@@ -105,9 +104,9 @@ export function PrimaryEmailNudgeCard({ nudge, personalEmail, csrfToken, onAct, 
   };
 
   const copy = nudge === "make-personal-primary" ? primaryEmailNudgeCopy.makePersonalPrimary : primaryEmailNudgeCopy.addPersonal;
-  const detail = nudge === "make-personal-primary"
-    ? primaryEmailNudgeCopy.makePersonalPrimary.detail(personalEmail ?? "")
-    : primaryEmailNudgeCopy.addPersonal.detail;
+  const detail = nudge === "make-personal-primary" && personalEmail
+    ? `${primaryEmailNudgeCopy.detail} Kişisel adresin: ${personalEmail}.`
+    : primaryEmailNudgeCopy.detail;
   const icon = nudge === "make-personal-primary" ? <Star aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={16} />;
 
   return (

@@ -66,7 +66,8 @@ function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
  * identity session itself is still valid.
  */
 async function failureResponse(request: NextRequest, services: Services, sessionUse: SessionUse, error: unknown) {
-  const response = problemResponse(request, toClubProfileProblem(error));
+  const failedTitle = request.method === "GET" ? undefined : request.method === "DELETE" ? "Kaldırılamadı" : "Kaydedilemedi";
+  const response = problemResponse(request, toClubProfileProblem(error, failedTitle));
   if (response.status === 401 && !isCoreProfileError(error)) {
     try {
       await services.sessions.revokeSession(sessionUse.session.id);

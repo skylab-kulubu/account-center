@@ -91,7 +91,7 @@ const waiting = (address: string, attemptsLeft: number, secondsLeft = 360, expir
 });
 const codeLimit = {
   status: 429,
-  body: { error: "code_limit", detail: "Şu anda yeni doğrulama kodu istenemiyor: bir saatte en fazla üç kod gönderilir, kısa sürede yapılan hesap değişikliklerinin de bir sınırı var.", retryAfter: 1_800 },
+  body: { error: "code_limit", detail: "Saatte en fazla üç kod gönderilir.", retryAfter: 1_800 },
 };
 
 async function findNotice(text: string | RegExp) {
@@ -173,7 +173,7 @@ describe("EmailManager", () => {
     expect(within(primary).getByRole("radio", { name: /Okul e-postası/ })).toBeChecked();
     expect(within(primary).getByRole("radio", { name: /Kişisel e-posta/ })).not.toBeChecked();
     expect(within(primary).getByRole("radio", { name: /Kişisel e-posta/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Birincil adresi kaydet" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
 
     expect(api.spy).toHaveBeenCalledWith("/api/account/email", { cache: "no-store", credentials: "same-origin" });
     await waitFor(() => expect(api.spy).toHaveBeenCalledWith("/api/account/email/pending", { cache: "no-store", credentials: "same-origin" }));
@@ -192,7 +192,7 @@ describe("EmailManager", () => {
     const primary = screen.getByRole("group", { name: "Birincil e-posta" });
     const schoolOption = within(primary).getByRole("radio", { name: /Okul e-postası/ });
     expect(schoolOption).toBeDisabled();
-    expect(schoolOption).toHaveAccessibleDescription(/YTÜ hesabın bağlanmadan birincil adres yapılamaz/);
+    expect(schoolOption).toHaveAccessibleDescription(/YTÜ hesabın bağlı değil/);
     expect(within(primary).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
     expect(within(primary).getByRole("link", { name: "YTÜ hesabını bağla" })).toHaveAttribute("href", "/identity");
     cleanup();
@@ -202,7 +202,7 @@ describe("EmailManager", () => {
     render(<EmailManager />);
     const onlySchool = await screen.findByRole("group", { name: "Birincil e-posta" });
     expect(within(onlySchool).getAllByRole("radio")).toHaveLength(1);
-    expect(screen.getByText("Henüz kişisel e-posta eklemedin.")).toBeInTheDocument();
+    expect(screen.getByText("Kişisel e-posta yok")).toBeInTheDocument();
     cleanup();
     vi.restoreAllMocks();
 
@@ -219,7 +219,7 @@ describe("EmailManager", () => {
     render(<EmailManager />);
     expect(await screen.findByRole("heading", { level: 2, name: "Kulüp e-postası" })).toBeInTheDocument();
     const club = screen.getByText("ada.lovelace@yildizskylab.com", { selector: "strong" }).closest<HTMLElement>(".settings-row")!;
-    expect(club).toHaveTextContent("Giriş için kullanılabilir; değiştirilemez.");
+    expect(club).toHaveTextContent("Girişte kullanılabilir; değiştirilemez.");
     expect(within(club).queryByRole("button")).not.toBeInTheDocument();
     expect(within(club).queryByRole("link")).not.toBeInTheDocument();
     const primary = screen.getByRole("group", { name: "Birincil e-posta" });
@@ -232,7 +232,7 @@ describe("EmailManager", () => {
     render(<EmailManager />);
     await screen.findByRole("heading", { level: 2, name: "Kişisel e-posta" });
     expect(screen.queryByRole("heading", { level: 2, name: "Kulüp e-postası" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Giriş için kullanılabilir; değiştirilemez.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Girişte kullanılabilir; değiştirilemez.")).not.toBeInTheDocument();
   });
 
   it("never shows the school badge without a school address", async () => {
@@ -241,7 +241,7 @@ describe("EmailManager", () => {
     const school = (await screen.findByText("Kayıtlı değil", { selector: "strong" })).closest<HTMLElement>(".settings-row")!;
     expect(within(school).queryByText("Doğrulandı")).not.toBeInTheDocument();
     expect(within(school).queryByRole("link")).not.toBeInTheDocument();
-    expect(school).toHaveTextContent("YTÜ hesabın bağlı ama okul e-postan henüz gelmedi; bir sonraki YTÜ girişinde gelir.");
+    expect(school).toHaveTextContent("Bir sonraki YTÜ girişinde gelir.");
   });
 
   it("redirects to the login on 401 and shows a retryable card when the addresses cannot be read", async () => {
@@ -253,9 +253,9 @@ describe("EmailManager", () => {
       ],
     });
     render(<EmailManager />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("E-posta adreslerin yüklenemedi");
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-posta adresleri yüklenemedi");
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("E-posta adresleri: beklenmeyen yanıt");
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-posta adresleri yüklenemedi");
     fireEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login?returnTo=%2Femail"));
     expect(api.of("email")).toHaveLength(3);
@@ -318,7 +318,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       for (const address of ["ada.lovelace@std.yildiz.edu.tr", "Ada@YILDIZ.edu.tr"]) {
         const form = await sendCode(address);
-        expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
+        expect(await within(form).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz.");
         expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
       }
       expect(api.of("change")).toHaveLength(0);
@@ -330,7 +330,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       for (const address of ["ada.lovelace@yildizskylab.com", "Ada@Mail.YildizSkyLab.com"]) {
         const form = await sendCode(address);
-        expect(await within(form).findByRole("alert")).toHaveTextContent("Kulüp adresleri kişisel e-posta olamaz.");
+        expect(await within(form).findByRole("alert")).toHaveTextContent("Kulüp adresi kişisel e-posta olamaz.");
         expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
       }
       expect(api.of("change")).toHaveLength(0);
@@ -340,11 +340,11 @@ describe("EmailManager", () => {
     it("puts the SPI's club-domain refusal on the address field", async () => {
       mockApi({
         email: [{ body: payload() }],
-        change: [{ status: 400, body: { error: "email_club_domain", detail: "Kulüp adresleri kişisel e-posta olamaz.", field: "address" } }],
+        change: [{ status: 400, body: { error: "email_club_domain", detail: "Kulüp adresi kişisel e-posta olamaz.", field: "address" } }],
       });
       render(<EmailManager />);
       const form = await sendCode("ada@example.com");
-      expect(await within(form).findByText("Kulüp adresleri kişisel e-posta olamaz.")).toBeInTheDocument();
+      expect(await within(form).findByText("Kulüp adresi kişisel e-posta olamaz.")).toBeInTheDocument();
       expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
       expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
@@ -352,11 +352,11 @@ describe("EmailManager", () => {
     it("puts the SPI's school-domain refusal on the address field", async () => {
       mockApi({
         email: [{ body: payload() }],
-        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.", field: "address" } }],
+        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz.", field: "address" } }],
       });
       render(<EmailManager />);
       const form = await sendCode("ada@example.com");
-      expect(await within(form).findByText("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.")).toBeInTheDocument();
+      expect(await within(form).findByText("Okul adresi kişisel e-posta olamaz.")).toBeInTheDocument();
       expect(within(form).getByLabelText("E-posta adresi")).toHaveAttribute("aria-invalid", "true");
       expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
@@ -403,19 +403,19 @@ describe("EmailManager", () => {
 
       enterCode(form, "111111");
       expect(await within(form).findByText(
-        "Kodu çok kez yanlış girdin; bu kod artık geçersiz. Yeni kod iste.",
+        "Çok fazla yanlış deneme; yeni kod iste.",
       )).toBeInTheDocument();
       expect(input).toBeDisabled();
       expect(within(form).getByRole("button", { name: "Doğrula" })).toBeDisabled();
 
       fireEvent.click(within(form).getByRole("button", { name: "Yeni kod gönder" }));
       await waitFor(() => expect(input).toBeEnabled());
-      expect(await within(form).findByText("Yeni bir kod gönderdik. Önceki kod artık geçersiz.")).toBeInTheDocument();
+      expect(await within(form).findByText("Yeni kod gönderildi; önceki kod geçersiz.")).toBeInTheDocument();
       expect(api.of("change")[1]!.body).toEqual({ address: "new@example.com" });
 
       enterCode(form, "222222");
       expect(await within(form).findByText(
-        "Bu kodun süresi dolmuş ya da kod artık geçerli değil. Yeni kod iste.",
+        "Kod geçersiz; yeni kod iste.",
       )).toBeInTheDocument();
       expect(input).toBeDisabled();
     });
@@ -444,7 +444,7 @@ describe("EmailManager", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(6 * 60_000 + 5_000);
       });
-      expect(await within(form).findByText("Kodun süresi doldu. Yeni kod iste.")).toBeInTheDocument();
+      expect(await within(form).findByText("Kodun süresi doldu; yeni kod iste.")).toBeInTheDocument();
       expect(within(form).getByLabelText("Doğrulama kodu")).toBeDisabled();
       expect(within(form).getByRole("button", { name: "Doğrula" })).toBeDisabled();
       expect(within(form).getByRole("button", { name: "Yeni kod gönder" })).toBeEnabled();
@@ -468,7 +468,7 @@ describe("EmailManager", () => {
 
       fireEvent.click(within(form).getByRole("button", { name: "Yeni kod gönder" }));
       expect(await within(form).findByText(
-        "Şu anda yeni doğrulama kodu istenemiyor: bir saatte en fazla üç kod gönderilir, kısa sürede yapılan hesap değişikliklerinin de bir sınırı var. Yeniden denemek için bekle: 30 dakika.",
+        "Saatte en fazla üç kod gönderilir. Yeniden denemek için bekle: 30 dakika.",
       )).toBeInTheDocument();
       expect(within(form).getByRole("button", { name: "Yeni kod gönder" })).toBeDisabled();
     });
@@ -478,7 +478,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const form = await sendCode("new@example.com");
       expect(await within(form).findByRole("alert")).toHaveTextContent(
-        "Şu anda yeni doğrulama kodu istenemiyor: bir saatte en fazla üç kod gönderilir, kısa sürede yapılan hesap değişikliklerinin de bir sınırı var. Yeniden denemek için bekle: 30 dakika.",
+        "Saatte en fazla üç kod gönderilir. Yeniden denemek için bekle: 30 dakika.",
       );
       expect(within(form).getByRole("button", { name: "Kod gönder" })).toBeDisabled();
     });
@@ -519,7 +519,7 @@ describe("EmailManager", () => {
       const api = mockApi({
         email: [{ body: payload() }],
         pending: [waiting("ada.lovelace@yildiz.edu.tr", 4)],
-        confirm: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.", field: "address" } }],
+        confirm: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz.", field: "address" } }],
       });
       render(<EmailManager />);
       enterCode(await codeForm(), "123456");
@@ -529,7 +529,7 @@ describe("EmailManager", () => {
       const input = within(form).getByLabelText("E-posta adresi");
       expect(input).toHaveValue("ada.lovelace@yildiz.edu.tr");
       expect(input).toHaveAttribute("aria-invalid", "true");
-      expect(within(form).getByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
+      expect(within(form).getByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz.");
       await waitFor(() => expect(input).toHaveFocus());
 
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
@@ -541,7 +541,7 @@ describe("EmailManager", () => {
       const api = mockApi({
         email: [{ body: payload() }],
         pending: [waiting("ada@yildizskylab.com", 4)],
-        confirm: [{ status: 400, body: { error: "email_club_domain", detail: "Kulüp adresleri kişisel e-posta olamaz.", field: "address" } }],
+        confirm: [{ status: 400, body: { error: "email_club_domain", detail: "Kulüp adresi kişisel e-posta olamaz.", field: "address" } }],
       });
       render(<EmailManager />);
       enterCode(await codeForm(), "123456");
@@ -551,9 +551,9 @@ describe("EmailManager", () => {
       const input = within(form).getByLabelText("E-posta adresi");
       expect(input).toHaveValue("ada@yildizskylab.com");
       expect(input).toHaveAttribute("aria-invalid", "true");
-      expect(within(form).getByRole("alert")).toHaveTextContent("Kulüp adresleri kişisel e-posta olamaz.");
+      expect(within(form).getByRole("alert")).toHaveTextContent("Kulüp adresi kişisel e-posta olamaz.");
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Kulüp adresleri kişisel e-posta olamaz.");
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Kulüp adresi kişisel e-posta olamaz.");
       expect(api.of("change")).toHaveLength(0);
     });
 
@@ -562,7 +562,7 @@ describe("EmailManager", () => {
       const api = mockApi({ email: [{ body: payload() }], change: [challenge] });
       render(<EmailManager />);
       const form = await sendCode("new@example.com");
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Kimliğini doğrulamadığın için değişiklik yapılmadı.");
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Kimliğin doğrulanmadığı için değişiklik yapılmadı.");
       expect(api.of("change")).toHaveLength(1);
       expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
@@ -603,23 +603,23 @@ describe("EmailManager", () => {
       expect(api.of("pending")).toHaveLength(1);
 
       fireEvent.click(within(opened).getByRole("button", { name: "Vazgeç" }));
-      const offer = await screen.findByRole("button", { name: "Bekleyen bir kod var — gir" });
+      const offer = await screen.findByRole("button", { name: "Kodu gir" });
       expect(screen.queryByRole("form")).not.toBeInTheDocument();
 
       returnToPage();
       await waitFor(() => expect(api.of("pending")).toHaveLength(2));
       expect(screen.queryByRole("form")).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Bekleyen bir kod var — gir" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Kodu gir" })).toBeInTheDocument();
 
       fireEvent.click(offer);
       const reopened = await codeForm();
       expect(within(reopened).getByText(/new@example\.com adresine 6 haneli bir kod gönderdik/)).toBeInTheDocument();
       expect(api.of("pending")).toHaveLength(3);
-      expect(screen.queryByRole("button", { name: "Bekleyen bir kod var — gir" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Kodu gir" })).not.toBeInTheDocument();
 
       // A different change (asked for elsewhere) is not the one the person closed.
       fireEvent.click(within(reopened).getByRole("button", { name: "Vazgeç" }));
-      await screen.findByRole("button", { name: "Bekleyen bir kod var — gir" });
+      await screen.findByRole("button", { name: "Kodu gir" });
       returnToPage();
       const other = await codeForm();
       expect(within(other).getByText(/other@example\.com adresine 6 haneli bir kod gönderdik/)).toBeInTheDocument();
@@ -645,11 +645,11 @@ describe("EmailManager", () => {
       fireEvent.change(within(addForm).getByLabelText("E-posta adresi"), { target: { value: "new@example.com" } });
       fireEvent.click(within(addForm).getByRole("button", { name: "Kod gönder" }));
       fireEvent.click(within(await codeForm()).getByRole("button", { name: "Vazgeç" }));
-      await screen.findByRole("button", { name: "Bekleyen bir kod var — gir" });
+      await screen.findByRole("button", { name: "Kodu gir" });
       act(() => {
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Bekleyen bir kod var — gir" })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Kodu gir" })).not.toBeInTheDocument());
       expect(screen.queryByRole("form")).not.toBeInTheDocument();
     });
 
@@ -657,7 +657,7 @@ describe("EmailManager", () => {
       mockApi({ email: [{ body: payload(withPersonal) }], pending: [waiting("new@example.com", 4)] });
       render(<EmailManager />);
       const form = await codeForm();
-      expect(within(form).getByText("Kodu girdiğinde ada@example.com yerine bu adres kişisel e-postan olur.")).toBeInTheDocument();
+      expect(within(form).getByText("ada@example.com adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "ada@example.com — Değiştir" })).toBeDisabled();
     });
   });
@@ -676,8 +676,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Değiştir" }));
       const form = await screen.findByRole("form", { name: "Kişisel e-postayı değiştir" });
-      expect(form).toHaveTextContent("Kodu girene kadar ada@example.com kişisel adresin olarak kalır.");
-      expect(form).toHaveTextContent("Birincil adresin de yeni adrese geçer.");
+      expect(form).toHaveTextContent("Birincil adresin de değişir.");
       const input = within(form).getByLabelText("Yeni e-posta adresi");
 
       fireEvent.change(input, { target: { value: "ADA@example.com" } });
@@ -688,12 +687,12 @@ describe("EmailManager", () => {
       fireEvent.change(input, { target: { value: "new@example.com" } });
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
       const code = await codeForm();
-      expect(within(code).getByText("Kodu girdiğinde ada@example.com yerine bu adres kişisel e-postan olur.")).toBeInTheDocument();
+      expect(within(code).getByText("ada@example.com adresinin yerine geçecek. Eski adresinle artık giriş yapamazsın.")).toBeInTheDocument();
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("change")[1]!.body).toEqual({ address: "new@example.com" });
       enterCode(code, "123456");
 
-      await findNotice("new@example.com doğrulandı; kişisel e-postan artık bu adres. ada@example.com ile artık giriş yapamazsın.");
+      await findNotice("new@example.com doğrulandı. ada@example.com ile artık giriş yapamazsın.");
       expect(await screen.findByText("new@example.com", { selector: "strong" })).toBeInTheDocument();
       expect(screen.queryByText("ada@example.com", { selector: "strong" })).not.toBeInTheDocument();
       expect(within(screen.getByRole("group", { name: "Birincil e-posta" })).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
@@ -707,7 +706,7 @@ describe("EmailManager", () => {
         confirm: [done],
       });
       render(<EmailManager />);
-      expect(await screen.findByText("Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.")).toBeInTheDocument();
+      expect(await screen.findByText("Doğrulanmadı. Doğrulamak için adresi yeniden gir.")).toBeInTheDocument();
       fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Değiştir" }));
       const form = await screen.findByRole("form", { name: "Kişisel e-postayı değiştir" });
 
@@ -715,7 +714,7 @@ describe("EmailManager", () => {
       fireEvent.click(within(form).getByRole("button", { name: "Kod gönder" }));
       const code = await codeForm();
       expect(api.of("change")[1]!.body).toEqual({ address: "ada@example.com" });
-      expect(within(code).queryByText(/yerine bu adres kişisel e-postan olur/)).not.toBeInTheDocument();
+      expect(within(code).queryByText(/adresinin yerine geçecek/)).not.toBeInTheDocument();
       enterCode(code, "123456");
 
       await findNotice("ada@example.com doğrulandı.");
@@ -731,23 +730,18 @@ describe("EmailManager", () => {
 
     it("shows it as not yet proven as the personal e-mail instead of saying there is none", async () => {
       mockApi({ email: [{ body: payload(legacy) }] });
-      const { container } = render(<EmailManager />);
+      render(<EmailManager />);
 
       const row = (await screen.findByText("ada@hotmail.com", { selector: "strong" })).closest<HTMLElement>(".settings-row")!;
       expect(row.closest("section")).toHaveTextContent("Kişisel e-posta");
-      expect(within(row).getByText("Kişisel e-posta olarak doğrulanmamış")).toBeInTheDocument();
-      expect(row).toHaveTextContent(
-        "Birincil adresin; kişisel e-posta olarak henüz doğrulanmadı. Bu adrese gelen 6 haneli kodu girersen kişisel e-postan olur ve birincil adresin olarak kalır.",
-      );
+      expect(within(row).getByText("Kodla doğrulanmadı")).toBeInTheDocument();
+      expect(row).toHaveTextContent("Birincil adresin.");
       expect(within(row).getByRole("button", { name: "ada@hotmail.com — Kodla doğrula" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "Başka bir adres ekle" })).toBeEnabled();
-      expect(screen.queryByText("Henüz kişisel e-posta eklemedin.")).not.toBeInTheDocument();
-      expect(container).not.toHaveTextContent("okul ya da kişisel adreslerinden biri değil");
+      expect(screen.queryByText("Kişisel e-posta yok")).not.toBeInTheDocument();
 
       const primary = screen.getByRole("group", { name: "Birincil e-posta" });
-      expect(primary).toHaveTextContent(
-        "Şu anki birincil adresin ada@hotmail.com; kişisel e-posta olarak henüz doğrulanmadı. Yukarıdan kodla doğrularsan birincil adresin olarak kalır. Ya da aşağıdan okul e-postanı seçebilirsin.",
-      );
+      expect(primary).toHaveTextContent("Birincil adresin ada@hotmail.com, doğrulanmadı.");
       expect(within(primary).getAllByRole("radio")).toHaveLength(1);
       expect(within(primary).getByRole("radio", { name: /Okul e-postası/ })).not.toBeChecked();
     });
@@ -757,9 +751,8 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const primary = await screen.findByRole("heading", { level: 2, name: "Birincil e-posta" });
       const section = primary.closest("section")!;
-      expect(section).toHaveTextContent("Şu anki birincil adresin ada@hotmail.com; kişisel e-posta olarak henüz doğrulanmadı. Yukarıdan kodla doğrularsan birincil adresin olarak kalır.");
-      expect(section).not.toHaveTextContent("önce bir kişisel e-posta ekle");
-      expect(section).not.toHaveTextContent("Ya da aşağıdan");
+      expect(section).toHaveTextContent("Birincil adresin ada@hotmail.com, doğrulanmadı.");
+      expect(section).not.toHaveTextContent("Okul ya da kişisel e-postan yok");
     });
 
     it("proves that very address with the code flow: Sudo mode, the code, then it is the personal e-mail and still the primary", async () => {
@@ -771,27 +764,25 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@hotmail.com — Kodla doğrula" }));
       const start = await screen.findByRole("form", { name: "Birincil adresini doğrula" });
-      expect(start).toHaveTextContent(
-        "ada@hotmail.com adresine 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girdiğinde bu adres kişisel e-postan olur ve birincil adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.",
-      );
+      expect(start).toHaveTextContent("ada@hotmail.com");
       expect(within(start).queryByRole("textbox")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "ada@hotmail.com — Kodla doğrula" })).toBeDisabled();
       fireEvent.click(within(start).getByRole("button", { name: "Kod gönder" }));
 
       const form = await codeForm();
       expect(within(form).getByText(/ada@hotmail\.com adresine 6 haneli bir kod gönderdik/)).toBeInTheDocument();
-      expect(within(form).getByText("Kodu girdiğinde bu adres kişisel e-postan olur; birincil adresin olarak kalır.")).toBeInTheDocument();
+      expect(within(form).getByText("Birincil adresin olarak kalır.")).toBeInTheDocument();
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("change")[1]!.body).toEqual({ address: "ada@hotmail.com" });
       enterCode(form, "123456");
 
-      await findNotice("ada@hotmail.com doğrulandı; artık kişisel e-postan ve birincil adresin olarak kalıyor.");
+      await findNotice("ada@hotmail.com doğrulandı.");
       expect(api.of("confirm")[0]!.body).toEqual({ code: "123456" });
       const row = (await screen.findByText("Kodla doğrulandı.")).closest<HTMLElement>(".settings-row")!;
       expect(within(row).getByText("ada@hotmail.com", { selector: "strong" })).toBeInTheDocument();
       expect(within(row).getByText("Doğrulandı")).toBeInTheDocument();
       expect(within(screen.getByRole("group", { name: "Birincil e-posta" })).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
-      expect(screen.queryByText("Kişisel e-posta olarak doğrulanmamış")).not.toBeInTheDocument();
+      expect(screen.queryByText("Kodla doğrulanmadı")).not.toBeInTheDocument();
     });
 
     it("explains a refusal of the address and mails nothing", async () => {
@@ -815,8 +806,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const prove = await screen.findByRole("button", { name: "ada@yildiz.edu.tr — Kodla doğrula" });
       expect(prove).toBeDisabled();
-      expect(prove).toHaveAccessibleDescription("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
-      expect(screen.queryByText(/Bu adrese gelen 6 haneli kodu girersen/)).not.toBeInTheDocument();
+      expect(prove).toHaveAccessibleDescription("Okul adresi kişisel e-posta olamaz.");
       expect(screen.getByRole("button", { name: "Başka bir adres ekle" })).toBeEnabled();
       expect(api.of("change")).toHaveLength(0);
     });
@@ -826,11 +816,10 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const prove = await screen.findByRole("button", { name: "ada@yildizskylab.com — Kodla doğrula" });
       expect(prove).toBeDisabled();
-      expect(prove).toHaveAccessibleDescription("Kulüp adresleri kişisel e-posta olamaz.");
-      expect(screen.queryByText(/Bu adrese gelen 6 haneli kodu girersen/)).not.toBeInTheDocument();
+      expect(prove).toHaveAccessibleDescription("Kulüp adresi kişisel e-posta olamaz.");
       const primary = screen.getByRole("group", { name: "Birincil e-posta" });
-      expect(primary).toHaveTextContent("Şu anki birincil adresin ada@yildizskylab.com; okul ya da kişisel adreslerinden biri değil. Aşağıdan birini seçebilirsin.");
-      expect(primary).not.toHaveTextContent("kodla doğrularsan");
+      expect(primary).toHaveTextContent("Birincil adresin ada@yildizskylab.com.");
+      expect(primary).not.toHaveTextContent("doğrulanmadı");
       expect(api.of("change")).toHaveLength(0);
       cleanup();
       vi.restoreAllMocks();
@@ -838,20 +827,20 @@ describe("EmailManager", () => {
       mockApi({ email: [{ body: payload({ email: "ada@yildizskylab.com", primary: "none", schoolEmail: null, verifiedYtu: false }) }] });
       render(<EmailManager />);
       const section = (await screen.findByRole("heading", { level: 2, name: "Birincil e-posta" })).closest("section")!;
-      expect(section).toHaveTextContent("Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.");
-      expect(section).not.toHaveTextContent("kodla doğrularsan");
+      expect(section).toHaveTextContent("Okul ya da kişisel e-postan yok.");
+      expect(section).not.toHaveTextContent("doğrulanmadı");
     });
 
     it("puts the SPI's school-domain refusal in the proof panel", async () => {
       mockApi({
         email: [{ body: payload(legacy) }],
-        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.", field: "address" } }],
+        change: [{ status: 400, body: { error: "email_school_domain", detail: "Okul adresi kişisel e-posta olamaz.", field: "address" } }],
       });
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@hotmail.com — Kodla doğrula" }));
       const start = await screen.findByRole("form", { name: "Birincil adresini doğrula" });
       fireEvent.click(within(start).getByRole("button", { name: "Kod gönder" }));
-      expect(await within(start).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
+      expect(await within(start).findByRole("alert")).toHaveTextContent("Okul adresi kişisel e-posta olamaz.");
       expect(screen.queryByRole("form", { name: "Doğrulama kodunu gir" })).not.toBeInTheDocument();
     });
 
@@ -859,7 +848,7 @@ describe("EmailManager", () => {
       mockApi({ email: [{ body: payload(legacy) }], pending: [waiting("ada@hotmail.com", 4)] });
       render(<EmailManager />);
       const form = await codeForm();
-      expect(within(form).getByText("Kodu girdiğinde bu adres kişisel e-postan olur; birincil adresin olarak kalır.")).toBeInTheDocument();
+      expect(within(form).getByText("Birincil adresin olarak kalır.")).toBeInTheDocument();
       expect(within(form).getByText("4 deneme hakkın kaldı.")).toBeInTheDocument();
     });
 
@@ -884,18 +873,18 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const group = await screen.findByRole("group", { name: "Birincil e-posta" });
       fireEvent.click(within(group).getByRole("radio", { name: /Kişisel e-posta/ }));
-      const save = screen.getByRole("button", { name: "Birincil adresi kaydet" });
+      const save = screen.getByRole("button", { name: "Kaydet" });
       expect(save).toBeEnabled();
       fireEvent.click(save);
 
-      const notice = await findNotice("Birincil adresin güncellendi. SKY LAB postaları artık ada@example.com adresine gider.");
+      const notice = await findNotice("Birincil adresin artık ada@example.com.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("primary")[1]!.body).toEqual({ which: "personal" });
       // The selector is rebuilt from the re-read addresses, not from the click.
       const refreshed = screen.getByRole("group", { name: "Birincil e-posta" });
       expect(within(refreshed).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
-      expect(screen.getByRole("button", { name: "Birincil adresi kaydet" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
     });
 
     it("never offers a club Personal e-mail kept from before the rule as the primary, unless it already is", async () => {
@@ -906,7 +895,7 @@ describe("EmailManager", () => {
       const group = await screen.findByRole("group", { name: "Birincil e-posta" });
       const option = within(group).getByRole("radio", { name: /Kişisel e-posta/ });
       expect(option).toBeDisabled();
-      expect(option).toHaveAccessibleDescription("Kulüp adresleri birincil e-posta olamaz.");
+      expect(option).toHaveAccessibleDescription("Kulüp adresi birincil olamaz.");
       expect(screen.queryByRole("button", { name: "Kişisel adresi birincil yap" })).not.toBeInTheDocument();
       cleanup();
       vi.restoreAllMocks();
@@ -932,7 +921,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       const group = await screen.findByRole("group", { name: "Birincil e-posta" });
       fireEvent.click(within(group).getByRole("radio", { name: /Okul e-postası/ }));
-      fireEvent.click(screen.getByRole("button", { name: "Birincil adresi kaydet" }));
+      fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
       expect(await screen.findByText(/okul adresi için YTÜ hesabını bağla/, { selector: ".security-feedback span" })).toBeInTheDocument();
       expect(screen.getAllByRole("link", { name: "YTÜ hesabını bağla" }).some((link) => link.getAttribute("href") === "/identity")).toBe(true);
     });
@@ -947,11 +936,10 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Kaldır" }));
       const dialog = await screen.findByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
-      expect(dialog).toHaveTextContent("ada@example.com hesabından kaldırılacak. Bu adresle artık giriş yapamazsın.");
-      expect(dialog).toHaveTextContent("Onayladıktan sonra kimliğini doğrulaman istenir.");
+      expect(dialog).toHaveTextContent("ada@example.com ile artık giriş yapamazsın.");
       fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
 
-      await findNotice("Kişisel e-postan kaldırıldı.");
+      await findNotice("Kişisel e-posta kaldırıldı.");
       expect(api.of("personal")[1]!.init).toMatchObject({ method: "DELETE", headers: { "x-csrf-token": csrfToken } });
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(await screen.findByRole("button", { name: "Kişisel e-posta ekle" })).toBeEnabled();
@@ -972,7 +960,7 @@ describe("EmailManager", () => {
       render(<EmailManager />);
       fireEvent.click(await screen.findByRole("button", { name: "ada@example.com — Kaldır" }));
       const dialog = await screen.findByRole("dialog", { name: "Kişisel e-posta kaldırılsın mı?" });
-      expect(dialog).toHaveTextContent("Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.");
+      expect(dialog).toHaveTextContent("Birincil adresin okul e-postan olacak.");
       // Should the account have changed since the page loaded, the SPI's refusal is shown and nothing is lost.
       fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("kaldırılırsa giriş yapabileceğin bir adres kalmaz");
@@ -985,7 +973,7 @@ describe("EmailManager", () => {
       const remove = await screen.findByRole("button", { name: "ada@example.com — Kaldır" });
       expect(remove).toBeDisabled();
       expect(remove).toHaveAccessibleDescription(
-        "Bu adres birincil adresin ve yerine geçebilecek, YTÜ hesabınla doğrulanmış bir okul e-postan yok; kaldırırsan giriş yapabileceğin bir adres kalmaz. YTÜ hesabını bağlayabilir ya da adresi değiştirebilirsin.",
+        "Birincil adresin bu; yerine geçecek doğrulanmış okul e-postan yok.",
       );
       const personal = screen.getByText("ada@example.com", { selector: "strong" }).closest<HTMLElement>("section")!;
       expect(within(personal).getByRole("link", { name: "YTÜ hesabını bağla" })).toHaveAttribute("href", "/identity");
@@ -1022,12 +1010,12 @@ describe("EmailManager", () => {
       fireEvent.click(within(region).getByRole("button", { name: "Kişisel adresi birincil yap" }));
       const group = screen.getByRole("group", { name: "Birincil e-posta" });
       expect(within(group).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
-      const save = screen.getByRole("button", { name: "Birincil adresi kaydet" });
+      const save = screen.getByRole("button", { name: "Kaydet" });
       await waitFor(() => expect(save).toHaveFocus());
       expect(api.of("primary")).toHaveLength(0);
 
       fireEvent.click(save);
-      const notice = await findNotice("Birincil adresin güncellendi. SKY LAB postaları artık ada@example.com adresine gider.");
+      const notice = await findNotice("Birincil adresin artık ada@example.com.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
       expect(api.of("primary").map((call) => call.body)).toEqual([{ which: "personal" }, { which: "personal" }]);
@@ -1067,7 +1055,7 @@ describe("EmailManager", () => {
       render(<EmailManager intent="make-personal-primary" />);
       const group = await screen.findByRole("group", { name: "Birincil e-posta" });
       expect(within(group).getByRole("radio", { name: /Kişisel e-posta/ })).toBeChecked();
-      await waitFor(() => expect(screen.getByRole("button", { name: "Birincil adresi kaydet" })).toHaveFocus());
+      await waitFor(() => expect(screen.getByRole("button", { name: "Kaydet" })).toHaveFocus());
       expect(replaceState).toHaveBeenCalledWith(null, "", "/email");
     });
 
@@ -1099,7 +1087,7 @@ describe("EmailManager", () => {
   });
 
   describe("SkyNotify delivery warning", () => {
-    const warning = "Bu adrese posta ulaşmıyor.";
+    const warning = "Bu adrese e-posta ulaşmıyor.";
 
     function rowOf(address: string) {
       return screen.getByText(address, { selector: "strong" }).closest<HTMLElement>(".settings-row")!;

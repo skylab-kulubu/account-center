@@ -58,14 +58,14 @@ export type EmailPayload = {
 };
 
 export const emailCopy = {
-  loading: "E-posta adreslerin yükleniyor",
+  loading: "E-posta adresleri yükleniyor",
   loadFailed: {
-    title: "E-posta adreslerin yüklenemedi",
-    detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+    title: "E-posta adresleri yüklenemedi",
+    detail: "Biraz sonra yeniden dene.",
   },
   contract: {
-    title: "E-posta adresleri: beklenmeyen yanıt",
-    detail: "Sayfayı yenileyip yeniden dene.",
+    title: "E-posta adresleri yüklenemedi",
+    detail: "Sayfayı yenile.",
   },
   verified: "Doğrulandı",
   unverified: "Doğrulanmadı",
@@ -73,27 +73,26 @@ export const emailCopy = {
   school: {
     title: "Okul e-postası",
     missing: "Kayıtlı değil",
-    verifiedDetail: "YTÜ Microsoft hesabınla doğrulandı. \"YTÜ ile giriş\" her zaman çalışır.",
-    unverifiedDetail: "YTÜ hesabın bağlı olmadığı için doğrulanmadı ve birincil adres yapılamaz.",
-    missingDetail: "YTÜ hesabını bağladığında okul e-postan buraya gelir.",
-    verifiedMissingDetail: "YTÜ hesabın bağlı ama okul e-postan henüz gelmedi; bir sonraki YTÜ girişinde gelir.",
+    verifiedDetail: "YTÜ hesabından gelir.",
+    unverifiedDetail: "YTÜ hesabın bağlı değil; birincil adres yapılamaz.",
+    missingDetail: "YTÜ hesabın bağlı değil.",
+    verifiedMissingDetail: "Bir sonraki YTÜ girişinde gelir.",
   },
   personal: {
     title: "Kişisel e-posta",
-    empty: "Henüz kişisel e-posta eklemedin.",
-    emptyDetail: "Bir kişisel adres eklersen SKY LAB postalarını oraya yönlendirebilirsin.",
+    empty: "Kişisel e-posta yok",
     verifiedDetail: "Kodla doğrulandı.",
-    unverifiedDetail: "Doğrulanmadı; birincil adres yapılamaz.",
+    unverifiedDetail: "Birincil adres yapılamaz.",
     add: "Kişisel e-posta ekle",
     change: "Değiştir",
     remove: "Kaldır",
-    removeBlocked: "Bu adres birincil adresin ve yerine geçebilecek, YTÜ hesabınla doğrulanmış bir okul e-postan yok; kaldırırsan giriş yapabileceğin bir adres kalmaz. YTÜ hesabını bağlayabilir ya da adresi değiştirebilirsin.",
-    waiting: "Bekleyen bir kod var — gir",
+    removeBlocked: "Birincil adresin bu; yerine geçecek doğrulanmış okul e-postan yok.",
+    waiting: "Kodu gir",
     addAnother: "Başka bir adres ekle",
   },
   club: {
     title: "Kulüp e-postası",
-    detail: "Giriş için kullanılabilir; değiştirilemez.",
+    detail: "Girişte kullanılabilir; değiştirilemez.",
   },
   /**
    * A1c: the primary is an address set before v2 that is neither the school
@@ -101,79 +100,72 @@ export const emailCopy = {
    * e-mail; it stays the primary.
    */
   legacy: {
-    badge: "Kişisel e-posta olarak doğrulanmamış",
-    detail: "Birincil adresin; kişisel e-posta olarak henüz doğrulanmadı. Bu adrese gelen 6 haneli kodu girersen kişisel e-postan olur ve birincil adresin olarak kalır.",
+    badge: "Kodla doğrulanmadı",
+    detail: "Birincil adresin.",
     prove: "Kodla doğrula",
     title: "Birincil adresini doğrula",
-    hint: (address: string) =>
-      `${address} adresine 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girdiğinde bu adres kişisel e-postan olur ve birincil adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.`,
   },
   add: {
     title: "Kişisel e-posta ekle",
     label: "E-posta adresi",
-    hint: "Bu adrese 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Göndermeden önce kimliğini doğrulaman istenir.",
     send: "Kod gönder",
     sending: "Gönderiliyor",
     invalid: emailAddressMessage,
     alreadyYours: "Bu adres zaten hesabında kayıtlı.",
-    taken: "Bu e-posta adresi başka bir hesapta kayıtlı. Başka bir adres dene.",
+    taken: "Bu adres başka bir hesapta kayıtlı; başka bir adres dene.",
     schoolDomain: schoolDomainAddressMessage,
     clubDomain: clubDomainAddressMessage,
   },
   change: {
     title: "Kişisel e-postayı değiştir",
     label: "Yeni e-posta adresi",
-    hint: (current: string) =>
-      `Yeni adrese 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girene kadar ${current} kişisel adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.`,
-    primary: "Birincil adresin de yeni adrese geçer.",
+    primary: "Birincil adresin de değişir.",
   },
   code: {
     title: "Doğrulama kodunu gir",
-    sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik. Kodu kimseyle paylaşma.`,
-    replaces: (current: string) => `Kodu girdiğinde ${current} yerine bu adres kişisel e-postan olur.`,
-    keepsPrimary: "Kodu girdiğinde bu adres kişisel e-postan olur; birincil adresin olarak kalır.",
+    sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik.`,
+    replaces: (current: string) => `${current} adresinin yerine geçecek.`,
+    oldAddressEnds: "Eski adresinle artık giriş yapamazsın.",
+    keepsPrimary: "Birincil adresin olarak kalır.",
     attemptsLeft: (attemptsLeft: number) => `${attemptsLeft} deneme hakkın kaldı.`,
     label: "Doğrulama kodu",
-    hint: "Postadaki 6 rakamı gir; araya giren boşluklar sorun değil.",
+    hint: "Kodu kimseyle paylaşma.",
     remaining: "Kalan süre:",
     confirm: "Doğrula",
     confirming: "Doğrulanıyor",
     resend: "Yeni kod gönder",
-    resent: "Yeni bir kod gönderdik. Önceki kod artık geçersiz.",
+    resent: "Yeni kod gönderildi; önceki kod geçersiz.",
     wrong: (attemptsLeft: number) => `Kod yanlış. ${attemptsLeft} deneme hakkın kaldı.`,
-    wrongUnknown: "Kod yanlış. Postadaki kodu yeniden kontrol et.",
-    exhausted: "Kodu çok kez yanlış girdin; bu kod artık geçersiz. Yeni kod iste.",
-    gone: "Bu kodun süresi dolmuş ya da kod artık geçerli değil. Yeni kod iste.",
-    expired: "Kodun süresi doldu. Yeni kod iste.",
+    wrongUnknown: "Kod yanlış.",
+    exhausted: "Çok fazla yanlış deneme; yeni kod iste.",
+    gone: "Kod geçersiz; yeni kod iste.",
+    expired: "Kodun süresi doldu; yeni kod iste.",
     confirmed: (address: string) => `${address} doğrulandı.`,
     replaced: (address: string, previous: string) =>
-      `${address} doğrulandı; kişisel e-postan artık bu adres. ${previous} ile artık giriş yapamazsın.`,
-    proven: (address: string) => `${address} doğrulandı; artık kişisel e-postan ve birincil adresin olarak kalıyor.`,
+      `${address} doğrulandı. ${previous} ile artık giriş yapamazsın.`,
+    proven: (address: string) => `${address} doğrulandı.`,
   },
   primary: {
     title: "Birincil e-posta",
     none: (email: string | null) => email
-      ? `Şu anki birincil adresin ${email}; okul ya da kişisel adreslerinden biri değil. Aşağıdan birini seçebilirsin.`
-      : "Birincil adresin yok. Aşağıdan birini seçebilirsin.",
-    legacy: (email: string, canChoose: boolean) =>
-      `Şu anki birincil adresin ${email}; kişisel e-posta olarak henüz doğrulanmadı. Yukarıdan kodla doğrularsan birincil adresin olarak kalır.${canChoose ? " Ya da aşağıdan okul e-postanı seçebilirsin." : ""}`,
-    noAddress: "Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.",
-    schoolUnverified: "YTÜ hesabın bağlanmadan birincil adres yapılamaz.",
-    personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.",
-    personalClub: "Kulüp adresleri birincil e-posta olamaz.",
-    save: "Birincil adresi kaydet",
+      ? `Birincil adresin ${email}.`
+      : "Birincil adresin yok.",
+    legacy: (email: string) => `Birincil adresin ${email}, doğrulanmadı.`,
+    noAddress: "Okul ya da kişisel e-postan yok.",
+    schoolUnverified: "YTÜ hesabın bağlı değil.",
+    personalUnverified: "Doğrulanmadı. Doğrulamak için adresi yeniden gir.",
+    personalClub: "Kulüp adresi birincil olamaz.",
+    save: "Kaydet",
     saving: "Kaydediliyor",
-    saved: (address: string) => `Birincil adresin güncellendi. SKY LAB postaları artık ${address} adresine gider.`,
-    sudo: "Kaydetmeden önce kimliğini doğrulaman istenir.",
+    saved: (address: string) => `Birincil adresin artık ${address}.`,
   },
   remove: {
     title: "Kişisel e-posta kaldırılsın mı?",
-    body: (address: string) => `${address} hesabından kaldırılacak. Bu adresle artık giriş yapamazsın.`,
-    primary: "Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.",
-    sudo: "Onayladıktan sonra kimliğini doğrulaman istenir.",
+    body: (address: string) => `${address} ile artık giriş yapamazsın.`,
+    primary: "Birincil adresin okul e-postan olacak.",
     confirm: "Kaldır",
     removing: "Kaldırılıyor",
-    removed: "Kişisel e-postan kaldırıldı.",
+    removed: "Kişisel e-posta kaldırıldı.",
   },
 } as const;
 
@@ -639,7 +631,7 @@ function PersonalEmailFlow({
           {emailCopy.legacy.title}
         </h3>
         <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-        <p id={hintId} className="email-code__lead">{emailCopy.legacy.hint(proving)}</p>
+        <p id={hintId} className="email-code__lead">{proving}</p>
         <div className="security-panel__actions">
           <Button type="button" disabled={pending} onClick={() => onCancel()} size="lg" variant="outline">
             Vazgeç
@@ -656,6 +648,7 @@ function PersonalEmailFlow({
     const inputId = `${baseId}-address`;
     const hintId = `${inputId}-hint`;
     const errorId = `${inputId}-error`;
+    const movesPrimary = Boolean(replacing) && payload.primary === "personal";
     return (
       <form className="security-panel" aria-labelledby={`${baseId}-title`} noValidate onSubmit={submitAddress}>
         <h3 id={`${baseId}-title`} className="security-panel__title">
@@ -679,7 +672,7 @@ function PersonalEmailFlow({
             required
             maxLength={MAX_EMAIL_ADDRESS_LENGTH}
             disabled={sendBlocked}
-            aria-describedby={fieldError ? `${errorId} ${hintId}` : hintId}
+            aria-describedby={[fieldError ? errorId : null, movesPrimary ? hintId : null].filter(Boolean).join(" ") || undefined}
             aria-invalid={fieldError ? true : undefined}
             value={value}
             onChange={(event) => {
@@ -688,11 +681,7 @@ function PersonalEmailFlow({
             }}
           />
           {fieldError ? <small id={errorId} className="security-field-error" role="alert">{fieldError}</small> : null}
-          <small id={hintId}>
-            {replacing
-              ? `${emailCopy.change.hint(replacing)}${payload.primary === "personal" ? ` ${emailCopy.change.primary}` : ""}`
-              : emailCopy.add.hint}
-          </small>
+          {movesPrimary ? <small id={hintId}>{emailCopy.change.primary}</small> : null}
         </div>
         <div className="security-panel__actions">
           <Button type="button" disabled={pending} onClick={() => onCancel()} size="lg" variant="outline">
@@ -730,7 +719,11 @@ function PersonalEmailFlow({
       </h3>
       <p className="email-code__lead">{emailCopy.code.sentTo(change.address)}</p>
       {replacing && !sameAddress(replacing, change.address) ? (
-        <p className="email-code__lead">{emailCopy.code.replaces(replacing)}</p>
+        <p className="email-code__lead">
+          {emailCopy.code.replaces(replacing)}
+          {/* Only a proven address signs in, so only a proven one stops signing in. */}
+          {payload.personalEmailVerified ? ` ${emailCopy.code.oldAddressEnds}` : null}
+        </p>
       ) : null}
       {proving ? <p className="email-code__lead">{emailCopy.code.keepsPrimary}</p> : null}
       {!codeClosed ? (
@@ -930,7 +923,7 @@ function PrimarySelector({
         <span className="settings-row__icon"><Star aria-hidden="true" size={19} /></span>
         <span className="settings-row__copy">
           <strong>{payload.email ?? emailCopy.school.missing}</strong>
-          <small>{legacy ? emailCopy.primary.legacy(legacy, false) : emailCopy.primary.noAddress}</small>
+          <small>{legacy ? emailCopy.primary.legacy(legacy) : emailCopy.primary.noAddress}</small>
         </span>
       </div>
     );
@@ -942,7 +935,7 @@ function PrimarySelector({
         <legend className="sr-only">{emailCopy.primary.title}</legend>
         {current === null ? (
           <p className="email-primary__none">
-            {legacy ? emailCopy.primary.legacy(legacy, true) : emailCopy.primary.none(payload.email)}
+            {legacy ? emailCopy.primary.legacy(legacy) : emailCopy.primary.none(payload.email)}
           </p>
         ) : null}
         {options.map((option) => {
@@ -981,7 +974,6 @@ function PrimarySelector({
       <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
       {refusedSchool ? <div className="email-primary__blocked"><YtuLink /></div> : null}
       <div className="security-panel__actions">
-        <small className="email-primary__sudo">{emailCopy.primary.sudo}</small>
         <Button
           ref={saveButton}
           type="submit"
@@ -1059,7 +1051,6 @@ function RemoveDialog({
               <li>{emailCopy.remove.primary}</li>
             </ul>
           ) : null}
-          <p className="identity-consequences__sudo">{emailCopy.remove.sudo}</p>
           <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
           {noFallback && !payload.verifiedYtu ? <div className="email-primary__blocked"><YtuLink /></div> : null}
         </DialogBody>
@@ -1258,7 +1249,7 @@ export function EmailManager({ intent = null }: {
     setPrimaryRequest(0);
     trigger.current = null;
     focusNotice.current = true;
-    setNotice({ tone: "positive", title: "İşlem tamamlandı", detail });
+    setNotice({ tone: "positive", title: detail, detail: "" });
     await load(true);
   }, [changeFlow, dismiss, load]);
 
@@ -1311,7 +1302,7 @@ export function EmailManager({ intent = null }: {
       {notice ? (
         <div ref={noticeRef} className="action-notice security-notice" data-tone={notice.tone} role="status" tabIndex={-1}>
           <strong>{notice.title}</strong>
-          <span>{notice.detail}</span>
+          {notice.detail ? <span>{notice.detail}</span> : null}
         </div>
       ) : null}
 
@@ -1430,7 +1421,6 @@ export function EmailManager({ intent = null }: {
               <span className="settings-row__icon"><Mail aria-hidden="true" size={19} /></span>
               <span className="settings-row__copy">
                 <strong>{emailCopy.personal.empty}</strong>
-                <small>{emailCopy.personal.emptyDetail}</small>
               </span>
             </div>
             <div className="security-group-actions">

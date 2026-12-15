@@ -22,11 +22,11 @@ export const MAX_EMAIL_CODE_ATTEMPTS = 100;
 export type PrimaryEmailChoice = "school" | "personal";
 
 export const emailAddressMessage = "Geçerli bir e-posta adresi gir.";
-export const emailCodeMessage = "Doğrulama kodu 6 rakamdan oluşur.";
+export const emailCodeMessage = "Kod 6 haneli olmalı.";
 /** The SPI's `email_school_domain`: a YTÜ address may close after graduation, so it is never the personal e-mail. */
-export const schoolDomainAddressMessage = "Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.";
+export const schoolDomainAddressMessage = "Okul adresi kişisel e-posta olamaz.";
 /** The SPI's `email_club_domain`: mail to a club address lands in the club's mailbox, so it is never the personal e-mail. */
-export const clubDomainAddressMessage = "Kulüp adresleri kişisel e-posta olamaz.";
+export const clubDomainAddressMessage = "Kulüp adresi kişisel e-posta olamaz.";
 
 /** The YTÜ domain; it and its subdomains (`std.yildiz.edu.tr`, …) are school addresses. */
 export const SCHOOL_DOMAIN = "yildiz.edu.tr";

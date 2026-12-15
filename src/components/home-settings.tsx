@@ -6,15 +6,14 @@ import { useShellInbox } from "@/components/shell-inbox";
 import { ACCOUNT_CENTER_TITLE, accountSections } from "@/config/account-routes";
 
 /**
- * Ana sayfa's title on a phone, as Meta's Accounts Center opens: the name and one line on what it
- * holds. Wide screens title the page with the person's name (`Overview`), so there it is hidden,
- * or kept for screen readers alone (`onWide="screen-reader"`) where the page has no other title.
+ * Ana sayfa's title on a phone, as Meta's Accounts Center opens. Wide screens title the page with
+ * the person's name (`Overview`), so there it is hidden, or kept for screen readers alone
+ * (`onWide="screen-reader"`) where the page has no other title.
  */
 export function HomeTitle({ onWide = "hidden" }: { onWide?: "hidden" | "screen-reader" }) {
   return (
     <header className="home-title" data-wide={onWide}>
       <h1>{ACCOUNT_CENTER_TITLE}</h1>
-      <p>SKY LAB uygulamalarında kullandığın hesabın ayarları.</p>
     </header>
   );
 }

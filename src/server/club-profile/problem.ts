@@ -36,9 +36,9 @@ const fieldLabels: Readonly<Record<ClubProfileEditableField, string>> = {
 
 export const clubProfileDisabledProblem: ClubProfileProblem = {
   type: `${PROBLEM_BASE}club-profile-disabled`,
-  title: "Kulüp profili bu ortamda kapalı",
+  title: "Kulüp profili kullanılamıyor",
   status: 503,
-  detail: "Bu ortamda core bağlantısı tanımlı değil; SKY numarası, öğrenci kartı ve kulüp bilgileri burada görünmez. Kimlik bilgilerin bundan etkilenmez.",
+  detail: "SKY numarası, öğrenci kartı ve kulüp bilgileri burada görünmez.",
 };
 
 /** A change to a field that follows the YTÜ login; `field` is set when the BFF caught it. */
@@ -47,7 +47,7 @@ function ytuManagedProblem(field?: ClubProfileEditableField): ClubProfileProblem
     type: `${PROBLEM_BASE}club-profile-ytu-managed`,
     title: "Bu bilgi YTÜ hesabından gelir",
     status: 409,
-    detail: "Üniversite, fakülte ve bölüm her YTÜ girişinde YTÜ hesabından güncellenir; buradan değiştirilemez. Kulüp profilin değişmedi.",
+    detail: "Üniversite, fakülte ve bölüm YTÜ hesabından gelir; buradan değiştirilemez.",
     ...(field ? { field } : {}),
   };
 }
@@ -56,7 +56,7 @@ export const pictureTooLargeProblem: ClubProfileProblem = {
   type: `${PROBLEM_BASE}club-profile-picture`,
   title: "Fotoğraf çok büyük",
   status: 413,
-  detail: "En fazla 5 MB boyutunda bir PNG, JPEG ya da WebP seçebilirsin. Profil fotoğrafın değişmedi.",
+  detail: "En fazla 5 MB bir PNG, JPEG ya da WebP seç.",
 };
 
 /** Whether the failure came from the core client, as opposed to the Keycloak session or token path. */
@@ -76,9 +76,9 @@ function validationDetail(error: ClubProfileValidationError) {
   const label = error.field === "body" ? "Alan" : fieldLabels[error.field];
   switch (error.reason) {
     case "invalid_body":
-      return "İstek gövdesi okunamadı. Sayfayı yenileyip yeniden dene.";
+      return "Bilgiler okunamadı. Sayfayı yenile.";
     case "unknown_field":
-      return "Bu sayfadan yalnızca üniversite, fakülte, bölüm ve LinkedIn bağlantısı düzenlenebilir.";
+      return "Buradan yalnız üniversite, fakülte, bölüm ve LinkedIn bağlantısı değişir.";
     case "not_text":
       return `${label} metin olmalı.`;
     case "too_long":
@@ -86,9 +86,9 @@ function validationDetail(error: ClubProfileValidationError) {
         ? `${label} en fazla ${CLUB_PROFILE_LINKEDIN_MAX_LENGTH} karakter olabilir.`
         : `${label} en fazla ${CLUB_PROFILE_TEXT_MAX_LENGTH} karakter olabilir.`;
     case "forbidden_characters":
-      return `${label} görünmez, biçimlendirme ya da kontrol karakteri içeremez.`;
+      return `${label} geçersiz karakter içeriyor.`;
     case "linkedin_url":
-      return "LinkedIn bağlantısı https:// ile başlamalı ve linkedin.com ya da www.linkedin.com adresinde olmalı.";
+      return "LinkedIn bağlantısı https://linkedin.com/ ya da https://www.linkedin.com/ ile başlamalı.";
     case "ytu_managed":
       return ytuManagedProblem().detail;
   }
@@ -103,7 +103,7 @@ function rejectedProblem(status: number): ClubProfileProblem {
       type: `${PROBLEM_BASE}club-profile-picture`,
       title: "Dosya türü desteklenmiyor",
       status: 415,
-      detail: "Core bu dosya türünü kabul etmedi. PNG, JPEG ya da WebP seç. Profil fotoğrafın değişmedi.",
+      detail: "PNG, JPEG ya da WebP seç.",
     };
   }
   if (status === 429) {
@@ -111,23 +111,23 @@ function rejectedProblem(status: number): ClubProfileProblem {
       type: `${PROBLEM_BASE}club-profile-rejected`,
       title: "Çok fazla deneme",
       status: 429,
-      detail: "Kısa bir süre bekleyip yeniden dene. Kulüp profilin değişmedi.",
+      detail: "Biraz bekleyip yeniden dene.",
     };
   }
   return {
     type: `${PROBLEM_BASE}club-profile-rejected`,
-    title: "Core isteği kabul etmedi",
+    title: "Kaydedilemedi",
     status: 400,
-    detail: "Gönderilen bilgi core tarafından kabul edilmedi. Kulüp profilin değişmedi.",
+    detail: "Bilgileri kontrol edip yeniden dene.",
   };
 }
 
-export function toClubProfileProblem(error: unknown): ClubProfileProblem {
+export function toClubProfileProblem(error: unknown, failedTitle = "Kulüp profili yüklenemedi"): ClubProfileProblem {
   if (error instanceof ClubProfileValidationError) {
     if (error.reason === "ytu_managed" && error.field !== "body") return ytuManagedProblem(error.field);
     return {
       type: `${PROBLEM_BASE}club-profile-invalid`,
-      title: "Bilgiler doğrulanamadı",
+      title: "Kaydedilemedi",
       status: 400,
       detail: validationDetail(error),
       ...(error.field === "body" ? {} : { field: error.field }),
@@ -140,54 +140,54 @@ export function toClubProfileProblem(error: unknown): ClubProfileProblem {
         type: `${PROBLEM_BASE}club-profile-picture`,
         title: "Dosya türü desteklenmiyor",
         status: 415,
-        detail: "Yalnızca PNG, JPEG ve WebP kabul edilir; seçtiğin dosyanın içeriği bunlardan biri değil. Profil fotoğrafın değişmedi.",
+        detail: "PNG, JPEG ya da WebP seç.",
       };
     }
     return {
       type: `${PROBLEM_BASE}club-profile-picture`,
       title: "Dosya boş",
       status: 400,
-      detail: "Seçtiğin dosya boş görünüyor. Başka bir fotoğraf seç.",
+      detail: "Başka bir fotoğraf seç.",
     };
   }
   if (error instanceof RequestBodyError) {
     if (error.status === 413) {
       return {
         type: `${PROBLEM_BASE}club-profile-request-too-large`,
-        title: "İstek çok büyük",
+        title: "Kaydedilemedi",
         status: 413,
-        detail: "Gönderilen istek izin verilen boyutu aşıyor. Kulüp profilin değişmedi.",
+        detail: "Gönderilen bilgi çok büyük.",
       };
     }
     return {
       type: `${PROBLEM_BASE}club-profile-invalid`,
-      title: "İstek okunamadı",
+      title: "Kaydedilemedi",
       status: 400,
-      detail: "İstek gövdesi beklenen biçimde değil. Sayfayı yenileyip yeniden dene.",
+      detail: "Sayfayı yenile.",
     };
   }
   if (error instanceof CoreProfileUnavailableError) {
     return {
       type: `${PROBLEM_BASE}club-profile-unavailable`,
-      title: "Kulüp profiline şu anda ulaşılamıyor",
+      title: failedTitle,
       status: 503,
-      detail: "Core hizmeti yanıt vermedi. Kulüp profilin değişmedi; kısa bir süre sonra yeniden deneyebilirsin.",
+      detail: "Biraz sonra yeniden dene.",
     };
   }
   if (error instanceof CoreProfileUnauthorizedError) {
     return {
       type: `${PROBLEM_BASE}club-profile-reauthentication`,
-      title: "Kulüp profili için yeniden giriş yapman gerekiyor",
+      title: "Yeniden giriş yapman gerekiyor",
       status: 401,
-      detail: "Oturumunun core erişimi doğrulanamadı. Yeniden giriş yapmak sorunu genellikle çözer; kulüp profilin değişmedi.",
+      detail: "Oturumunun süresi doldu.",
     };
   }
   if (error instanceof CoreProfileForbiddenError) {
     return {
       type: `${PROBLEM_BASE}club-profile-forbidden`,
-      title: "Kulüp profili işlemine izin verilmedi",
+      title: "Bu işleme izin yok",
       status: 403,
-      detail: "Core bu işlemi reddetti; kulüp profilin değişmedi. Sorun sürerse yönetim ekibiyle iletişime geç.",
+      detail: "Sorun sürerse yönetim ekibine yaz.",
     };
   }
   if (error instanceof CoreProfileNotFoundError) {
@@ -195,25 +195,25 @@ export function toClubProfileProblem(error: unknown): ClubProfileProblem {
       type: `${PROBLEM_BASE}club-profile-missing`,
       title: "Kulüp profili bulunamadı",
       status: 404,
-      detail: "Core'da hesabına bağlı bir kulüp profili yok. Sorun sürerse yönetim ekibiyle iletişime geç.",
+      detail: "Hesabına bağlı bir kulüp profili yok. Yönetim ekibine yaz.",
     };
   }
   if (error instanceof CoreProfileRejectedError) return rejectedProblem(error.status);
   if (error instanceof CoreProfileContractError) {
     return {
       type: `${PROBLEM_BASE}club-profile-contract`,
-      title: "Kulüp profili: beklenmeyen yanıt",
+      title: failedTitle,
       status: 502,
-      detail: "Sayfayı yenileyip yeniden dene.",
+      detail: "Sayfayı yenile.",
     };
   }
   if (error instanceof CoreProfileInvalidInputError) {
     return {
       type: `${PROBLEM_BASE}club-profile-invalid`,
-      title: "Bilgiler doğrulanamadı",
+      title: "Kaydedilemedi",
       status: 400,
-      detail: "Gönderilen bilgi core sözleşmesine uymuyor. Kulüp profilin değişmedi.",
+      detail: "Bilgileri kontrol edip yeniden dene.",
     };
   }
-  return toAccountProblem(error);
+  return toAccountProblem(error, failedTitle);
 }

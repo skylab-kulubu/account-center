@@ -125,7 +125,7 @@ describe("PrimaryEmailNudgeCard", () => {
   it("keeps the nudge and explains a failed dismissal; an ended session goes to the login", async () => {
     const onAuthenticationRequired = vi.fn();
     const spy = vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(json({ error: "unexpected", detail: "Beklenmeyen bir sorun oluştu. Değişiklik yapılmadı." }, 500))
+      .mockResolvedValueOnce(json({ error: "unexpected", detail: "Bir sorun oluştu. Değişiklik yapılmadı." }, 500))
       .mockRejectedValueOnce(new TypeError("offline"))
       .mockResolvedValueOnce(json({ error: "authentication_required" }, 401));
     render(
