@@ -170,6 +170,7 @@ export function AccountDeletionConfirmation({
             <Irreversible />
             <Button
               aria-busy={pending}
+              className="mt-4"
               disabled={pending}
               onClick={() => void start()}
               type="button"
