@@ -11,14 +11,19 @@
   --shell-bar-height: 56px;
   --radius-card: 12px;
   --radius-group: 14px;
-  /* A phone's grouped rows: one step lighter than the dark page, white on the light one */
-  --surface-group: color-mix(in srgb, var(--foreground) 6%, var(--background));
+  /*
+   * A phone's grouped rows sit on the cards' own surface, so every text colour inside keeps the
+   * contrast it has today; the page under them steps down instead: skylcn's darkest surface in
+   * the dark theme (the iOS / Meta dark grouped list), the usual page in the light one.
+   */
+  --surface-group: var(--surface-card);
+  --surface-phone-page: var(--sidebar);
 }
 
 [data-theme="light"] {
   --surface-card: #ffffff;
   --surface-raised: #ffffff;
-  --surface-group: var(--card);
+  --surface-phone-page: var(--background);
 }
 
 /* Each layout's own parts (the other is hidden); see `Overview` and `AccountPageHeader` */
@@ -1181,10 +1186,12 @@ body {
 }
 
 @media (max-width: 768px) {
-  /* Bütün kartlar telefonda grup yüzeyinde: sayfadan bir adım ayrık */
-  :root,
-  [data-theme="light"] {
-    --surface-card: var(--surface-group);
+  /* Telefonda sayfa kartlardan bir adım koyu (koyu temada); kartların yazı karşıtlığı değişmez */
+  html,
+  body,
+  .shell,
+  .shell-bar {
+    background: var(--surface-phone-page);
   }
 
   .home {

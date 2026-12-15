@@ -547,7 +547,10 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
 test("phones open every page from Hesap Merkezi's list and go back with the arrow, the account at the top right", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `${testInfo.project.name}-${testInfo.retry}`);
-  // Güvenlik reads the credential inventory from the realm; the seeded session has none to read
+  // Cihazlar and Güvenlik read the realm in the browser; the seeded session has nothing there to read
+  await page.route("**/api/account/sessions", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { sessions: [], csrfToken: "session-bound-csrf" } })
+    : route.fallback());
   await mockSecurityInventory(page);
   // Let the shell's first refresh rotate the handle before the in-app moves below
   await gotoAuthenticatedPage(page, "/sessions");
