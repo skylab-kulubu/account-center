@@ -11,9 +11,9 @@ import type { LucideIcon } from "lucide-react";
 /**
  * Account Center's pages. Six sections, as in Google Account (Ana sayfa, Kişisel bilgiler,
  * Parola ve güvenlik (named as in Meta's Accounts Center), Veri ve gizlilik, Bildirimler,
- * Uygulamalar); each section has its own page and may hold sub-pages. Sub-pages keep the addresses they always had (`/identity`, `/email`, …), so
- * every existing link, mail and the YTÜ and Sudo mode returns land where they did; only the menu
- * places them under their section.
+ * Uygulamalar); each section has its own page and may hold sub-pages. Sub-pages keep the
+ * addresses they always had (`/identity`, `/email`, …), so every existing link, mail and the YTÜ
+ * and Sudo mode returns land where they did; only the menu places them under their section.
  */
 export type AccountRoutePath =
   | "/"
