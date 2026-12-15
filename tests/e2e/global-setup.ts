@@ -88,6 +88,8 @@ const mutations = [
  */
 const authenticatedPages = [
   "/",
+  "/personal-info",
+  "/privacy",
   "/identity",
   "/email",
   "/security",
