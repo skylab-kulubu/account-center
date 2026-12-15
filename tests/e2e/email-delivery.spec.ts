@@ -6,7 +6,7 @@ import { csrfTokenFor, seedAuthenticatedSession } from "./auth-session";
 /**
  * SkyNotify no longer mails one of the person's addresses (rabbitmq-olaylar 10
  * and 14): the overview shows one line linking to `/email`, where the
- * address's row carries "Bu adrese posta ulaşmıyor.". The first test goes
+ * address's row carries "Bu adrese e-posta ulaşmıyor.". The first test goes
  * through the real BFF: the mock serves SkyNotify's `GET /v1/me/email-delivery`
  * for the session's `aud skynotify` token and, for a `realm-` subject, the
  * realm's sky-account identity the BFF matches the addresses against. The
@@ -18,7 +18,7 @@ import { csrfTokenFor, seedAuthenticatedSession } from "./auth-session";
 const baseUrl = "https://127.0.0.1:3100";
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
 const sessionCookieName = "__Host-sky-account";
-const warning = "Bu adrese posta ulaşmıyor.";
+const warning = "Bu adrese e-posta ulaşmıyor.";
 /** The addresses of `tests/fixtures/sky-account-v1-identity.json`. */
 const schoolEmail = "ada@std.yildiz.edu.tr";
 const personalEmail = "ada-personal@example.invalid";
@@ -66,11 +66,10 @@ test("/email names the address SkyNotify no longer mails, read through the real 
     await page.route("**/api/account/email/pending", (route) => route.fulfill({ json: { pending: null } }));
 
     await page.goto("/email");
-    const personal = page.getByRole("group", { name: personalEmail });
+    const personal = page.getByRole("button", { name: "Kişisel e-posta", exact: true });
     await expect(personal).toBeVisible();
-    await expect(personal).toHaveAccessibleDescription(warning);
+    await expect(personal).toHaveAccessibleDescription(`${personalEmail} ${warning}`);
     await expect(page.getByText(warning)).toHaveCount(1);
-    await expect(page.getByRole("group", { name: schoolEmail })).toHaveCount(0);
     await expectAccessible(page);
 
     // The overview's own read, from the page (the session cookie): only the kind, never SkyNotify's address or date.
@@ -115,14 +114,12 @@ test("the overview's line links to /email, where the address carries the warning
   await page.route("**/api/account/email/pending", (route) => route.fulfill({ json: { pending: null } }));
 
   await page.goto("/");
-  const line = page.getByRole("link", { name: "Bir e-posta adresine posta ulaşmıyor." });
+  const line = page.getByRole("link", { name: "Adreslerinden birine e-posta ulaşmıyor." });
   await expect(line).toBeVisible();
   await expectAccessible(page);
 
   await line.click();
   await expect(page).toHaveURL(`${baseUrl}/email`);
-  const school = page.getByRole("group", { name: schoolEmail });
-  await expect(school).toHaveAccessibleDescription(warning);
+  await expect(page.getByRole("listitem").filter({ hasText: warning })).toContainText(schoolEmail);
   await expect(page.getByText(warning)).toHaveCount(1);
-  await expect(page.getByRole("group", { name: personalEmail })).toHaveCount(0);
 });

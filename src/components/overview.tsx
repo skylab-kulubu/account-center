@@ -1,35 +1,42 @@
-import Link from "next/link";
-import { Check, ChevronRight, CircleAlert } from "lucide-react";
-import { Avatar } from "@skylab-kulubu/skylcn-ui";
+import { Check, Circle, CircleAlert, MonitorSmartphone } from "lucide-react";
+import { Avatar, Badge } from "@skylab-kulubu/skylcn-ui";
 import { HomeEmailDeliveryWarning } from "@/components/email-delivery-warning";
+import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import type { AccountRoutePath } from "@/config/account-routes";
 import type { AccountOverview } from "@/server/keycloak-account/types";
 
 /**
- * Ana sayfa, as in Google Account's home: the person, the e-mail warnings and nudge, a security
- * status card with the next step for anything missing, and calm cards that lead to each section.
+ * Ana sayfa. On wide screens as in Google Account's home: the person, the e-mail warnings and
+ * nudge, the security status with the next step for anything missing, and a group of rows that
+ * lead to each section. On a phone as Meta's Accounts Center opens: the title, the person's card, the
+ * warnings, the sections as one list and the security status. Each layout's own parts carry
+ * `data-wide-only` or `data-phone-only` (account.css hides the other).
  */
 
-/** ok: tamam; advice: öneri (sayılır, düğmesi var); neutral: isteğe bağlı (passkey varken doğrulama uygulaması). */
-type SecurityCheck = { label: string; value: string; ok: boolean; neutral?: boolean; href: AccountRoutePath; action?: string };
+/** ok: tamam; advice: öneri (sayılır, uyarı rengiyle yazılır); neutral: isteğe bağlı (passkey varken doğrulama uygulaması). */
+type SecurityCheck = { label: string; value: string; ok: boolean; neutral?: boolean; href: AccountRoutePath };
 
 function securityChecks(overview: AccountOverview): SecurityCheck[] {
   const { authentication, profile } = overview;
   const personal = profile.attributes.personalEmail;
   return [
-    { label: "Parola", value: authentication.passwordConfigured ? "Tanımlı" : "Yok", ok: authentication.passwordConfigured, href: "/security", action: "Parola belirle" },
-    { label: "Passkey", value: authentication.passkeyCount > 0 ? `${authentication.passkeyCount} cihaz` : "Yok", ok: authentication.passkeyCount > 0, href: "/security", action: "Passkey ekle" },
+    { label: "Parola", value: authentication.passwordConfigured ? "Tanımlı" : "Yok", ok: authentication.passwordConfigured, href: "/security" },
+    { label: "Passkey", value: authentication.passkeyCount > 0 ? `${authentication.passkeyCount} cihaz` : "Yok", ok: authentication.passkeyCount > 0, href: "/security" },
     {
       label: "Doğrulama uygulaması",
       value: authentication.otpConfigured ? "Açık" : authentication.passkeyCount > 0 ? "İsteğe bağlı" : "Yok",
       ok: authentication.otpConfigured || authentication.passkeyCount > 0,
       neutral: !authentication.otpConfigured && authentication.passkeyCount > 0,
       href: "/security",
-      action: "Ekle",
     },
-    { label: "Kişisel e-posta", value: personal ?? "Eklenmedi", ok: personal !== null, href: "/email", action: "Ekle" },
+    { label: "Kişisel e-posta", value: personal ?? "Eklenmedi", ok: personal !== null, href: "/email" },
   ];
+}
+
+function openAdvice(checks: readonly SecurityCheck[]) {
+  return checks.filter(({ ok }) => !ok).length;
 }
 
 function displayName(overview: AccountOverview) {
@@ -42,100 +49,126 @@ function Person({ overview, pictureUrl }: { overview: AccountOverview; pictureUr
   const name = displayName(overview);
   const { email, username, emailVerified } = overview.profile;
   return (
-    <section className="home-person" aria-labelledby="home-person-name">
-      <Avatar className="home-person__avatar" name={name} email={email} src={pictureUrl} size="lg" />
-      <div className="home-person__text">
+    <section className="home-person" aria-labelledby="home-person-name" data-wide-only="">
+      <Avatar className="size-21 text-3xl" name={name} email={email} src={pictureUrl} size="lg" />
+      <div>
         <h1 id="home-person-name">{name}</h1>
         <p>
           {email ?? "Birincil e-posta yok"}
           {username ? <span> · @{username}</span> : null}
         </p>
-        {!emailVerified ? <p className="home-person__warning">E-posta doğrulanmadı</p> : null}
+        {!emailVerified ? <p className="text-warning!">E-posta doğrulanmadı</p> : null}
       </div>
     </section>
+  );
+}
+
+/** The person on a phone, Meta's profile card: photo, name, e-mail and username, leading to Kişisel bilgiler. */
+function ProfileCard({ overview, pictureUrl }: { overview: AccountOverview; pictureUrl: string | null }) {
+  const name = displayName(overview);
+  const { email, username, emailVerified } = overview.profile;
+  return (
+    <div data-phone-only="">
+      <SettingsGroup>
+        <SettingsRow
+          detail={(
+            <>
+              {email ?? "Birincil e-posta yok"}
+              {username ? <>{" "}<span className="block">@{username}</span></> : null}
+              {!emailVerified ? <>{" "}<span className="block text-warning">E-posta doğrulanmadı</span></> : null}
+            </>
+          )}
+          href="/personal-info"
+          icon={<span aria-hidden="true" className="flex py-1"><Avatar email={email} name={name} size="lg" src={pictureUrl} /></span>}
+          title={name}
+        />
+      </SettingsGroup>
+    </div>
   );
 }
 
 function CheckState({ ok, neutral = false }: { ok: boolean; neutral?: boolean }) {
-  if (neutral) return <span className="home-check__state home-check__state--optional" aria-label="İsteğe bağlı" />;
-  return ok
-    ? <Check className="home-check__state" data-ok="" aria-label="Tamam" size={16} />
-    : <CircleAlert className="home-check__state" aria-label="Öneri" size={16} />;
+  const [Icon, label, tone] = neutral
+    ? [Circle, "İsteğe bağlı", "text-subtle-foreground"] as const
+    : ok ? [Check, "Tamam", "text-success"] as const : [CircleAlert, "Öneri", "text-warning"] as const;
+  return (
+    <span aria-label={label} className={tone} role="img">
+      <Icon aria-hidden="true" className="size-5" strokeWidth={1.8} />
+    </span>
+  );
 }
 
-/** The security status, Google Account's Security Checkup in one card. */
-function SecurityStatusCard({ overview, wide = false, children }: { overview: AccountOverview; wide?: boolean; children?: React.ReactNode }) {
+/** The security status, Google Account's Security Checkup in one group. */
+function SecurityStatus({ overview }: { overview: AccountOverview }) {
   const checks = securityChecks(overview);
-  const open = checks.filter(({ ok }) => !ok).length;
+  const open = openAdvice(checks);
   return (
-    <section className={wide ? "card card--wide" : "card"} aria-labelledby="card-security">
-      <div className="card__head">
-        <h2 id="card-security">Güvenlik durumu</h2>
-        <span className="pill" data-tone={open ? "warning" : "positive"}>{open ? `${open} öneri` : "Tamam"}</span>
+    <SettingsGroup
+      // A phone says the count on the section's own row above
+      action={open ? <span data-wide-only=""><Badge tone="warning">{open} öneri</Badge></span> : undefined}
+      className="col-span-full"
+      title="Güvenlik durumu"
+    >
+      {checks.map((check) => (
+        <SettingsRow
+          detail={check.ok ? check.value : <span className="text-warning">{check.value}</span>}
+          href={check.href}
+          icon={<CheckState ok={check.ok} neutral={check.neutral} />}
+          key={check.label}
+          title={check.label}
+        />
+      ))}
+      <SettingsRow href="/sessions" icon={<MonitorSmartphone aria-hidden="true" />} title="Oturum açık cihazlar" />
+    </SettingsGroup>
+  );
+}
+
+/** The wide screen's shortcuts, one group per section; a phone has the list above instead. */
+function Shortcuts({ overview }: { overview: AccountOverview }) {
+  const { profile } = overview;
+  return (
+    <>
+      <div data-wide-only="">
+        <SettingsGroup title="Kişisel bilgiler">
+          <SettingsRow detail={displayName(overview)} href="/identity" title="Ad" />
+          <SettingsRow detail={profile.username ? `@${profile.username}` : "Yok"} href="/identity" title="Kullanıcı adı" />
+          <SettingsRow detail={profile.email ?? "Yok"} href="/email" title="E-posta" />
+        </SettingsGroup>
       </div>
-      <ul className="card__checks">
-        {checks.map((check) => (
-          <li key={check.label}>
-            <CheckState ok={check.ok} neutral={check.neutral} />
-            <span className="card__label">{check.label}</span>
-            <span className="card__value">{check.value}</span>
-            {!check.ok && check.action ? <Link className="button button--small" href={check.href}>{check.action}</Link> : null}
-          </li>
-        ))}
-      </ul>
-      {children ? <div className="card__actions">{children}</div> : null}
-    </section>
+      <div data-wide-only="">
+        <SettingsGroup title="Kulüp profili">
+          <SettingsRow detail={profile.attributes.skyNumber ?? "Yok"} href="/club-profile" title="SKY numarası" />
+          <SettingsRow detail={profile.attributes.department ?? "Yok"} href="/club-profile" title="Bölüm" />
+        </SettingsGroup>
+      </div>
+      <div data-wide-only="">
+        <SettingsGroup title="Veri ve gizlilik">
+          <SettingsRow href="/communication-preferences" title="İletişim tercihleri" />
+          <SettingsRow href="/privacy" title="KVKK metinleri, hesabı silme" />
+        </SettingsGroup>
+      </div>
+      <div data-wide-only="">
+        <SettingsGroup title="Uygulamalar">
+          <SettingsRow href="/permissions" title="Yetkiler" />
+          <SettingsRow href="/app-preferences" title="Uygulama ayarları" />
+        </SettingsGroup>
+      </div>
+    </>
   );
 }
 
 export function Overview({ overview, pictureUrl = null }: { overview: AccountOverview; pictureUrl?: string | null }) {
-  const { profile } = overview;
   return (
     <div className="home">
+      <HomeTitle />
       <Person overview={overview} pictureUrl={pictureUrl} />
+      <ProfileCard overview={overview} pictureUrl={pictureUrl} />
       <HomeEmailDeliveryWarning />
       <HomePrimaryEmailNudge />
-
+      <HomeSettingsList securityAdvice={openAdvice(securityChecks(overview))} />
       <div className="home-grid">
-        <SecurityStatusCard overview={overview} wide>
-          <Link className="button" href="/security">Güvenlik</Link>
-          <Link className="button" href="/sessions">Cihazlar</Link>
-        </SecurityStatusCard>
-
-        <section className="card" aria-labelledby="card-personal">
-          <div className="card__head"><h2 id="card-personal">Kişisel bilgiler</h2></div>
-          <dl className="card__pairs">
-            <div><dt>Ad</dt><dd>{displayName(overview)}</dd></div>
-            <div><dt>Kullanıcı adı</dt><dd>{profile.username ? `@${profile.username}` : "Yok"}</dd></div>
-            <div><dt>E-posta</dt><dd>{profile.email ?? "Yok"}</dd></div>
-          </dl>
-          <div className="card__actions"><Link className="button" href="/personal-info">Kişisel bilgiler</Link></div>
-        </section>
-
-        <section className="card" aria-labelledby="card-club">
-          <div className="card__head"><h2 id="card-club">Kulüp profili</h2></div>
-          <dl className="card__pairs">
-            <div><dt>SKY numarası</dt><dd>{profile.attributes.skyNumber ?? "Yok"}</dd></div>
-            <div><dt>Bölüm</dt><dd>{profile.attributes.department ?? "Yok"}</dd></div>
-          </dl>
-          <div className="card__actions"><Link className="button" href="/club-profile">Kulüp profili</Link></div>
-        </section>
-
-        <section className="card" aria-labelledby="card-privacy">
-          <div className="card__head"><h2 id="card-privacy">Veri ve gizlilik</h2></div>
-          <ul className="card__links">
-            <li><Link href="/communication-preferences">İletişim tercihleri<ChevronRight aria-hidden="true" size={16} /></Link></li>
-            <li><Link href="/privacy">Veri ve gizlilik<ChevronRight aria-hidden="true" size={16} /></Link></li>
-          </ul>
-        </section>
-
-        <section className="card" aria-labelledby="card-apps">
-          <div className="card__head"><h2 id="card-apps">Uygulamalar</h2></div>
-          <ul className="card__links">
-            <li><Link href="/permissions">Yetkiler<ChevronRight aria-hidden="true" size={16} /></Link></li>
-            <li><Link href="/app-preferences">Uygulama ayarları<ChevronRight aria-hidden="true" size={16} /></Link></li>
-          </ul>
-        </section>
+        <SecurityStatus overview={overview} />
+        <Shortcuts overview={overview} />
       </div>
     </div>
   );

@@ -1,11 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountShell, SESSION_REFRESH_INTERVAL_MS } from "@/components/account-shell";
+import { AccountShell, PHONE_LAYOUT_QUERY, SESSION_REFRESH_INTERVAL_MS } from "@/components/account-shell";
 import { LAUNCHER_LABEL, LAUNCHER_MENU_LABEL, ShellBrand } from "@/components/shell-brand";
+import { useShellInbox } from "@/components/shell-inbox";
+
+const currentPath = vi.hoisted(() => ({ pathname: "/security" }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/security",
+  usePathname: () => currentPath.pathname,
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("next/image", () => ({
@@ -34,7 +37,7 @@ describe("AccountShell", () => {
     expect(Array.from(navigation.querySelectorAll("a"), (link) => link.textContent)).toEqual([
       "Ana sayfa",
       "Kişisel bilgiler",
-      "Güvenlik",
+      "Parola ve güvenlik",
       "Veri ve gizlilik",
       "Uygulamalar",
     ]);
@@ -42,13 +45,11 @@ describe("AccountShell", () => {
     expect(nav.getByRole("link", { name: "Kişisel bilgiler" })).toHaveAttribute("href", "/personal-info");
     expect(nav.getByRole("link", { name: "Veri ve gizlilik" })).toHaveAttribute("href", "/privacy");
     expect(nav.getByRole("link", { name: "Uygulamalar" })).toHaveAttribute("href", "/apps");
-    // /security is the Güvenlik section's own page
-    expect(nav.getByRole("link", { name: "Güvenlik" })).toHaveAttribute("aria-current", "page");
-    // Phones get the same sections as tabs under the top bar
-    const tabs = screen.getByRole("navigation", { name: "Hesap bölümleri" });
-    expect(Array.from(tabs.querySelectorAll("a"), (link) => link.textContent)).toEqual(
-      Array.from(navigation.querySelectorAll("a"), (link) => link.textContent),
-    );
+    // /security is the Parola ve güvenlik section's own page
+    expect(nav.getByRole("link", { name: "Parola ve güvenlik" })).toHaveAttribute("aria-current", "page");
+    // Phones have no tabs: the home page lists the sections (Meta's Accounts Center)
+    expect(screen.queryByRole("navigation", { name: "Hesap bölümleri" })).toBeNull();
+    expect(navigation.querySelectorAll("a svg")).toHaveLength(5);
     expect(screen.getByRole("banner")).toHaveTextContent("SKY LAB");
     expect(screen.getByRole("banner")).toHaveTextContent("Hesap");
     expect(screen.getByRole("link", { name: "İçeriğe geç" })).toHaveAttribute("href", "#main-content");
@@ -75,7 +76,7 @@ describe("AccountShell", () => {
     expect(within(screen.getByRole("banner")).getByRole("button", { name: "Hesap: Ada" })).toBeInTheDocument();
   });
 
-  it("leaves the top bar to SkyApp when embedded in its WebView, and keeps the section tabs", () => {
+  it("leaves the top bar to SkyApp when embedded in its WebView, with no tabs under it", () => {
     const { container } = render(
       <AccountShell logoutCsrfToken="csrf-value" embedded account={<button type="button">Hesap: Ada</button>}>
         <p>İçerik</p>
@@ -86,7 +87,7 @@ describe("AccountShell", () => {
     expect(screen.queryByRole("button", { name: "Hesap: Ada" })).toBeNull();
     expect(container.querySelector(".shell")).toHaveAttribute("data-embedded", "skyapp");
     const shell = within(container);
-    expect(shell.getByRole("navigation", { name: "Hesap bölümleri" })).toBeInTheDocument();
+    expect(shell.queryByRole("navigation", { name: "Hesap bölümleri" })).toBeNull();
     expect(container.querySelector('form[action="/api/auth/logout"]')).not.toBeNull();
     expect(shell.getByText("İçerik")).toBeInTheDocument();
   });
@@ -137,6 +138,133 @@ describe("AccountShell", () => {
   });
 });
 
+describe("AccountShell page slide on a phone", () => {
+  let animate: ReturnType<typeof vi.fn>;
+  let media: { phone: boolean; reduce: boolean };
+
+  beforeEach(() => {
+    currentPath.pathname = "/security";
+    media = { phone: true, reduce: false };
+    animate = vi.fn();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === PHONE_LAYOUT_QUERY ? media.phone : query.includes("reduce") ? media.reduce : false,
+    }));
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, writable: true, value: animate });
+  });
+
+  afterEach(() => {
+    cleanup();
+    currentPath.pathname = "/security";
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    delete document.documentElement.dataset.motion;
+    vi.unstubAllGlobals();
+  });
+
+  function shell() {
+    return <AccountShell logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>;
+  }
+
+  function offsets() {
+    return animate.mock.calls.map(([frames]) => (frames as Keyframe[])[0]!.transform);
+  }
+
+  it("slides a deeper page in from the right and the way back from the left, never on the first paint", () => {
+    const { rerender } = render(shell());
+    expect(animate).not.toHaveBeenCalled();
+
+    currentPath.pathname = "/sessions";
+    rerender(shell());
+    currentPath.pathname = "/security";
+    rerender(shell());
+    currentPath.pathname = "/";
+    rerender(shell());
+    currentPath.pathname = "/personal-info";
+    rerender(shell());
+    expect(offsets()).toEqual(["translateX(48px)", "translateX(-48px)", "translateX(-48px)", "translateX(48px)"]);
+    // The content element moves, so the loading state and the page after it slide once
+    expect(animate.mock.contexts.every((element) => element === screen.getByRole("main"))).toBe(true);
+  });
+
+  it("starts the focus at the new page on a phone, also without motion, never on the first paint", () => {
+    media.reduce = true;
+    const { rerender } = render(shell());
+    const main = screen.getByRole("main");
+    expect(main).not.toHaveFocus();
+
+    currentPath.pathname = "/sessions";
+    rerender(shell());
+    expect(main).toHaveFocus();
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus of a field that comes with the new page (autoFocus)", () => {
+    const { rerender } = render(
+      <AccountShell logoutCsrfToken="csrf-value"><a key="/security" href="/email">E-posta</a></AccountShell>,
+    );
+    act(() => screen.getByRole("link", { name: "E-posta" }).focus());
+
+    // The link goes and the field mounts in the same commit as the new address
+    currentPath.pathname = "/email";
+    rerender(<AccountShell logoutCsrfToken="csrf-value"><input key="/email" aria-label="E-posta adresi" autoFocus /></AccountShell>);
+    expect(screen.queryByRole("link", { name: "E-posta" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "E-posta adresi" })).toHaveFocus();
+  });
+
+  it.each(["dialog", "alertdialog"])("leaves the focus in an open %s when the page behind it changes", (role) => {
+    const { rerender } = render(shell());
+    // Dialogs are portaled beside the shell, outside its content
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", role);
+    const field = document.createElement("input");
+    dialog.append(field);
+    document.body.append(dialog);
+    try {
+      act(() => field.focus());
+      currentPath.pathname = "/";
+      rerender(shell());
+      expect(field).toHaveFocus();
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it("leaves the focus alone on wide screens", () => {
+    media.phone = false;
+    const { rerender } = render(shell());
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    try {
+      act(() => outside.focus());
+      currentPath.pathname = "/sessions";
+      rerender(shell());
+      expect(outside).toHaveFocus();
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it("stays still on wide screens and when the reader asks for less motion", () => {
+    media.phone = false;
+    const { rerender } = render(shell());
+    currentPath.pathname = "/sessions";
+    rerender(shell());
+    expect(animate).not.toHaveBeenCalled();
+
+    media.phone = true;
+    media.reduce = true;
+    currentPath.pathname = "/security";
+    rerender(shell());
+    expect(animate).not.toHaveBeenCalled();
+
+    media.reduce = false;
+    document.documentElement.dataset.motion = "reduced";
+    currentPath.pathname = "/sessions";
+    rerender(shell());
+    expect(animate).not.toHaveBeenCalled();
+  });
+});
+
 describe("AccountShell inbox badge", () => {
   beforeEach(() => cleanup());
   afterEach(() => {
@@ -184,6 +312,24 @@ describe("AccountShell inbox badge", () => {
       window.dispatchEvent(new Event("account-center:inbox-seen"));
     });
     expect(within(link).queryByText("4")).toBeNull();
+  });
+
+  it("hands the page whether Bildirimler exists and its unseen count (the phone's home list shows them)", async () => {
+    stub(7);
+    function Reader() {
+      const inbox = useShellInbox();
+      return <p>{`${inbox.enabled}:${inbox.unseen}`}</p>;
+    }
+    const { unmount } = render(<AccountShell logoutCsrfToken="csrf-value"><Reader /></AccountShell>);
+    expect(screen.getByText("false:null")).toBeInTheDocument();
+    unmount();
+
+    render(<AccountShell inboxEnabled logoutCsrfToken="csrf-value"><Reader /></AccountShell>);
+    expect(await screen.findByText("true:7")).toBeInTheDocument();
+    await act(async () => {
+      window.dispatchEvent(new Event("account-center:inbox-seen"));
+    });
+    expect(screen.getByText("true:0")).toBeInTheDocument();
   });
 
   it("reads no counts without SkyNotify, and shows nothing for zero or a body it does not know", async () => {

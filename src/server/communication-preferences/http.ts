@@ -66,7 +66,7 @@ function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
 
 /** A Keycloak-side 401 ends the local session like every account route; a core 401 only reports it. */
 async function failureResponse(request: NextRequest, services: Services, sessionUse: SessionUse, error: unknown) {
-  const response = problemResponse(request, toCommunicationPreferencesProblem(error));
+  const response = problemResponse(request, toCommunicationPreferencesProblem(error, request.method === "GET" ? undefined : "Tercihler kaydedilemedi"));
   if (response.status === 401 && !(error instanceof CoreCommunicationPreferencesError)) {
     try {
       await services.sessions.revokeSession(sessionUse.session.id);

@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, Notice, ToggleRow } from "@skylab-kulubu/skylcn-ui";
+import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useState } from "react";
+import { SettingsGroup, SettingsToggle } from "@/components/settings";
 import { PRIVACY_NOTICE_URL } from "@/lib/communication-preferences";
 import {
   CONSENT_TEXT_URL,
@@ -19,19 +20,19 @@ type Problem = { title: string; detail: string; status: number };
 
 const networkProblem: Problem = {
   title: "Bağlantı kurulamadı",
-  detail: "İsteğin sunucuya ulaşmadı; iznin değişmedi. Yeniden dene.",
+  detail: "İzin değişmedi. Yeniden dene.",
   status: 0,
 };
 
 const fallbackProblem: Problem = {
   title: "İzin kaydedilemedi",
-  detail: "İznin değişmedi. Biraz sonra yeniden dene.",
+  detail: "Biraz sonra yeniden dene.",
   status: 500,
 };
 
 const contractProblem: Problem = {
-  title: "Tanıtım izni: beklenmeyen yanıt",
-  detail: "Sayfayı yenileyip yeniden dene.",
+  title: "İzin kaydedilemedi",
+  detail: "Sayfayı yenile.",
   status: 502,
 };
 
@@ -62,7 +63,6 @@ type SectionProps = {
  * person. It sits on the communication preferences only.
  */
 export function PromotionalConsentSection({ initial, csrfToken, returnTo }: SectionProps) {
-  const headingId = useId();
   const [state, setState] = useState(initial);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -99,20 +99,23 @@ export function PromotionalConsentSection({ initial, csrfToken, returnTo }: Sect
   }
 
   return (
-    <section className="settings-section" aria-labelledby={headingId}>
-      <div className="settings-section__heading">
-        <h2 id={headingId}>{PROMOTIONAL_TITLE}</h2>
-        <p>
-          <a href={CONSENT_TEXT_URL} rel="noopener noreferrer" target="_blank">Açık Rıza Metni</a>
+    <SettingsGroup
+      bare
+      footer={(
+        <>
+          <a href={CONSENT_TEXT_URL} rel="noopener noreferrer" target="_blank">Açık rıza metni</a>
           {" · "}
           <a href={PRIVACY_NOTICE_URL} rel="noopener noreferrer" target="_blank">KVKK aydınlatma metni</a>
-        </p>
-      </div>
-      <div aria-atomic="true" role="status">
+        </>
+      )}
+      title={PROMOTIONAL_TITLE}
+    >
+      <div aria-atomic="true" className="*:mb-3" role="status">
         {feedback?.tone === "success" ? <Notice role={undefined} tone="success">{feedback.message}</Notice> : null}
       </div>
       {feedback?.tone === "danger" ? (
         <Notice
+          className="mb-3"
           action={feedback.problem.status === 401 ? (
             <Button render={<Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`} />} size="sm" variant="link">
               Yeniden giriş yap
@@ -125,9 +128,9 @@ export function PromotionalConsentSection({ initial, csrfToken, returnTo }: Sect
         </Notice>
       ) : null}
       {state === null ? (
-        <Notice tone="warning">Tanıtım izni okunamadı. Sayfayı yenileyip yeniden dene.</Notice>
+        <Notice tone="warning">Tanıtım izni yüklenemedi. Sayfayı yenile.</Notice>
       ) : (
-        <ToggleRow
+        <SettingsToggle
           aria-label={PROMOTIONAL_TEXT}
           checked={state === "active"}
           disabled={pending}
@@ -135,6 +138,6 @@ export function PromotionalConsentSection({ initial, csrfToken, returnTo }: Sect
           title={PROMOTIONAL_TEXT}
         />
       )}
-    </section>
+    </SettingsGroup>
   );
 }

@@ -42,7 +42,7 @@ describe("school-domain rule", () => {
     for (const address of ["ada@example.com", "ada@notyildiz.edu.tr", "ada@yildiz.edu.tr.example.com", "yildiz.edu.tr@example.com", "ada@edu.tr", "ada"]) {
       expect(isSchoolDomainAddress(address)).toBe(false);
     }
-    expect(schoolDomainAddressMessage).toBe("Okul adresi kişisel e-posta olamaz. Başka bir adres yaz.");
+    expect(schoolDomainAddressMessage).toBe("Okul adresi kişisel e-posta olamaz.");
   });
 
   it("knows club addresses and their subdomains, like the SPI's email_club_domain", () => {
@@ -52,7 +52,7 @@ describe("school-domain rule", () => {
     for (const address of ["ada@example.com", "ada@notyildizskylab.com", "ada@yildizskylab.com.example.com", "ada@yildizskylab.com.tr", "yildizskylab.com@example.com", "ada@std.yildiz.edu.tr", "ada"]) {
       expect(isClubDomainAddress(address)).toBe(false);
     }
-    expect(clubDomainAddressMessage).toBe("Kulüp adresleri kişisel e-posta olamaz.");
+    expect(clubDomainAddressMessage).toBe("Kulüp adresi kişisel e-posta olamaz.");
   });
 });
 
@@ -63,7 +63,7 @@ describe("e-mail code rule", () => {
     for (const value of ["12345", "1234567", "12a456", "", "١٢٣٤٥٦", 123456, null]) {
       expect(checkEmailCode(value)).toEqual({ ok: false, reason: "invalid" });
     }
-    expect(emailCodeMessage).toBe("Doğrulama kodu 6 rakamdan oluşur.");
+    expect(emailCodeMessage).toBe("Kod 6 haneli olmalı.");
   });
 
   it("bounds the tries a wrong code reports", () => {

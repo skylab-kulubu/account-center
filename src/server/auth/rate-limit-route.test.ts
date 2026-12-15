@@ -67,9 +67,12 @@ function login(forwardedFor: string, accept?: string) {
   );
 }
 
+/** Sign-ins one address may start in a minute: a crowd behind one NAT address shares it. */
+const LOGIN_BUDGET = 120;
+
 async function drainLoginBudget(forwardedFor: string) {
   const statuses: number[] = [];
-  for (let attempt = 0; attempt < 10; attempt += 1) {
+  for (let attempt = 0; attempt < LOGIN_BUDGET; attempt += 1) {
     statuses.push((await login(forwardedFor)).status);
   }
   return statuses;
@@ -85,7 +88,7 @@ describe("anonymous login rate limiting through the route", () => {
     const visitor = "203.0.113.42, 10.0.1.109";
     const neighbour = "198.51.100.77, 10.0.1.109";
 
-    expect(await drainLoginBudget(visitor)).toEqual(Array<number>(10).fill(303));
+    expect(await drainLoginBudget(visitor)).toEqual(Array<number>(LOGIN_BUDGET).fill(303));
 
     const exhausted = await login(visitor);
     expect(exhausted.status).toBe(429);
@@ -123,7 +126,7 @@ describe("anonymous login rate limiting through the route", () => {
 
   it("shares one global budget across every visitor when no client address is readable", async () => {
     mount("cloudflare");
-    expect(await drainLoginBudget("203.0.113.42, 10.0.1.109")).toEqual(Array<number>(10).fill(303));
+    expect(await drainLoginBudget("203.0.113.42, 10.0.1.109")).toEqual(Array<number>(LOGIN_BUDGET).fill(303));
 
     // Cloudflare is not in front, so both visitors fall into the shared fail-closed bucket.
     expect((await login("198.51.100.77, 10.0.1.109")).status).toBe(429);

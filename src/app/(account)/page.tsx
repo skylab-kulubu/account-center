@@ -1,5 +1,6 @@
 import { AccountDataProblem } from "@/components/account-data-problem";
 import { HomeEmailDeliveryWarning } from "@/components/email-delivery-warning";
+import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
 import { Overview } from "@/components/overview";
 import { accountRoute } from "@/config/account-routes";
@@ -14,12 +15,14 @@ export default async function OverviewPage() {
   // The photo comes from the same core read the account menu makes (shared per render).
   const [data, pictureUrl] = await Promise.all([loadOverview(), loadProfilePictureUrl()]);
   if (!data.ok) {
+    // The sections stay reachable on a phone, where this list is the only menu
     return (
       <div className="page-stack">
-        <h1 className="sr-only">{route.title}</h1>
+        <HomeTitle onWide="screen-reader" />
         <AccountDataProblem problem={data.problem} retryHref="/" />
         <HomeEmailDeliveryWarning />
         <HomePrimaryEmailNudge />
+        <HomeSettingsList />
       </div>
     );
   }

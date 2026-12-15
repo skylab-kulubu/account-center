@@ -12,7 +12,7 @@ const routes = [
   { href: "/identity", heading: "Kimlik" },
   { href: "/email", heading: "E-posta" },
   { href: "/club-profile", heading: "Kulüp profili" },
-  { href: "/security", heading: "Güvenlik" },
+  { href: "/security", heading: "Parola ve güvenlik" },
   { href: "/sessions", heading: "Cihazlar" },
   { href: "/privacy", heading: "Veri ve gizlilik" },
   { href: "/apps", heading: "Uygulamalar" },
@@ -75,8 +75,12 @@ function collectPageErrors(page: Page) {
 async function checkRoute(page: Page, route: MatrixRoute) {
   const refreshResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/auth/session/refresh"),
-  );
-  await page.goto(route.href);
+  { timeout: 30_000 });
+  refreshResponse.catch(() => undefined); // awaited below, unless the page itself is wrong
+  // Another page in the route's place (the 503 scene, when the session could not be checked) never
+  // sends the refresh. Without this, the wait for it used up the whole test and named no cause.
+  const answer = await page.goto(route.href);
+  expect(answer?.status(), `${route.href} ended at ${page.url()}`).toBe(200);
   expect((await refreshResponse).status()).toBe(204);
   await expect(page).toHaveURL(new RegExp(`${route.href === "/" ? "/$" : `${route.href}$`}`));
   await expect(route.heading === null

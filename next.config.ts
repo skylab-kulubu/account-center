@@ -24,8 +24,14 @@ const nextConfig: NextConfig = {
   // server and the CI runner's two cores long enough to push a page that a
   // test is waiting for past its timeout, so their servers keep every route
   // for the length of a run. Only `scripts/start-e2e-server.mjs` sets it.
+  // For the same reason webpack's cache stays in memory there: a minute after
+  // the last compilation webpack writes it to disk in one go, which held the
+  // server for up to ten seconds in the middle of the tests.
   ...(process.env.E2E_KEEP_ROUTES_COMPILED === "1"
-    ? { onDemandEntries: { maxInactiveAge: 60 * 60 * 1000 } }
+    ? {
+        onDemandEntries: { maxInactiveAge: 60 * 60 * 1000 },
+        webpack: (config: { cache: unknown }) => ({ ...config, cache: { type: "memory" } }),
+      }
     : {}),
   allowedDevOrigins: ["127.0.0.1"],
   experimental: {
@@ -60,8 +66,15 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // A configured header here replaces the one a route sets, so the
       // app-association files under /.well-known keep their own short
-      // public caching (and their 404s their own no-store).
-      { source: "/((?!\\.well-known/).*)", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      // public caching (and their 404s their own no-store). The build's
+      // scripts and styles under /_next/static/ are named by their content and
+      // hold nothing personal: Next.js serves them as
+      // `public, max-age=31536000, immutable`, so a returning browser or
+      // WebView loads them from its cache instead of downloading them again.
+      {
+        source: "/((?!\\.well-known/|_next/static/).*)",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
     ];
   },
 };

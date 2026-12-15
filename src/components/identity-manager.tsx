@@ -1,26 +1,16 @@
 "use client";
 
-import {
-  AtSign,
-  GraduationCap,
-  Link2,
-  Lock,
-  Mail,
-  Pencil,
-  UserRound,
-  UserRoundPen,
-} from "lucide-react";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
-import Link from "next/link";
+import { AtSign, GraduationCap, Mail, UserRound } from "lucide-react";
+import { Button, DialogFooter, Field, Input } from "@skylab-kulubu/skylcn-ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { framedStateCard } from "@/components/framed-state";
-import { FeedbackAlert, feedbackFor, loginPath, sharedCopy, useWaitSeconds } from "@/components/security-shared";
+import { FeedbackAlert, feedbackFor, fieldError, loginPath, PageNotice, sharedCopy, useWaitSeconds } from "@/components/security-shared";
 import type { Feedback } from "@/components/security-shared";
-import { SettingsGroup, SettingsRow, StatusBadge } from "@/components/settings";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
-import { ActionProgress, RetryableError } from "@/components/ui-states";
+import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
+import { ActionProgress, LoadingList, RetryableError } from "@/components/ui-states";
 import {
   checkPersonName,
   checkUsername,
@@ -51,124 +41,100 @@ export type IdentityPayload = {
 };
 
 export const identityCopy = {
-  loading: "Kimlik bilgilerin yükleniyor",
+  loading: "Kimlik bilgileri yükleniyor",
   loadFailed: {
     title: "Kimlik bilgileri yüklenemedi",
-    detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+    detail: "Biraz sonra yeniden dene.",
   },
   contract: {
-    title: "Kimlik bilgileri: beklenmeyen yanıt",
-    detail: "Sayfayı yenileyip yeniden dene.",
+    title: "Kimlik bilgileri yüklenemedi",
+    detail: "Sayfayı yenile.",
   },
   name: {
     title: "Ad soyad",
     missing: "Tanımlı değil",
-    locked: "YTÜ hesabından gelir; yönetim ekibi düzeltebilir.",
-    lockedBadge: "YTÜ kaydından",
-    editable: "Adını buradan değiştirebilirsin. YTÜ hesabını bağladığında adın YTÜ kaydından gelir.",
-    edit: "Adı düzenle",
+    locked: "Adın YTÜ hesabından gelir. Yanlışsa yönetim ekibine yaz.",
     formTitle: "Adı düzenle",
-    hint: `Her alan en fazla ${MAX_PERSON_NAME_LENGTH} karakter; görünmez karakterler ve < > & " gibi işaretler kullanılamaz.`,
-    save: "Adı kaydet",
+    hint: `En fazla ${MAX_PERSON_NAME_LENGTH} karakter; < > & " gibi işaretler kullanılamaz.`,
+    save: "Kaydet",
     saving: "Kaydediliyor",
     saved: "Adın güncellendi.",
-    coreDeferred: "Kulüp profilindeki adın daha sonra eşitlenecek.",
-    unchanged: "Adında değişiklik yok.",
-    lockedNow: "Adın artık YTÜ kaydından geliyor; buradan değiştirilemez.",
+    coreDeferred: "Kulüp profilindeki adın daha sonra güncellenecek.",
+    unchanged: "Değişiklik yok.",
+    lockedNow: "Adın artık YTÜ hesabından geliyor; buradan değiştirilemez.",
   },
   username: {
     title: "Kullanıcı adı",
-    change: "Kullanıcı adını değiştir",
     formTitle: "Kullanıcı adını değiştir",
     label: "Yeni kullanıcı adı",
-    hint: "3–30 karakter; yalnız küçük harf (a-z), rakam, nokta ve alt çizgi. Büyük harfler küçültülür.",
+    hint: "3–30 karakter: küçük harf (a-z), rakam, nokta ve alt çizgi.",
     continue: "Devam et",
     same: "Bu zaten kullanıcı adın.",
     taken: "Bu kullanıcı adı kullanılıyor.",
     cooldown: (absolute: string, relative: string) =>
-      `Kullanıcı adını en erken ${absolute} tarihinde yeniden değiştirebilirsin (${relative}).`,
+      `Kullanıcı adını en erken ${absolute} tarihinde değiştirebilirsin (${relative}).`,
     changing: "Değiştiriliyor",
-    changed: (username: string) => `Kullanıcı adın ${username} olarak değiştirildi. Bundan sonra giriş yaparken bu adı kullan.`,
+    changed: (username: string) => `Kullanıcı adın artık ${username}.`,
     confirm: {
       title: "Kullanıcı adın değişsin mi?",
-      lead: (username: string) => `Yeni kullanıcı adın ${username} olacak. Devam etmeden önce şunları bil:`,
+      lead: (username: string) => `Yeni kullanıcı adın: ${username}`,
       consequences: [
-        "Giriş yaparken yeni adını kullanacaksın.",
         "Eski adın boşa çıkar ve başkası alabilir.",
         "Kullanıcı adını 14 günde bir değiştirebilirsin.",
       ],
-      sudo: "Onayladıktan sonra kimliğini doğrulaman istenir.",
-      confirm: "Onayla ve doğrula",
+      confirm: "Değiştir",
     },
   },
   ytu: {
-    title: "YTÜ durumu",
-    verified: "Doğrulanmış YTÜ hesabı",
-    verifiedBadge: "Doğrulandı",
-    verifiedDetail: (schoolEmail: string | null) =>
-      schoolEmail
-        ? `${schoolEmail} adresiyle bağlı. Adın ve okul e-postan YTÜ kaydından gelir.`
-        : "YTÜ Microsoft hesabın bağlı. Adın ve okul e-postan YTÜ kaydından gelir.",
-    unverified: "YTÜ hesabın bağlı değil",
-    unverifiedDetail: "YTÜ Microsoft hesabını bağladığında adın ve okul e-postan YTÜ kaydından gelir ve kilitlenir.",
-    link: "YTÜ hesabımı bağla",
+    title: "YTÜ hesabı",
+    verified: "Bağlı",
+    link: "YTÜ hesabını bağla",
     confirm: {
       title: "YTÜ hesabın bağlansın mı?",
-      lead: "Microsoft ile YTÜ hesabına giriş yapacaksın. Devam etmeden önce şunları bil:",
       consequences: [
-        "Bağlandıktan sonra adın ve okul e-postan YTÜ kaydından gelir ve buradan değiştirilemez.",
-        "Okul e-postan, giriş yaptığın YTÜ Microsoft hesabındaki adres olur.",
-        "Bağlantı kalıcıdır; buradan kaldırılamaz.",
+        "Adın ve okul e-postan YTÜ hesabından gelir; buradan değiştirilemez.",
+        "Okul e-postan, giriş yaptığın YTÜ hesabındaki adres olur.",
+        "Bağlantı kalıcıdır; kaldırılamaz.",
       ],
-      note: "Onayladıktan sonra kimliğini doğrulaman istenir; ardından kısa bir süre için e.yildizskylab.com ve Microsoft sayfalarına gideceksin ve işlem bitince bu sayfaya dönersin.",
-      confirm: "Onayla ve devam et",
-      redirecting: "Yönlendiriliyor",
+      confirm: "Devam et",
+      redirecting: "Microsoft’a yönlendiriliyorsun",
     },
-    unexpectedAnswer: "Yönlendirme adresi alınamadı. Yeniden dene.",
+    unexpectedAnswer: "Yönlendirilemedi. Yeniden dene.",
     notices: {
       linked: {
         tone: "positive",
         title: "YTÜ hesabın bağlandı",
-        detail: "Adın ve okul e-postan artık YTÜ kaydından gelir ve buradan değiştirilemez.",
+        detail: "Adın ve okul e-postan artık YTÜ hesabından gelir.",
         // Only shown when the freshly read identity confirms the link.
         assertsLink: true,
       },
       cancelled: {
         tone: "neutral",
-        title: "Bağlama tamamlanmadı",
-        detail: "Hesabında değişiklik yapılmadı. İstediğinde yeniden deneyebilirsin.",
+        title: "YTÜ hesabı bağlanmadı",
+        detail: "Değişiklik yapılmadı.",
       },
       error: {
         tone: "warning",
         title: "YTÜ hesabı bağlanamadı",
-        detail: "YTÜ girişi tamamlanamadı ya da bu Microsoft hesabı başka bir SKY LAB hesabına bağlı. Yeniden dene; sorun sürerse yönetim ekibine yaz.",
+        detail: "Bu YTÜ hesabı başka bir SKY LAB hesabına bağlı olabilir. Yeniden dene; sorun sürerse yönetim ekibine yaz.",
       },
       unverified: {
         tone: "warning",
         title: "Bağlantı doğrulanamadı",
-        detail: "Microsoft girişi tamamlandı ama hesabında YTÜ bağlantısı görünmüyor. Bu sayfa güncel durumu gösterir; bağlı görünmüyorsa yeniden dene.",
+        detail: "YTÜ hesabın bağlı görünmüyor. Yeniden dene.",
       },
     },
     alreadyLinkedNotice: {
       tone: "neutral",
       title: "YTÜ hesabın zaten bağlı",
-      detail: "Adın ve okul e-postan YTÜ kaydından geliyor; yeniden bağlaman gerekmez.",
+      detail: "",
       assertsLink: true,
     },
   },
   email: {
     title: "E-posta",
-    primary: "Birincil e-posta",
-    primaryDetail: "SKY LAB postaları bu adrese gelir; giriş yaparken de kullanabilirsin.",
-    verified: "Doğrulandı",
     unverified: "Doğrulanmadı",
     missing: "Tanımlı değil",
-    school: "Okul e-postası",
-    schoolDetail: "YTÜ hesabından gelir; buradan değiştirilemez.",
-    schoolMissing: "Kayıtlı değil",
-    schoolBadge: "YTÜ hesabından gelir",
-    manage: "E-posta ayarları",
-    manageDetail: "Kişisel e-posta ekleyebilir ve SKY LAB postalarının gideceği birincil adresi seçebilirsin.",
   },
 } as const;
 
@@ -377,61 +343,57 @@ function NameForm({ payload, onDone, onCancel, onLocked, onCsrfRenewed, onAuthen
     }
   };
 
-  const hintId = `${baseId}-hint`;
+  const titleId = `${baseId}-title`;
   return (
-    <form className="security-panel" aria-labelledby={`${baseId}-title`} noValidate onSubmit={(event) => void submit(event)}>
-      <h3 id={`${baseId}-title`} className="security-panel__title">
-        <UserRoundPen aria-hidden="true" size={16} />
-        {identityCopy.name.formTitle}
-      </h3>
-      <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-      {fields.map((field, index) => {
-        const inputId = `${baseId}-${field}`;
-        const errorId = `${inputId}-error`;
-        const error = fieldErrors[field];
-        return (
-          <div className="sudo-field" key={field}>
-            <label htmlFor={inputId}>{personNameLabels[field]}</label>
-            <input
-              ref={(element) => { inputs.current[field] = element; }}
-              id={inputId}
-              name={field}
-              type="text"
-              autoComplete={field === "firstName" ? "given-name" : "family-name"}
-              autoFocus={index === 0}
-              required
-              maxLength={MAX_PERSON_NAME_LENGTH}
-              disabled={busy}
-              aria-describedby={error ? `${errorId} ${hintId}` : hintId}
-              aria-invalid={error ? true : undefined}
-              value={values[field]}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                setValues((previous) => ({ ...previous, [field]: next }));
-                if (error) setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
-              }}
-            />
-            {error ? <small id={errorId} className="security-field-error" role="alert">{error}</small> : null}
-          </div>
-        );
-      })}
-      <ul id={hintId} className="security-hints">
-        <li>{identityCopy.name.hint}</li>
-      </ul>
-      <div className="security-panel__actions">
-        <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="outline">
-          Vazgeç
-        </Button>
-        <Button
-          type="submit"
-          disabled={busy || values.firstName.trim().length === 0 || values.lastName.trim().length === 0}
-          size="lg"
-          variant="solid"
-        >
-          {pending ? <ActionProgress label={identityCopy.name.saving} /> : identityCopy.name.save}
-        </Button>
-      </div>
-    </form>
+    <TaskDialog
+      description={identityCopy.name.hint}
+      onDismiss={onCancel}
+      pending={pending}
+      title={identityCopy.name.formTitle}
+      titleId={titleId}
+    >
+      <form className={taskFormClass} aria-labelledby={titleId} noValidate onSubmit={(event) => void submit(event)}>
+        <TaskBody>
+          <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+          {fields.map((field, index) => {
+            const error = fieldErrors[field];
+            return (
+              <Field error={fieldError(error)} key={field} label={personNameLabels[field]}>
+                <Input
+                  ref={(element) => { inputs.current[field] = element; }}
+                  name={field}
+                  type="text"
+                  autoComplete={field === "firstName" ? "given-name" : "family-name"}
+                  autoFocus={index === 0}
+                  required
+                  maxLength={MAX_PERSON_NAME_LENGTH}
+                  disabled={busy}
+                  value={values[field]}
+                  onChange={(event) => {
+                    const next = event.currentTarget.value;
+                    setValues((previous) => ({ ...previous, [field]: next }));
+                    if (error) setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+                  }}
+                />
+              </Field>
+            );
+          })}
+        </TaskBody>
+        <DialogFooter>
+          <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
+            Vazgeç
+          </Button>
+          <Button
+            type="submit"
+            disabled={busy || values.firstName.trim().length === 0 || values.lastName.trim().length === 0}
+            size="lg"
+            variant="solid"
+          >
+            {pending ? <ActionProgress label={identityCopy.name.saving} /> : identityCopy.name.save}
+          </Button>
+        </DialogFooter>
+      </form>
+    </TaskDialog>
   );
 }
 
@@ -465,7 +427,7 @@ function UsernameForm({
   const baseId = useId();
   const [value, setValue] = useState("");
   const [candidate, setCandidate] = useState<string | null>(null);
-  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const waitSeconds = useWaitSeconds(feedback);
@@ -478,7 +440,7 @@ function UsernameForm({
     if (!focusInput.current || pending) return;
     focusInput.current = false;
     input.current?.focus();
-  }, [fieldError, pending]);
+  }, [problem, pending]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -486,15 +448,15 @@ function UsernameForm({
     const check = checkUsername(value);
     if (!check.ok) {
       focusInput.current = true;
-      setFieldError(usernameMessage(check.reason));
+      setProblem(usernameMessage(check.reason));
       return;
     }
     if (check.value === payload.username.toLowerCase()) {
       focusInput.current = true;
-      setFieldError(identityCopy.username.same);
+      setProblem(identityCopy.username.same);
       return;
     }
-    setFieldError(null);
+    setProblem(null);
     setFeedback(null);
     setCandidate(check.value);
     onConfirmationChange(true);
@@ -524,7 +486,7 @@ function UsernameForm({
         const code = errorOf(outcome.body);
         if (code === "username_taken" || code === "invalid_username") {
           focusInput.current = true;
-          setFieldError(detailOf(outcome.body, code === "username_taken" ? identityCopy.username.taken : usernameMessage("invalid_characters")));
+          setProblem(detailOf(outcome.body, code === "username_taken" ? identityCopy.username.taken : usernameMessage("invalid_characters")));
           return;
         }
         if (code === "username_cooldown") {
@@ -562,77 +524,72 @@ function UsernameForm({
     onConfirmationChange(false);
   };
 
-  const inputId = `${baseId}-username`;
-  const hintId = `${inputId}-hint`;
-  const errorId = `${inputId}-error`;
+  const titleId = `${baseId}-title`;
   return (
     <>
-      <form className="security-panel" aria-labelledby={`${baseId}-title`} noValidate onSubmit={submit}>
-        <h3 id={`${baseId}-title`} className="security-panel__title">
-          <Pencil aria-hidden="true" size={16} />
-          {identityCopy.username.formTitle}
-        </h3>
-        <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-        <div className="sudo-field">
-          <label htmlFor={inputId}>{identityCopy.username.label}</label>
-          <input
-            ref={input}
-            id={inputId}
-            name="username"
-            type="text"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            autoFocus
-            required
-            maxLength={USERNAME_MAX_LENGTH}
-            disabled={busy}
-            aria-describedby={fieldError ? `${errorId} ${hintId}` : hintId}
-            aria-invalid={fieldError ? true : undefined}
-            value={value}
-            onChange={(event) => {
-              setValue(event.currentTarget.value.toLowerCase());
-              if (fieldError) setFieldError(null);
-            }}
-          />
-          {fieldError ? <small id={errorId} className="security-field-error" role="alert">{fieldError}</small> : null}
-          <small id={hintId}>{identityCopy.username.hint}</small>
-        </div>
-        <div className="security-panel__actions">
-          <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="outline">
-            Vazgeç
-          </Button>
-          <Button type="submit" disabled={busy || value.trim().length === 0} size="lg" variant="solid">
-            {pending ? <ActionProgress label={identityCopy.username.changing} /> : identityCopy.username.continue}
-          </Button>
-        </div>
-      </form>
+      <TaskDialog onDismiss={onCancel} pending={pending} title={identityCopy.username.formTitle} titleId={titleId}>
+        <form className={taskFormClass} aria-labelledby={titleId} noValidate onSubmit={submit}>
+          <TaskBody>
+            <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+            <Field error={fieldError(problem)} description={identityCopy.username.hint} label={identityCopy.username.label}>
+              <Input
+                ref={input}
+                name="username"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+                required
+                maxLength={USERNAME_MAX_LENGTH}
+                disabled={busy}
+                value={value}
+                onChange={(event) => {
+                  setValue(event.currentTarget.value.toLowerCase());
+                  if (problem) setProblem(null);
+                }}
+              />
+            </Field>
+          </TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
+              Vazgeç
+            </Button>
+            <Button type="submit" disabled={busy || value.trim().length === 0} size="lg" variant="solid">
+              {pending ? <ActionProgress label={identityCopy.username.changing} /> : identityCopy.username.continue}
+            </Button>
+          </DialogFooter>
+        </form>
+      </TaskDialog>
       {stage === "confirm" && candidate ? (
-        <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open) dismissConfirmation(); }}>
-          <DialogContent className="security-dialog" finalFocus={input}>
-            <DialogHeader>
-              <DialogTitle>{identityCopy.username.confirm.title}</DialogTitle>
-              <DialogDescription>{identityCopy.username.confirm.lead(candidate)}</DialogDescription>
-            </DialogHeader>
-            <DialogBody className="account-dialog__body">
-              <ul className="security-hints identity-consequences">
-                {identityCopy.username.confirm.consequences.map((consequence) => <li key={consequence}>{consequence}</li>)}
-              </ul>
-              <p className="identity-consequences__sudo">{identityCopy.username.confirm.sudo}</p>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" onClick={dismissConfirmation} variant="outline">
-                Vazgeç
-              </Button>
-              <Button type="button" onClick={() => void change()} variant="solid">
-                {identityCopy.username.confirm.confirm}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <TaskDialog
+          description={identityCopy.username.confirm.lead(candidate)}
+          finalFocus={input}
+          onDismiss={dismissConfirmation}
+          title={identityCopy.username.confirm.title}
+        >
+          <TaskBody><Consequences items={identityCopy.username.confirm.consequences} /></TaskBody>
+          <DialogFooter>
+            <Button type="button" onClick={dismissConfirmation} size="lg" variant="ghost">
+              Vazgeç
+            </Button>
+            <Button type="button" onClick={() => void change()} size="lg" variant="solid">
+              {identityCopy.username.confirm.confirm}
+            </Button>
+          </DialogFooter>
+        </TaskDialog>
       ) : null}
     </>
+  );
+}
+
+/** What a change that cannot be undone brings, in the dialog that asks for it. */
+function Consequences({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
+      {items.map((item) => <li key={item}>{item}</li>)}
+    </ul>
   );
 }
 
@@ -713,29 +670,24 @@ function YtuLinkDialog({
   };
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open && !pending) onDismiss(); }}>
-      <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
-        <DialogHeader>
-          <DialogTitle>{identityCopy.ytu.confirm.title}</DialogTitle>
-          <DialogDescription>{identityCopy.ytu.confirm.lead}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="account-dialog__body">
-          <ul className="security-hints identity-consequences">
-            {identityCopy.ytu.confirm.consequences.map((consequence) => <li key={consequence}>{consequence}</li>)}
-          </ul>
-          <p className="identity-consequences__sudo">{identityCopy.ytu.confirm.note}</p>
-          <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" disabled={pending} onClick={onDismiss} variant="outline">
-            Vazgeç
-          </Button>
-          <Button type="button" disabled={busy} onClick={() => void start()} variant="solid">
-            {pending ? <ActionProgress label={identityCopy.ytu.confirm.redirecting} /> : identityCopy.ytu.confirm.confirm}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <TaskDialog
+      onDismiss={onDismiss}
+      pending={pending}
+      title={identityCopy.ytu.confirm.title}
+    >
+      <TaskBody>
+        <Consequences items={identityCopy.ytu.confirm.consequences} />
+        <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+      </TaskBody>
+      <DialogFooter>
+        <Button type="button" disabled={pending} onClick={onDismiss} size="lg" variant="ghost">
+          Vazgeç
+        </Button>
+        <Button type="button" disabled={busy} onClick={() => void start()} size="lg" variant="solid">
+          {pending ? <ActionProgress label={identityCopy.ytu.confirm.redirecting} /> : identityCopy.ytu.confirm.confirm}
+        </Button>
+      </DialogFooter>
+    </TaskDialog>
   );
 }
 
@@ -766,7 +718,6 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
   const noticeRef = useRef<HTMLDivElement | null>(null);
   const focusNotice = useRef(returnNotice !== null);
   const returnHandled = useRef(false);
-  const rowId = useId();
 
   useEffect(() => {
     if (!returnNotice || returnHandled.current) return;
@@ -849,13 +800,7 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
     await load(true);
   }, [invalidateSudo, load]);
 
-  if (loading && !payload) {
-    return (
-      <section className={`${framedStateCard} session-state`} aria-label={identityCopy.loading}>
-        <ActionProgress label={identityCopy.loading} size={72} />
-      </section>
-    );
-  }
+  if (loading && !payload) return <LoadingList label={identityCopy.loading} />;
 
   if (problem || !payload) {
     return (
@@ -868,171 +813,110 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
     );
   }
 
-  const busy = flow !== null;
   // A notice that states the account is linked is shown only while the server's identity agrees.
   const visibleNotices = notices.filter((notice) => !notice.assertsLink || payload.verifiedYtu);
   const cooldown = payload.usernameChangeAvailableAt ? describeCooldown(new Date(payload.usernameChangeAvailableAt)) : null;
-  const cooldownId = `${rowId}-cooldown`;
-  const emailManageId = `${rowId}-email`;
 
   return (
     <>
       {visibleNotices.length > 0 ? (
-        <div ref={noticeRef} className="identity-notices" role="status" tabIndex={-1}>
+        <div ref={noticeRef} className="flex flex-col gap-3" role="status" tabIndex={-1}>
           {visibleNotices.map((notice) => (
-            <div key={notice.detail} className="action-notice security-notice" data-tone={notice.tone}>
-              <strong>{notice.title}</strong>
-              <span>{notice.detail}</span>
-            </div>
+            <PageNotice key={`${notice.title}|${notice.detail}`} role={null} tone={notice.tone} title={notice.title} detail={notice.detail} />
           ))}
         </div>
       ) : null}
 
-      <SettingsGroup title={identityCopy.name.title}>
-        <div className="settings-row" data-has-trailing="">
-          <span className="settings-row__icon"><UserRound aria-hidden="true" size={19} /></span>
-          <span className="settings-row__copy">
-            <strong>{fullName(payload) ?? identityCopy.name.missing}</strong>
-            <small>{payload.nameLocked ? identityCopy.name.locked : identityCopy.name.editable}</small>
-          </span>
-          <div className="settings-row__trailing security-row-actions">
-            {payload.nameLocked ? (
-              <StatusBadge tone="positive">
-                <Lock aria-hidden="true" size={12} className="identity-lock" />
-                {identityCopy.name.lockedBadge}
-              </StatusBadge>
-            ) : (
-              <button
-                className="security-action"
-                type="button"
-                disabled={busy}
-                onClick={(event) => openFlow({ kind: "name" }, event.currentTarget)}
-              >
-                <Pencil aria-hidden="true" size={15} />
-                {identityCopy.name.edit}
-              </button>
-            )}
-          </div>
-        </div>
-        {flow?.kind === "name" && !payload.nameLocked ? (
-          <NameForm
-            payload={payload}
-            onDone={(message, coreSync) => void finishFlow([
-              { tone: "positive", title: "İşlem tamamlandı", detail: message },
-              ...(coreSync === "failed"
-                ? [{ tone: "warning" as const, title: "Kulüp profili henüz eşitlenmedi", detail: identityCopy.name.coreDeferred }]
-                : []),
-            ])}
-            onCancel={closeFlow}
-            onLocked={(detail) => void finishFlow([{ tone: "warning", title: "Ad değiştirilemedi", detail }])}
-            onCsrfRenewed={csrfRenewed}
-            onAuthenticationRequired={onAuthenticationRequired}
-          />
-        ) : null}
-      </SettingsGroup>
-
-      <SettingsGroup title={identityCopy.username.title}>
-        <div className="settings-row" data-has-trailing="">
-          <span className="settings-row__icon"><AtSign aria-hidden="true" size={19} /></span>
-          <span className="settings-row__copy">
-            <strong>{payload.username}</strong>
-            {cooldown ? (
-              <small id={cooldownId}>{identityCopy.username.cooldown(cooldown.absolute, cooldown.relative)}</small>
-            ) : null}
-          </span>
-          <div className="settings-row__trailing security-row-actions">
-            <button
-              className="security-action"
-              type="button"
-              disabled={busy || cooldown !== null}
-              aria-describedby={cooldown ? cooldownId : undefined}
-              onClick={(event) => openFlow({ kind: "username", stage: "form" }, event.currentTarget)}
-            >
-              <Pencil aria-hidden="true" size={15} />
-              {identityCopy.username.change}
-            </button>
-          </div>
-        </div>
-        {flow?.kind === "username" ? (
-          <UsernameForm
-            payload={payload}
-            stage={flow.stage}
-            onConfirmationChange={(open) => setFlow({ kind: "username", stage: open ? "confirm" : "form" })}
-            ensureSudo={ensureSudo}
-            onDone={(username) => void finishFlow([
-              { tone: "positive", title: "İşlem tamamlandı", detail: identityCopy.username.changed(username) },
-            ])}
-            onCancel={closeFlow}
-            onCsrfRenewed={csrfRenewed}
-            onAuthenticationRequired={onAuthenticationRequired}
-          />
-        ) : null}
-      </SettingsGroup>
-
-      <SettingsGroup title={identityCopy.ytu.title}>
-        <div className="settings-row" data-has-trailing="">
-          <span className="settings-row__icon"><GraduationCap aria-hidden="true" size={19} /></span>
-          <span className="settings-row__copy">
-            <strong>{payload.verifiedYtu ? identityCopy.ytu.verified : identityCopy.ytu.unverified}</strong>
-            <small>
-              {payload.verifiedYtu ? identityCopy.ytu.verifiedDetail(payload.schoolEmail) : identityCopy.ytu.unverifiedDetail}
-            </small>
-          </span>
-          <div className="settings-row__trailing security-row-actions">
-            {payload.verifiedYtu ? (
-              <StatusBadge tone="positive">{identityCopy.ytu.verifiedBadge}</StatusBadge>
-            ) : (
-              <button
-                className="security-action"
-                type="button"
-                disabled={busy}
-                onClick={(event) => openFlow({ kind: "ytu-link" }, event.currentTarget)}
-              >
-                <Link2 aria-hidden="true" size={15} />
-                {identityCopy.ytu.link}
-              </button>
-            )}
-          </div>
-        </div>
-        {flow?.kind === "ytu-link" && !payload.verifiedYtu ? (
-          <YtuLinkDialog
-            payload={payload}
-            keycloakOrigin={keycloakOrigin}
-            ensureSudo={ensureSudo}
-            onDismiss={closeFlow}
-            onAlreadyLinked={() => void finishFlow([identityCopy.ytu.alreadyLinkedNotice])}
-            onCsrfRenewed={csrfRenewed}
-            onAuthenticationRequired={onAuthenticationRequired}
-          />
-        ) : null}
-      </SettingsGroup>
-
-      <SettingsGroup title={identityCopy.email.title}>
+      <SettingsGroup footer={payload.nameLocked ? identityCopy.name.locked : undefined}>
         <SettingsRow
-          icon={<Mail aria-hidden="true" size={19} />}
-          title={identityCopy.email.primary}
-          description={`${payload.email ?? identityCopy.email.missing} · ${identityCopy.email.primaryDetail}`}
-          trailing={
-            <StatusBadge tone={payload.emailVerified ? "positive" : "warning"}>
-              {payload.emailVerified ? identityCopy.email.verified : identityCopy.email.unverified}
-            </StatusBadge>
-          }
+          detail={fullName(payload) ?? identityCopy.name.missing}
+          icon={<UserRound aria-hidden="true" />}
+          onPress={payload.nameLocked ? undefined : (event) => openFlow({ kind: "name" }, event.currentTarget)}
+          title={identityCopy.name.title}
         />
         <SettingsRow
-          icon={<AtSign aria-hidden="true" size={19} />}
-          title={identityCopy.email.school}
-          description={`${payload.schoolEmail ?? identityCopy.email.schoolMissing} · ${identityCopy.email.schoolDetail}`}
-          trailing={<StatusBadge>{identityCopy.email.schoolBadge}</StatusBadge>}
+          detail={(
+            <>
+              {payload.username}
+              {cooldown ? <>{" "}<span className="mt-1 block">{identityCopy.username.cooldown(cooldown.absolute, cooldown.relative)}</span></> : null}
+            </>
+          )}
+          icon={<AtSign aria-hidden="true" />}
+          onPress={cooldown ? undefined : (event) => openFlow({ kind: "username", stage: "form" }, event.currentTarget)}
+          title={identityCopy.username.title}
         />
-        <div className="security-group-actions">
-          <Link className="security-action email-link-action" href="/email" aria-describedby={emailManageId}>
-            <Mail aria-hidden="true" size={15} />
-            {identityCopy.email.manage}
-          </Link>
-          <small id={emailManageId} className="security-group-actions__hint">{identityCopy.email.manageDetail}</small>
-        </div>
       </SettingsGroup>
 
+      <SettingsGroup>
+        {payload.verifiedYtu ? (
+          <SettingsRow
+            detail={[identityCopy.ytu.verified, payload.schoolEmail].filter(Boolean).join(" · ")}
+            icon={<GraduationCap aria-hidden="true" />}
+            title={identityCopy.ytu.title}
+          />
+        ) : (
+          <SettingsRow
+            icon={<GraduationCap aria-hidden="true" />}
+            onPress={(event) => openFlow({ kind: "ytu-link" }, event.currentTarget)}
+            title={identityCopy.ytu.link}
+            tone="action"
+          />
+        )}
+        <SettingsRow
+          detail={(
+            <>
+              {payload.email ?? identityCopy.email.missing}
+              {payload.email && !payload.emailVerified
+                ? <> · <span className="text-warning">{identityCopy.email.unverified}</span></>
+                : null}
+            </>
+          )}
+          href="/email"
+          icon={<Mail aria-hidden="true" />}
+          title={identityCopy.email.title}
+        />
+      </SettingsGroup>
+
+      {flow?.kind === "name" && !payload.nameLocked ? (
+        <NameForm
+          payload={payload}
+          onDone={(message, coreSync) => void finishFlow([
+            { tone: "positive", title: message, detail: "" },
+            ...(coreSync === "failed"
+              ? [{ tone: "warning" as const, title: identityCopy.name.coreDeferred, detail: "" }]
+              : []),
+          ])}
+          onCancel={closeFlow}
+          onLocked={(detail) => void finishFlow([{ tone: "warning", title: "Ad değiştirilemedi", detail }])}
+          onCsrfRenewed={csrfRenewed}
+          onAuthenticationRequired={onAuthenticationRequired}
+        />
+      ) : null}
+      {flow?.kind === "username" ? (
+        <UsernameForm
+          payload={payload}
+          stage={flow.stage}
+          onConfirmationChange={(open) => setFlow({ kind: "username", stage: open ? "confirm" : "form" })}
+          ensureSudo={ensureSudo}
+          onDone={(username) => void finishFlow([
+            { tone: "positive", title: identityCopy.username.changed(username), detail: "" },
+          ])}
+          onCancel={closeFlow}
+          onCsrfRenewed={csrfRenewed}
+          onAuthenticationRequired={onAuthenticationRequired}
+        />
+      ) : null}
+      {flow?.kind === "ytu-link" && !payload.verifiedYtu ? (
+        <YtuLinkDialog
+          payload={payload}
+          keycloakOrigin={keycloakOrigin}
+          ensureSudo={ensureSudo}
+          onDismiss={closeFlow}
+          onAlreadyLinked={() => void finishFlow([identityCopy.ytu.alreadyLinkedNotice])}
+          onCsrfRenewed={csrfRenewed}
+          onAuthenticationRequired={onAuthenticationRequired}
+        />
+      ) : null}
     </>
   );
 }

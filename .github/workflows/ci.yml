@@ -156,7 +156,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.3.4
-          runtime: node@22
+          runtime: node@26
           cache: true
           require-lockfile: true
       - name: Start isolated access-gate Redis
@@ -254,7 +254,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.3.4
-          runtime: node@22
+          runtime: node@26
           cache: true
           require-lockfile: true
       - name: Start isolated access-gate Redis
@@ -323,7 +323,7 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           version: 12.3.4
-          runtime: node@22
+          runtime: node@26
           cache: true
           require-lockfile: true
       - run: pnpm install --frozen-lockfile
@@ -546,7 +546,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: skylab-kulubu/e-skylab/.github/workflows/imaj-tarama.yml@8ba111c0fdb88ea1248419a498514563b2e305af # v2.0.0
+    uses: skylab-kulubu/e-skylab/.github/workflows/imaj-tarama.yml@c0dfba0da77b298373c419c6c9c5cafcbf79394f # v3.2.0
     with:
       imaj: ghcr.io/skylab-kulubu/account-center
       etiketler: ${{ needs.publish.outputs.tag }}

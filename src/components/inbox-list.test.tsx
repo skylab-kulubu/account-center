@@ -71,7 +71,7 @@ describe("InboxList", () => {
 
   it("shows unread items marked, opens only yildizskylab.com links and keeps the retention note", () => {
     render(<InboxList csrfToken="csrf-proof" initial={{ items: [unread, read], nextCursor: null }} />);
-    expect(screen.getByText("Okunmadı")).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Okunmadı" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: /Katılım sertifikan hazır/ })).toHaveAttribute("href", "https://yildizskylab.com/sertifika/AB12");
     // sky-app's in-app path has no web page: no link.
     expect(screen.queryByRole("link", { name: /Kodlama Gecesi/ })).toBeNull();
@@ -99,7 +99,7 @@ describe("InboxList", () => {
   it("marks all read in one request", async () => {
     render(<InboxList csrfToken="csrf-proof" initial={{ items: [unread], nextCursor: null }} />);
     fireEvent.click(screen.getByRole("button", { name: /Hepsini okundu yap/ }));
-    await waitFor(() => expect(screen.queryByText("Okunmadı")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("img", { name: "Okunmadı" })).toBeNull());
     expect(posts()).toContain("/api/account/inbox/read-all");
   });
 
@@ -122,14 +122,14 @@ describe("InboxList", () => {
 
   it("is empty with the sentence the ticket asks for", () => {
     render(<InboxList csrfToken="csrf-proof" initial={{ items: [], nextCursor: null }} />);
-    expect(screen.getByText("Henüz bildirimin yok.")).toBeInTheDocument();
+    expect(screen.getByText("Bildirim yok.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Hepsini okundu yap/ })).toBeNull();
   });
 });
 
 describe("InboxNotice", () => {
   it("says the inbox is off without a retry, and offers a login on a 401", () => {
-    const { container } = render(<InboxNotice problem={{ title: "Bildirimler bu ortamda kapalı", detail: "x", status: 503, code: "inbox_disabled" }} />);
+    const { container } = render(<InboxNotice problem={{ title: "Bildirimler kullanılamıyor", detail: "x", status: 503, code: "inbox_disabled" }} />);
     expect(within(container).queryByRole("link")).toBeNull();
     cleanup();
     render(<InboxNotice problem={{ title: "Yeniden giriş", detail: "x", status: 401 }} />);
@@ -137,7 +137,7 @@ describe("InboxNotice", () => {
   });
 
   it("says the inbox is not on yet for a token that does not name SkyNotify, and promises no login fix", () => {
-    const { container } = render(<InboxNotice problem={{ title: "Bildirimler henüz açık değil", detail: "Bildirimler açıldığında burada görünür.", status: 503, code: "inbox_not_enabled" }} />);
+    const { container } = render(<InboxNotice problem={{ title: "Bildirimler henüz açık değil", detail: "Açılınca burada görünür.", status: 503, code: "inbox_not_enabled" }} />);
     expect(screen.getByText("Bildirimler henüz açık değil")).toBeInTheDocument();
     expect(within(container).queryByRole("link")).toBeNull();
     expect(container.textContent).not.toMatch(/giriş/);

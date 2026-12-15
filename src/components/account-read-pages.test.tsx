@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OverviewPage from "@/app/(account)/page";
+import { ShellInboxContext } from "@/components/shell-inbox";
 import PermissionsPage from "@/app/(account)/permissions/page";
 import PersonalInfoPage from "@/app/(account)/personal-info/page";
 import { loadPermissions } from "@/server/permissions/page-data";
@@ -66,7 +67,7 @@ const permissionsFixture: PermissionsPageData = {
       { path: "/UYELER/ARGE/WEBLAB", name: "WebLab", role: "leader", roleLabel: "Lider", publicListing: true, doorScan: true },
       { path: "/UYELER/GECEKODU", name: "GECEKODU", role: "member", roleLabel: "Üye", publicListing: false, doorScan: false },
     ],
-    privileges: [{ kind: "board", label: "Yönetim Kurulu", description: "Yönetim Kurulu üyesi olarak kulüp kaynaklarını ekip sınırı olmadan yönetebilirsin." }],
+    privileges: [{ kind: "board", label: "Yönetim Kurulu", description: "Kulüp kaynaklarını ekip sınırı olmadan yönetebilirsin." }],
     applications: [
       {
         clientId: "core",
@@ -151,7 +152,9 @@ describe("Account REST-backed pages", () => {
     expect(status).toHaveTextContent("Parola");
     // A passkey makes the verification app optional; only the missing personal e-mail is advice
     expect(status).toHaveTextContent("İsteğe bağlı");
-    expect(within(status).getByRole("link", { name: "Ekle" })).toHaveAttribute("href", "/email");
+    const missing = within(status).getByRole("link", { name: "Kişisel e-posta" });
+    expect(missing).toHaveAttribute("href", "/email");
+    expect(missing).toHaveAccessibleDescription("Eklenmedi");
   });
 
   it("shows the K4c nudge the e-mail answer names, linking into the e-mail page", async () => {
@@ -172,9 +175,9 @@ describe("Account REST-backed pages", () => {
       String(input) === "/api/account/email/delivery" ? { undeliverable: ["personal"] } : { primaryEmailNudge: null },
     ), { status: 200, headers: { "content-type": "application/json" } }));
     render(await OverviewPage());
-    const link = await screen.findByRole("link", { name: "Bir e-posta adresine posta ulaşmıyor." });
+    const link = await screen.findByRole("link", { name: "Adreslerinden birine e-posta ulaşmıyor." });
     expect(link).toHaveAttribute("href", "/email");
-    expect(link.closest("p")).toHaveTextContent(/^Bir e-posta adresine posta ulaşmıyor\.$/);
+    expect(link.closest("p")).toHaveTextContent(/^Adreslerinden birine e-posta ulaşmıyor\.$/);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledWith("/api/account/email/delivery", { cache: "no-store", credentials: "same-origin" });
   });
@@ -188,26 +191,110 @@ describe("Account REST-backed pages", () => {
     render(await OverviewPage());
     expect(await screen.findByRole("heading", { level: 1, name: "Ada Lovelace" })).toBeInTheDocument();
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith("/api/account/email/delivery", expect.anything()));
-    expect(screen.queryByText("Bir e-posta adresine posta ulaşmıyor.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Adreslerinden birine e-posta ulaşmıyor.")).not.toBeInTheDocument();
   });
 
   it("leads from the overview to every section and the pages people look for most", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
-    render(await OverviewPage());
+    const { container } = render(await OverviewPage());
+    // The wide screen's cards; a phone has its own list (below)
+    const cards = within(container.querySelector<HTMLElement>(".home-grid")!);
     for (const [name, href] of [
-      ["Kişisel bilgiler", "/personal-info"],
-      ["Güvenlik", "/security"],
-      ["Cihazlar", "/sessions"],
-      ["Kulüp profili", "/club-profile"],
+      ["Ad", "/identity"],
+      ["Parola", "/security"],
+      ["Oturum açık cihazlar", "/sessions"],
+      ["E-posta", "/email"],
+      ["SKY numarası", "/club-profile"],
       ["İletişim tercihleri", "/communication-preferences"],
-      ["Veri ve gizlilik", "/privacy"],
+      ["KVKK metinleri, hesabı silme", "/privacy"],
       ["Yetkiler", "/permissions"],
       ["Uygulama ayarları", "/app-preferences"],
     ] as const) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+      expect(cards.getByRole("link", { name })).toHaveAttribute("href", href);
     }
     expect(screen.getByText("24017")).toBeInTheDocument();
     expect(screen.getByText("Matematik")).toBeInTheDocument();
+  });
+
+  it("opens on a phone as Meta's Accounts Center: the title, the person's card, the sections as one list", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+    const { container } = render(await OverviewPage());
+
+    const title = screen.getByRole("heading", { level: 1, name: "Hesap Merkezi" });
+    expect(title.closest("header")).toHaveAttribute("data-wide", "hidden");
+    expect(title.closest("header")).toHaveTextContent(/^Hesap Merkezi$/);
+    // The wide screen's title is the person's name; each layout hides the other's parts
+    expect(screen.getByRole("heading", { level: 1, name: "Ada Lovelace" }).closest("section")).toHaveAttribute("data-wide-only");
+
+    const profile = screen.getByRole("link", { name: "Ada Lovelace" });
+    expect(profile).toHaveAttribute("href", "/personal-info");
+    expect(profile.closest("[data-phone-only]")).not.toBeNull();
+    expect(profile).toHaveAccessibleDescription(/ada@example\.invalid\s*@ada/);
+    // The photo or initials are drawn, not read out twice
+    expect(within(profile.closest("li")!).getByText("AL").closest("[aria-hidden='true']")).not.toBeNull();
+
+    const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
+    expect(list).toHaveAttribute("data-phone-only");
+    const rows = within(list).getAllByRole("link");
+    for (const [index, [name, href]] of ([
+      ["Kişisel bilgiler", "/personal-info"],
+      // The missing personal e-mail is the one open piece of advice
+      ["Parola ve güvenlik 1 öneri", "/security"],
+      ["Veri ve gizlilik", "/privacy"],
+      ["Uygulamalar", "/apps"],
+    ] as const).entries()) {
+      expect(rows[index]).toHaveAccessibleName(name);
+      expect(rows[index]).toHaveAttribute("href", href);
+    }
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      for (const icon of row.closest("li")!.querySelectorAll("svg")) expect(icon).toHaveAttribute("aria-hidden", "true");
+    }
+
+    // The security status stays on both; the other groups are shortcuts for wide screens
+    const status = screen.getByRole("region", { name: "Güvenlik durumu" });
+    expect(status.closest("[data-wide-only]")).toBeNull();
+    for (const name of ["Kişisel bilgiler", "Kulüp profili", "Veri ve gizlilik", "Uygulamalar"]) {
+      expect(within(container.querySelector<HTMLElement>(".home-grid")!).getByRole("region", { name }).closest("[data-wide-only]")).not.toBeNull();
+    }
+  });
+
+  it("lists Bildirimler with its unseen count on the phone's home list when SkyNotify is there", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+    render(<ShellInboxContext value={{ enabled: true, unseen: 120 }}>{await OverviewPage()}</ShellInboxContext>);
+    const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
+    const inbox = within(list).getByRole("link", { name: /^Bildirimler\s*99\+\s*yeni bildirim$/ });
+    expect(inbox).toHaveAttribute("href", "/notifications");
+    expect(within(list).getAllByRole("link").map((row) => row.getAttribute("href"))).toEqual([
+      "/personal-info", "/security", "/privacy", "/notifications", "/apps",
+    ]);
+  });
+
+  it("keeps the title and the sections reachable when the profile cannot be read", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+    const overview = pageData.overview;
+    pageData.overview = {
+      ok: false,
+      problem: {
+        type: "https://my.yildizskylab.com/problems/identity-unavailable",
+        title: "Hesap bilgileri yüklenemedi",
+        status: 503,
+        detail: "Biraz sonra yeniden dene.",
+      },
+    } as unknown as typeof overview;
+    try {
+      render(await OverviewPage());
+      // One title: seen on a phone, read out on wide screens
+      const titles = screen.getAllByRole("heading", { level: 1 });
+      expect(titles).toHaveLength(1);
+      expect(titles[0]).toHaveTextContent("Hesap Merkezi");
+      expect(titles[0]!.closest("header")).toHaveAttribute("data-wide", "screen-reader");
+      expect(screen.getByText("Hesap bilgileri yüklenemedi")).toBeInTheDocument();
+      const list = screen.getByRole("navigation", { name: "Hesap ayarları" });
+      expect(within(list).getByRole("link", { name: "Parola ve güvenlik" })).toHaveAttribute("href", "/security");
+    } finally {
+      pageData.overview = overview;
+    }
   });
 
   it("lists the Club e-mail among the e-mails only when the person holds one", async () => {
@@ -222,7 +309,7 @@ describe("Account REST-backed pages", () => {
       const emails = screen.getByRole("region", { name: "E-posta" });
       const row = within(emails).getByRole("link", { name: /Kulüp e-postası/ });
       expect(row).toHaveAttribute("href", "/email");
-      expect(row).toHaveTextContent("ada.lovelace@yildizskylab.com");
+      expect(row).toHaveAccessibleDescription("ada.lovelace@yildizskylab.com");
     } finally {
       pageData.overview.value.profile.attributes = attributes;
     }
@@ -233,7 +320,7 @@ describe("Account REST-backed pages", () => {
     render(await PermissionsPage());
 
     expect(screen.getByRole("heading", { level: 1, name: "Yetkiler" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Takımlarım" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Ekiplerim" })).toBeInTheDocument();
     expect(screen.getByText("WebLab")).toBeInTheDocument();
     expect(screen.getByText("Lider")).toBeInTheDocument();
     expect(screen.getByText("Ekip kapı taraması açık")).toBeInTheDocument();
@@ -258,9 +345,9 @@ describe("Account REST-backed pages", () => {
     const details = document.querySelector("details");
     expect(details).not.toHaveAttribute("open");
     expect(details).toHaveTextContent("Teknik ayrıntılar");
-    expect(screen.getByText("events:write")).not.toBeVisible();
+    expect(screen.getByText("core · events:write")).not.toBeVisible();
     expect(screen.getByText("/UYELER/ARGE/WEBLAB/LIDERLER")).not.toBeVisible();
-    expect(screen.getByText("url:create")).not.toBeVisible();
+    expect(screen.getByText("core · url:create")).not.toBeVisible();
   });
 
   it("keeps application permissions and shows a banner when Account REST groups are unavailable", async () => {
@@ -268,9 +355,9 @@ describe("Account REST-backed pages", () => {
       ...permissionsFixture,
       teamsProblem: {
         type: "https://my.yildizskylab.com/problems/identity-unavailable",
-        title: "Kimlik hizmetine şu anda ulaşılamıyor",
+        title: "Hesap bilgileri yüklenemedi",
         status: 503,
-        detail: "Hesap bilgilerin değişmedi. Kısa bir süre sonra yeniden deneyebilirsin.",
+        detail: "Biraz sonra yeniden dene.",
       },
       value: {
         ...permissionsFixture.value,
@@ -283,10 +370,10 @@ describe("Account REST-backed pages", () => {
     render(await PermissionsPage());
 
     const banner = screen.getByRole("status");
-    expect(banner).toHaveTextContent("Kimlik hizmetine şu anda ulaşılamıyor");
+    expect(banner).toHaveTextContent("Hesap bilgileri yüklenemedi");
     expect(banner).toHaveTextContent(/Uygulama yetkilerin aşağıda görünmeye devam eder/);
     expect(screen.getByRole("link", { name: "Yeniden dene" })).toHaveAttribute("href", "/permissions");
-    expect(screen.queryByText("Henüz bir takımda değilsin")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ekibin yok")).not.toBeInTheDocument();
     expect(screen.getByText("Kısa bağlantı oluşturma")).toBeInTheDocument();
     expect(screen.getByText("Kullanıcı")).toBeInTheDocument();
   });
@@ -299,12 +386,12 @@ describe("Account REST-backed pages", () => {
     });
     render(await PermissionsPage());
 
-    expect(screen.getByText("Henüz bir takımda değilsin")).toBeInTheDocument();
+    expect(screen.getByText("Ekibin yok")).toBeInTheDocument();
     expect(screen.getByText("Üye")).toBeInTheDocument();
-    expect(screen.getByText("Uygulama yetkisi tanımlı değil")).toBeInTheDocument();
-    // Both empty sections keep the card frame of the rows they stand in for.
-    expect(screen.getByText("Henüz bir takımda değilsin").closest(".settings-group")).not.toBeNull();
-    expect(screen.getByText("Uygulama yetkisi tanımlı değil").closest(".settings-group")).not.toBeNull();
+    expect(screen.getByText("Uygulama yetkin yok")).toBeInTheDocument();
+    // Both empty sections keep the frame of the rows they stand in for.
+    expect(screen.getByText("Ekibin yok").closest("[data-slot='list-panel']")).not.toBeNull();
+    expect(screen.getByText("Uygulama yetkin yok").closest("[data-slot='list-panel']")).not.toBeNull();
     expect(screen.queryByText("Rol kodları")).not.toBeInTheDocument();
     expect(screen.getByText("Grup yolları")).not.toBeVisible();
   });
@@ -316,7 +403,7 @@ describe("Account REST-backed pages", () => {
         type: "https://my.yildizskylab.com/problems/reauthentication-required",
         title: "Yeniden giriş yapman gerekiyor",
         status: 401,
-        detail: "Kimlik oturumun yenilenemedi. Güvenli biçimde devam etmek için yeniden giriş yap.",
+        detail: "Oturumunun süresi doldu.",
       },
     });
     render(await PermissionsPage());
@@ -324,7 +411,7 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Yetkiler" })).toBeInTheDocument();
     expect(screen.getByText("Yeniden giriş yapman gerekiyor")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Yeniden giriş yap" })).toHaveAttribute("href", "/login?returnTo=%2Fpermissions");
-    expect(screen.queryByText("Takımlarım")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ekiplerim")).not.toBeInTheDocument();
     expect(document.querySelector("details")).toBeNull();
   });
 });

@@ -56,7 +56,10 @@ describe("skylcn-ui theme contract", () => {
     expect(css).not.toContain("@skylab-kulubu/skylcn-ui/theme.css");
     expect(css).not.toMatch(/@source not/);
     const sources = [...css.matchAll(/@import "@skylab-kulubu\/skylcn-ui\/sources\/([a-z-]+)\.css";/g)].map((match) => match[1]);
-    expect(sources).toEqual(["avatar", "badge", "button", "dialog", "error-scene", "form-extra", "list", "menu", "notice", "skylab-loader", "state-card", "switch", "task-page"]);
+    expect(sources).toEqual([
+      "avatar", "badge", "button", "checkbox", "dialog", "display-extra", "error-scene", "field", "form-extra", "list",
+      "menu", "notice", "radio-group", "section", "skeleton", "skylab-loader", "state-card", "switch", "tabs", "task-page",
+    ]);
     for (const source of sources) {
       expect(() => createRequire(import.meta.url).resolve(`@skylab-kulubu/skylcn-ui/sources/${source}.css`)).not.toThrow();
     }
@@ -87,10 +90,8 @@ describe("skylcn-ui theme contract", () => {
         }
       }
     }
-    // Rendered without their sheet before 0.2.1 too; adding one changes how they look, so it is left to its own change.
-    const notScannedYet = ["components/display-extra.js"];
     const missing = [...rendered]
-      .filter(([, file]) => file.startsWith("components/") && !scanned.has(file) && !notScannedYet.includes(file))
+      .filter(([, file]) => file.startsWith("components/") && !scanned.has(file))
       .map(([name, file]) => `${name} needs sources/${file.slice("components/".length).replace(/\.js$/, ".css")}`);
     expect(missing).toEqual([]);
   });
@@ -103,15 +104,17 @@ describe("skylcn-ui theme contract", () => {
     expect(css).toMatch(/@layer base \{[\s\S]*?\n  :focus-visible \{/);
   });
 
-  it("points its own colour tokens at skylcn-ui tokens", () => {
-    expect(declaration(accountTokens, "surface-page")).toBe("var(--background)");
-    expect(declaration(accountTokens, "ink")).toBe("var(--foreground)");
-    expect(declaration(accountTokens, "ink-muted")).toBe("var(--muted-foreground)");
-    expect(declaration(accountTokens, "ink-faint")).toBe("var(--subtle-foreground)");
-    expect(declaration(accountTokens, "danger")).toBe("var(--destructive)");
-    for (const name of ["surface-card", "surface-raised", "surface-hover", "primary-muted", "danger-muted", "focus"]) {
-      expect(declaration(accountTokens, name), `--${name}`).toMatch(/var\(--[a-z0-9-]+\)/);
-      expect(declaration(accountTokens, name), `--${name} has no colour literal`).not.toMatch(/#|rgba?\(/);
+  it("keeps no colour names of its own beside skylcn-ui's, and no colour literal in the page rules", () => {
+    const account = readFileSync(resolve(process.cwd(), "src/app/account.css"), "utf8");
+    // --surface-ink, --danger… stood between the pages and skylcn until the pages used its components
+    expect(accountTokens).not.toMatch(/--(?:surface|ink|danger|primary-muted)/);
+    expect(declaration(accountTokens, "focus")).toMatch(/var\(--primary\)/);
+    expect(account).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
+
+  it("starts skylcn-ui's small type steps at 13 px", () => {
+    for (const step of ["type-3xs", "type-2xs", "text-xs"]) {
+      expect(declaration(accountTokens, step), `--${step}`).toBe("0.8125rem");
     }
   });
 
@@ -124,16 +127,12 @@ describe("skylcn-ui theme contract", () => {
     expect(css).not.toMatch(/--color-skylab-\d+:/);
   });
 
-  it("keeps primary and muted text readable on the page surface", () => {
-    const surface = resolveHex("surface-page");
-
-    expect(contrast(resolveHex("ink"), surface)).toBeGreaterThanOrEqual(7);
-    expect(contrast(resolveHex("ink-muted"), surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(resolveHex("ink-faint"), surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(resolveHex("danger"), surface)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("never truncates critical status badge meaning", () => {
-    expect(css).not.toMatch(/\.status-badge\s*\{[^}]*text-overflow:\s*ellipsis/s);
+  it("keeps the text steps readable on the page and on the groups", () => {
+    for (const surface of ["background", "popover"]) {
+      expect(contrast(resolveHex("foreground"), resolveHex(surface)), surface).toBeGreaterThanOrEqual(7);
+      for (const text of ["muted-foreground", "subtle-foreground", "destructive", "warning", "success", "primary"]) {
+        expect(contrast(resolveHex(text), resolveHex(surface)), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

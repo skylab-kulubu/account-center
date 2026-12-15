@@ -1,13 +1,14 @@
 "use client";
 
-import { ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
+import { Button, ConfirmDialog, DialogFooter, Notice } from "@skylab-kulubu/skylcn-ui";
 import { Nfc } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { StatusBadge } from "@/components/settings";
+import { DangerTextButton, SettingsRow } from "@/components/settings";
+import { TaskBody, TaskDialog } from "@/components/task-dialog";
 
 const CARD_ROUTE = "/api/account/club-profile/student-card";
-const LINKED_COPY = "Kartını sky-app’teki SkyPass ekranından bağlayabilir ya da değiştirebilirsin; kapıda o kartla giriş yaparsın.";
+const LINKED_COPY = "Kartı SkyApp’teki SkyPass ekranından bağla ya da değiştir.";
 
 type Feedback = { tone: "success" | "danger"; message: string; login?: boolean } | null;
 
@@ -23,7 +24,7 @@ async function problemMessage(response: Response) {
   } catch {
     // fall through
   }
-  return "Kart kaldırılamadı. Kısa bir süre sonra yeniden dene.";
+  return "Kart kaldırılamadı. Biraz sonra yeniden dene.";
 }
 
 /**
@@ -33,19 +34,20 @@ async function problemMessage(response: Response) {
  */
 export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: boolean; csrfToken: string }) {
   const [linked, setLinked] = useState(initialLinked);
+  const [opened, setOpened] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const feedbackRef = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<"trigger" | "feedback" | null>(null);
 
   useEffect(() => {
-    if (confirming || pending || !focusAfter.current) return;
+    if (opened || confirming || pending || !focusAfter.current) return;
     const target = focusAfter.current === "trigger" ? trigger.current : feedbackRef.current;
     focusAfter.current = null;
     if (target?.isConnected) target.focus();
-  }, [confirming, pending, linked, feedback]);
+  }, [opened, confirming, pending, linked, feedback]);
 
   const remove = async () => {
     if (pending) return;
@@ -62,7 +64,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
         });
       } catch {
         focusAfter.current = "trigger";
-        setFeedback({ tone: "danger", message: "Bağlantı kurulamadı. İnternet bağlantını kontrol edip yeniden dene." });
+        setFeedback({ tone: "danger", message: "Bağlantı kurulamadı. Yeniden dene." });
         return;
       }
       if (!response.ok) {
@@ -72,7 +74,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
       }
       setLinked(false);
       focusAfter.current = "feedback";
-      setFeedback({ tone: "success", message: "Kart kaydı kaldırıldı." });
+      setFeedback({ tone: "success", message: "Kart kaldırıldı." });
     } finally {
       setConfirming(false);
       setPending(false);
@@ -81,42 +83,53 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
 
   return (
     <>
-      <div className="settings-row" data-has-trailing="">
-        <span className="settings-row__icon"><Nfc aria-hidden="true" size={19} /></span>
-        <span className="settings-row__copy">
-          <strong>Öğrenci kartı</strong>
-          <small>{LINKED_COPY}</small>
-          {feedback ? (
-            <small
-              ref={feedbackRef}
-              className="student-card-feedback"
-              data-tone={feedback.tone}
-              role={feedback.tone === "danger" ? "alert" : "status"}
-              tabIndex={-1}
-            >
-              {feedback.message}
-              {feedback.login ? <> <Link href="/login?returnTo=%2Fclub-profile">Yeniden giriş yap</Link></> : null}
-            </small>
-          ) : null}
-        </span>
-        <div className="settings-row__trailing security-row-actions">
-          <StatusBadge tone={linked ? "positive" : "warning"}>
-            {linked ? "Öğrenci kartı bağlı" : "Öğrenci kartı bağlı değil"}
-          </StatusBadge>
-          {linked ? (
-            <button
-              ref={trigger}
-              className="security-action"
-              data-tone="danger"
+      <SettingsRow
+        detail={linked ? "Bağlı" : `Bağlı değil. ${LINKED_COPY}`}
+        disabled={pending}
+        icon={<Nfc aria-hidden="true" />}
+        onPress={linked ? (event) => {
+          trigger.current = event.currentTarget;
+          setOpened(true);
+        } : undefined}
+        title="Öğrenci kartı"
+      />
+      {feedback ? (
+        <li className="p-3">
+          <Notice
+            ref={feedbackRef}
+            action={feedback.login ? (
+              <Button render={<Link href="/login?returnTo=%2Fclub-profile" />} size="sm" variant="link">Yeniden giriş yap</Button>
+            ) : undefined}
+            tabIndex={-1}
+            tone={feedback.tone}
+          >
+            {feedback.message}
+          </Notice>
+        </li>
+      ) : null}
+      {opened ? (
+        <TaskDialog
+          description={LINKED_COPY}
+          onDismiss={() => {
+            focusAfter.current = "trigger";
+            setOpened(false);
+          }}
+          title="Öğrenci kartı"
+        >
+          <TaskBody>{null}</TaskBody>
+          <DialogFooter>
+            <DangerTextButton
+              onClick={() => {
+                setOpened(false);
+                setConfirming(true);
+              }}
               type="button"
-              disabled={pending}
-              onClick={() => setConfirming(true)}
             >
               Kartı kaldır
-            </button>
-          ) : null}
-        </div>
-      </div>
+            </DangerTextButton>
+          </DialogFooter>
+        </TaskDialog>
+      ) : null}
       <ConfirmDialog
         open={confirming}
         onOpenChange={(open) => {
@@ -124,10 +137,10 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
           focusAfter.current = "trigger";
           setConfirming(false);
         }}
-        title="Kart kaydı kaldırılsın mı?"
-        description="Kartın çip numarası silinir; kapıda bu kartla giriş yapamazsın. İstersen sky-app’ten yeniden bağlayabilirsin."
+        title="Kart kaldırılsın mı?"
+        description="Kartın çip numarası silinir; kapıda bu kartla giriş yapamazsın."
         actionLabel="Kartı kaldır"
-        stallMessage="Sunucu yanıt vermedi. İstek iptal edilmedi; sonuç gelince burada görünür."
+        stallMessage="Yanıt gecikti; istek sürüyor."
         destructive
         pending={pending}
         onAction={() => void remove()}

@@ -69,11 +69,13 @@ test("club profile fields and picture round-trip through the mock core", async (
     await gotoClubProfile(page);
     await expect(page.getByText("Ada Lovelace")).toBeVisible();
     await expect(page.getByText("SKY-0000042")).toBeVisible();
-    await expect(page.getByText("Öğrenci kartı bağlı", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Öğrenci kartı" })).toHaveAccessibleDescription("Bağlı");
     await expect(page.getByText(/\+905551112233/)).toBeVisible();
-    await expect(page.getByText(/Yönetim ekibi günceller/)).toBeVisible();
-    await expect(page.getByLabel("Fakülte", { exact: true })).toHaveValue("Elektrik-Elektronik Fakültesi");
-    await expect(page.getByRole("img", { name: "Mevcut profil fotoğrafın" })).toBeVisible();
+    await expect(page.getByText(/telefonu yönetim ekibi günceller/)).toBeVisible();
+    const faculty = page.getByRole("button", { name: "Fakülte", exact: true });
+    const linkedin = page.getByRole("button", { name: "LinkedIn bağlantısı", exact: true });
+    await expect(faculty).toHaveAccessibleDescription("Elektrik-Elektronik Fakültesi");
+    await expect(page.getByRole("img", { name: "Profil fotoğrafı" })).toBeVisible();
     await expect(page.locator("input[name='firstName'], input[name='phone'], input[name='skyNumber']")).toHaveCount(0);
     const initialState = await mockCoreState(inspector, fixture.subject);
     expect(initialState.requests.map(({ method, path }) => `${method} ${path}`)).toEqual(["GET /v1/users/me"]);
@@ -81,16 +83,21 @@ test("club profile fields and picture round-trip through the mock core", async (
     expect(initialState.correlation).toEqual([{ requestId: true, traceparent: true }]);
 
     await test.step("edit and save only the changed fields", async () => {
-      await page.getByLabel("Fakülte", { exact: true }).fill(" Makine Fakültesi ");
-      await page.getByLabel("LinkedIn bağlantısı").fill("https://www.linkedin.com/in/ada-lovelace-2026");
+      // Every row opens the same dialog, on its own field
+      await faculty.click();
+      const form = page.getByRole("form", { name: "Kulüp bilgileri" });
+      await expect(form.getByLabel("Fakülte", { exact: true })).toBeFocused();
+      await form.getByLabel("Fakülte", { exact: true }).fill(" Makine Fakültesi ");
+      await form.getByLabel("LinkedIn bağlantısı").fill("https://www.linkedin.com/in/ada-lovelace-2026");
       const patchResponse = page.waitForResponse((response) =>
         response.url().endsWith("/api/account/club-profile") && response.request().method() === "PATCH");
       await page.getByRole("button", { name: "Kaydet" }).click();
       expect((await patchResponse).status()).toBe(200);
-      const saved = page.getByRole("status").filter({ hasText: "Kulüp bilgilerin kaydedildi." });
+      const saved = page.getByRole("status").filter({ hasText: "Kaydedildi." });
       await expect(saved).toBeVisible();
       await expect(saved).toBeFocused();
-      await expect(page.getByLabel("Fakülte", { exact: true })).toHaveValue("Makine Fakültesi");
+      await expect(form).toBeHidden();
+      await expect(faculty).toHaveAccessibleDescription("Makine Fakültesi");
 
       const state = await mockCoreState(inspector, fixture.subject);
       const patch = state.requests.find(({ method }) => method === "PATCH");
@@ -99,13 +106,13 @@ test("club profile fields and picture round-trip through the mock core", async (
       expect(state.profile.university).toBe("Yıldız Teknik Üniversitesi");
 
       await page.reload();
-      await expect(page.getByLabel("Fakülte", { exact: true })).toHaveValue("Makine Fakültesi");
-      await expect(page.getByLabel("LinkedIn bağlantısı")).toHaveValue("https://www.linkedin.com/in/ada-lovelace-2026");
+      await expect(faculty).toHaveAccessibleDescription("Makine Fakültesi");
+      await expect(linkedin).toHaveAccessibleDescription("https://www.linkedin.com/in/ada-lovelace-2026");
     });
 
     await test.step("reject a wrong type in the browser before any request", async () => {
       await page.getByLabel("Profil fotoğrafı dosyası").setInputFiles({ name: "vector.svg", mimeType: "image/svg+xml", buffer: svgBytes });
-      await expect(page.getByRole("alert").filter({ hasText: "Bu dosya türü desteklenmiyor" })).toBeVisible();
+      await expect(page.getByRole("alert").filter({ hasText: "PNG, JPEG ya da WebP seç." })).toBeVisible();
       await expect(page.getByRole("button", { name: "Fotoğrafı yükle" })).toHaveCount(0);
       const state = await mockCoreState(inspector, fixture.subject);
       expect(state.requests.filter(({ method }) => method === "POST")).toHaveLength(0);
@@ -113,10 +120,10 @@ test("club profile fields and picture round-trip through the mock core", async (
 
     await test.step("preview, upload and replace the picture", async () => {
       await page.getByLabel("Profil fotoğrafı dosyası").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: pngBytes });
-      const preview = page.getByRole("img", { name: "Seçtiğin fotoğrafın önizlemesi" });
+      const preview = page.getByRole("img", { name: "Yeni fotoğraf önizlemesi" });
       await expect(preview).toBeVisible();
       await expect(preview).toHaveAttribute("src", /^blob:/);
-      await expect(page.getByText("Önizleme, henüz yüklenmedi")).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Yeni fotoğraf" })).toBeVisible();
       const state = await mockCoreState(inspector, fixture.subject);
       expect(state.requests.filter(({ method }) => method === "POST")).toHaveLength(0);
 
@@ -124,8 +131,8 @@ test("club profile fields and picture round-trip through the mock core", async (
         response.url().endsWith("/api/account/club-profile/picture") && response.request().method() === "POST");
       await page.getByRole("button", { name: "Fotoğrafı yükle" }).click();
       expect((await uploadResponse).status()).toBe(200);
-      await expect(page.getByRole("status").filter({ hasText: "Profil fotoğrafın güncellendi." })).toBeVisible();
-      const current = page.getByRole("img", { name: "Mevcut profil fotoğrafın" });
+      await expect(page.getByRole("status").filter({ hasText: "Fotoğraf güncellendi." })).toBeVisible();
+      const current = page.getByRole("img", { name: "Profil fotoğrafı" });
       await expect(current).toBeVisible();
 
       const uploaded = await mockCoreState(inspector, fixture.subject);
@@ -140,7 +147,7 @@ test("club profile fields and picture round-trip through the mock core", async (
     await test.step("remove the picture after confirmation", async () => {
       const trigger = page.getByRole("button", { name: "Fotoğrafı kaldır" });
       await trigger.click();
-      const dialog = page.getByRole("alertdialog", { name: "Profil fotoğrafını kaldır" });
+      const dialog = page.getByRole("alertdialog", { name: "Fotoğraf kaldırılsın mı?" });
       await expect(dialog).toBeVisible();
       await expect(page.getByRole("main")).toHaveCount(0);
       await page.keyboard.press("Escape");
@@ -153,31 +160,32 @@ test("club profile fields and picture round-trip through the mock core", async (
         response.url().endsWith("/api/account/club-profile/picture") && response.request().method() === "DELETE");
       await dialog.getByRole("button", { name: "Fotoğrafı kaldır" }).click();
       expect((await deleteResponse).status()).toBe(200);
-      await expect(page.getByRole("status").filter({ hasText: "Profil fotoğrafın kaldırıldı." })).toBeVisible();
-      await expect(page.getByText("Henüz fotoğraf yok")).toBeVisible();
-      await expect(page.getByRole("img", { name: "Mevcut profil fotoğrafın" })).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "Fotoğraf kaldırıldı." })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Fotoğraf seç" })).toBeVisible();
+      await expect(page.getByRole("img", { name: "Profil fotoğrafı" })).toHaveCount(0);
       const removed = await mockCoreState(inspector, fixture.subject);
       expect(removed.profile.profilePictureUrl).toBeNull();
       expect(removed.requests.filter(({ method }) => method === "DELETE")).toHaveLength(1);
     });
 
     await test.step("remove the card after confirmation", async () => {
-      await page.getByRole("button", { name: "Kartı kaldır" }).click();
-      const dialog = page.getByRole("alertdialog", { name: "Kart kaydı kaldırılsın mı?" });
+      await page.getByRole("button", { name: "Öğrenci kartı" }).click();
+      await page.getByRole("dialog", { name: "Öğrenci kartı" }).getByRole("button", { name: "Kartı kaldır" }).click();
+      const dialog = page.getByRole("alertdialog", { name: "Kart kaldırılsın mı?" });
       await expect(dialog).toBeVisible();
       const deleteResponse = page.waitForResponse((response) =>
         response.url().endsWith("/api/account/club-profile/student-card") && response.request().method() === "DELETE");
       await dialog.getByRole("button", { name: "Kartı kaldır" }).click();
       expect((await deleteResponse).status()).toBe(200);
-      await expect(page.getByRole("status").filter({ hasText: "Kart kaydı kaldırıldı." })).toBeFocused();
-      await expect(page.getByText("Öğrenci kartı bağlı değil", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Kartı kaldır" })).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "Kart kaldırıldı." })).toBeFocused();
+      await expect(page.getByText(/^Bağlı değil\./)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Öğrenci kartı" })).toHaveCount(0);
       const removed = await mockCoreState(inspector, fixture.subject);
       expect(removed.profile.studentCardLinked).toBe(false);
       expect(removed.requests.some(({ method, path }) => method === "DELETE" && path === "/v1/skypass/card-bind")).toBe(true);
 
       await page.reload();
-      await expect(page.getByText("Öğrenci kartı bağlı değil", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Bağlı değil\./)).toBeVisible();
     });
 
     expect(errors).toEqual([]);
@@ -222,11 +230,13 @@ test("a YTÜ-linked person sees university, faculty and department from the YTÜ
 
     await test.step("the page shows the three fields read-only and saves LinkedIn alone", async () => {
       await gotoClubProfile(page);
-      const fromYtu = page.getByRole("group", { name: "YTÜ hesabından gelen bilgiler" });
+      const fromYtu = page.getByRole("region", { name: "Kulüp bilgileri" });
       await expect(fromYtu).toContainText("Yıldız Teknik Üniversitesi");
       await expect(fromYtu).toContainText("Bilgisayar ve Bilişim Bilimleri Fakültesi");
       await expect(fromYtu).toContainText("Bilgisayar Mühendisliği");
-      await expect(fromYtu.getByText("YTÜ hesabından gelir")).toHaveCount(3);
+      await expect(fromYtu).toContainText("Üniversite, fakülte ve bölüm YTÜ hesabından gelir.");
+      // LinkedIn is the only row to press
+      await expect(fromYtu.getByRole("button")).toHaveCount(1);
       await expect(page.locator("input[name='university'], input[name='faculty'], input[name='department']")).toHaveCount(0);
 
       const accessibility = await new AxeBuilder({ page })
@@ -234,12 +244,14 @@ test("a YTÜ-linked person sees university, faculty and department from the YTÜ
         .analyze();
       expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 
-      await page.getByLabel("LinkedIn bağlantısı").fill("https://www.linkedin.com/in/ada-ytu");
+      await page.getByRole("button", { name: "LinkedIn bağlantısı", exact: true }).click();
+      await expect(page.locator("input[name='university'], input[name='faculty'], input[name='department']")).toHaveCount(0);
+      await page.getByRole("textbox", { name: "LinkedIn bağlantısı" }).fill("https://www.linkedin.com/in/ada-ytu");
       const patchResponse = page.waitForResponse((response) =>
         response.url().endsWith("/api/account/club-profile") && response.request().method() === "PATCH");
       await page.getByRole("button", { name: "Kaydet" }).click();
       expect((await patchResponse).status()).toBe(200);
-      await expect(page.getByRole("status").filter({ hasText: "Kulüp bilgilerin kaydedildi." })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "Kaydedildi." })).toBeVisible();
       const state = await mockCoreState(inspector, fixture.subject);
       expect(state.requests.find(({ method }) => method === "PATCH")?.body).toEqual({ linkedin: "https://www.linkedin.com/in/ada-ytu" });
     });
@@ -267,9 +279,26 @@ test("the editable club profile passes axe and fits a 320px WebView", async ({ b
       const page = await context.newPage();
       const errors = collectPageErrors(page);
       await gotoClubProfile(page);
-      await expect(page.getByRole("button", { name: "Kaydet" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Fakülte", exact: true })).toBeVisible();
+      const analyze = async (state: string) => {
+        const accessibility = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(accessibility.violations, `${state}: ${JSON.stringify(accessibility.violations, null, 2)}`).toEqual([]);
+      };
+      await analyze("rows");
+
+      await page.getByRole("button", { name: "Fakülte", exact: true }).click();
+      const form = page.getByRole("form", { name: "Kulüp bilgileri" });
+      await expect(form).toBeVisible();
+      await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+      await analyze("form dialog");
+      await form.getByRole("button", { name: "Vazgeç" }).click();
+      await expect(form).toBeHidden();
+
       await page.getByLabel("Profil fotoğrafı dosyası").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: pngBytes });
       await expect(page.getByRole("button", { name: "Fotoğrafı yükle" })).toBeVisible();
+      await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
 
       const overflow = await page.evaluate(() => ({
         body: document.body.scrollWidth - document.body.clientWidth,
@@ -278,10 +307,7 @@ test("the editable club profile passes axe and fits a 320px WebView", async ({ b
       expect(overflow.body, "body must not overflow horizontally").toBeLessThanOrEqual(1);
       expect(overflow.document, "document must not overflow horizontally").toBeLessThanOrEqual(1);
 
-      const accessibility = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze();
-      expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+      await analyze("photo dialog");
       expect(errors).toEqual([]);
     } finally {
       await context.close();
@@ -375,7 +401,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
   try {
     await test.step("the section stays hidden while core has Google Wallet off", async () => {
       await gotoClubProfile(page);
-      await expect(page.getByRole("heading", { level: 2, name: "Google Cüzdan" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Google Cüzdan" })).toHaveCount(0);
       expect((await walletState()).requests.map(({ method, path }) => `${method} ${path}`)).toEqual(["GET /v1/skypass/wallet"]);
     });
 
@@ -389,7 +415,8 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await methods(null);
       await gotoClubProfile(page);
       const section = page.getByRole("region", { name: "Google Cüzdan" });
-      await expect(section).toContainText("Pas yok");
+      await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
+      await expect(section.getByText("Pas etkin.")).toHaveCount(0);
       await expectWalletArtwork(page, "tr_add_to_google_wallet_button.svg");
       const accessibility = await new AxeBuilder({ page })
         .include("section[aria-labelledby]")
@@ -429,7 +456,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await popup.close();
 
       await expect(section.getByRole("status")).toContainText("Google Cüzdan yeni sekmede açıldı");
-      await expect(section).toContainText("Pas etkin");
+      await expect(section.getByText("Pas etkin.")).toBeVisible();
       expect(page.url()).toBe(`${baseUrl}/club-profile`);
       const traces = await page.evaluate(() => [
         document.documentElement.outerHTML,
@@ -458,7 +485,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       const popupPromise = page.waitForEvent("popup");
       await section.getByRole("button", { name: "Google Cüzdana ekle" }).click();
       const popup = await popupPromise;
-      await expect(section.getByRole("alert")).toContainText("Yaklaşık 42 saniye sonra");
+      await expect(section.getByRole("alert")).toContainText("42 saniye sonra yeniden dene");
       await expect.poll(() => popup.isClosed()).toBe(true);
       expect((await walletState()).saveUrls).toHaveLength(1);
     });
@@ -470,7 +497,8 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Pası kaldır" }).click();
       await expect(section.getByRole("status")).toContainText("Pas kaldırıldı");
-      await expect(section).toContainText("Pas yok");
+      await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
+      await expect(section.getByText("Pas etkin.")).toHaveCount(0);
       const state = await walletState();
       expect(state.issued).toBe(false);
       expect(state.requests.filter(({ method }) => method === "DELETE")).toHaveLength(1);
@@ -498,7 +526,7 @@ test("an iPhone gets a note instead of the Google Wallet button", async ({ brows
     const errors = collectPageErrors(page);
     await gotoClubProfile(page);
     const section = page.getByRole("region", { name: "Google Cüzdan" });
-    await expect(section).toContainText("Google Cüzdan iPhone’da yok; Apple Cüzdan desteği daha sonra gelecek.");
+    await expect(section).toContainText("Google Cüzdan iPhone’da yok.");
     await expect(section.getByRole("button", { name: "Google Cüzdana ekle" })).toHaveCount(0);
     await expect(section.getByRole("button", { name: "Cüzdandan kaldır" })).toBeVisible();
     expect(errors).toEqual([]);
@@ -526,7 +554,6 @@ test("the team page switch is on, records the objection off and ends it on throu
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
   try {
     await gotoClubProfile(page);
-    await expect(page.getByRole("heading", { level: 2, name: "Ekip sayfaları" })).toBeVisible();
     const toggle = page.getByRole("switch", { name: teamPageSwitch, exact: true });
     await expect(toggle).toBeChecked();
 
@@ -563,7 +590,6 @@ test("the team page switch is left out while core records no consents", async ({
     const off = await inspector.put(`${mockCoreUrl}/__e2e/consents/${encodeURIComponent(fixture.subject)}`, { data: { off: true } });
     expect(off.status()).toBe(200);
     await gotoClubProfile(page);
-    await expect(page.getByRole("heading", { name: "Ekip sayfaları" })).toHaveCount(0);
     await expect(page.getByRole("switch", { name: teamPageSwitch, exact: true })).toHaveCount(0);
   } finally {
     await inspector.dispose();

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@skylab-kulubu/skylcn-ui";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   createContext,
@@ -7,11 +8,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { PageNotice } from "@/components/security-shared";
 import { SudoDialog } from "@/components/sudo-dialog";
 import type { SudoVerification } from "@/components/sudo-dialog";
 
@@ -53,28 +56,28 @@ export type SudoContextValue = {
 
 const SudoContext = createContext<SudoContextValue | null>(null);
 
-type Notice = { tone: "positive" | "neutral" | "warning"; title: string; detail: string };
+type ReturnNotice = { tone: "positive" | "neutral" | "warning"; title: string; detail: string };
 
-const notices: Record<string, Notice> = {
+const notices: Record<string, ReturnNotice> = {
   confirmed: {
     tone: "positive",
     title: "Kimliğin doğrulandı",
-    detail: "Microsoft ile yeniden doğrulama tamamlandı. Yaklaşık 5 dakika boyunca hassas işlemleri yeniden doğrulamadan yapabilirsin.",
+    detail: "",
   },
   cancelled: {
     tone: "neutral",
-    title: "Yeniden doğrulama tamamlanmadı",
-    detail: "Hesabında değişiklik yapılmadı. İstediğinde yeniden deneyebilirsin.",
+    title: "Doğrulama iptal edildi.",
+    detail: "Değişiklik yapılmadı.",
   },
   method_available: {
     tone: "warning",
-    title: "Microsoft ile doğrulama gerekmiyor",
-    detail: "Hesabında parola, passkey ya da doğrulama uygulaması var. Hassas işlemden önce kimliğini bunlarla doğrula; Microsoft ile yeniden doğrulama yalnız hiçbiri olmayanlar içindir.",
+    title: "YTÜ hesabıyla doğrulama gerekmiyor",
+    detail: "Parolan, passkey’in ya da doğrulama uygulamanla doğrula.",
   },
   unavailable: {
     tone: "warning",
-    title: "Yeniden doğrulama kaydedilemedi",
-    detail: "Doğrulama başlatılamadı ya da sonucu kaydedilemedi. Kısa bir süre sonra yeniden dene.",
+    title: "Kimliğin doğrulanamadı",
+    detail: "Biraz sonra yeniden dene.",
   },
 };
 
@@ -87,8 +90,26 @@ function ReauthenticationNotice() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   // The Microsoft round trip ends in a full navigation, so the outcome is read once at mount.
-  const [notice] = useState<Notice | null>(() => notices[searchParams.get("sudo") ?? ""] ?? null);
+  const [notice, setNotice] = useState<ReturnNotice | null>(() => {
+    const outcome = searchParams.get("sudo");
+    return outcome && Object.hasOwn(notices, outcome) ? notices[outcome] ?? null : null;
+  });
   const handled = useRef(false);
+  const result = useRef<HTMLDivElement>(null);
+  const scrolled = useRef(0);
+  const [announced, setAnnounced] = useState(false);
+
+  const dismiss = useCallback(() => {
+    const main = result.current?.closest("main");
+    scrolled.current = main?.scrollTop ?? 0;
+    if (result.current?.contains(document.activeElement)) main?.focus({ preventScroll: true });
+    setNotice(null);
+  }, []);
+
+  // After the result leaves, scrolling belongs to the document again. Keep the same rows in view.
+  useLayoutEffect(() => {
+    if (!notice && scrolled.current) window.scrollBy(0, scrolled.current);
+  }, [notice]);
 
   useEffect(() => {
     if (!notice || handled.current) return;
@@ -99,11 +120,60 @@ function ReauthenticationNotice() {
     window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
   }, [notice, pathname, searchParams]);
 
+  useEffect(() => {
+    if (!notice) return;
+    // A page restored from the browser's back/forward cache must not repeat the result.
+    window.addEventListener("pagehide", dismiss);
+    return () => window.removeEventListener("pagehide", dismiss);
+  }, [notice, dismiss]);
+
+  useEffect(() => {
+    if (notice !== notices.cancelled) return;
+    // The live region must exist before it receives the text.
+    if (!announced) {
+      const frame = window.requestAnimationFrame(() => setAnnounced(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const timeout = window.setTimeout(dismiss, 12_000);
+    return () => window.clearTimeout(timeout);
+  }, [notice, announced, dismiss]);
+
   if (!notice) return null;
+  if (notice === notices.cancelled || notice === notices.unavailable) {
+    return (
+      <div
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-sm"
+        data-reauth-result=""
+        ref={result}
+      >
+        {notice === notices.cancelled ? (
+          <Notice
+            aria-atomic="true"
+            aria-live="polite"
+            className="gap-[9px] rounded-xl border-0 bg-foreground px-3.5 py-[13px] text-popover dark:bg-popover dark:text-foreground dark:ring-1 dark:ring-border-strong [&>svg]:text-current [&_div]:text-inherit aria-busy:opacity-0"
+            aria-busy={!announced}
+            role="status"
+          >
+            <span className="block text-[0.875rem] leading-5 font-[450] text-balance">
+              {announced ? `${notice.title} ${notice.detail}` : null}
+            </span>
+          </Notice>
+        ) : (
+          <Notice
+            className="pointer-events-auto rounded-xl bg-popover pr-12 [&>button]:top-0 [&>button]:right-0 [&>button]:size-11"
+            onDismiss={dismiss}
+            title={notice.title}
+            tone="warning"
+          >
+            {notice.detail}
+          </Notice>
+        )}
+      </div>
+    );
+  }
   return (
-    <div className="action-notice sudo-notice" data-tone={notice.tone} role="status">
-      <strong>{notice.title}</strong>
-      <span>{notice.detail}</span>
+    <div className="page-stack mb-6">
+      <PageNotice {...notice} />
     </div>
   );
 }
@@ -199,7 +269,7 @@ export function SudoProvider({ children }: { children: ReactNode }) {
   return (
     <SudoContext.Provider value={value}>
       <Suspense fallback={null}>
-        <ReauthenticationNotice />
+        <ReauthenticationNotice key={pathname} />
       </Suspense>
       {children}
       {open ? (

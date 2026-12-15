@@ -49,7 +49,7 @@ Başarısız giriş `oidc_login_failed` olarak loglanır: `reason`, varsa `provi
 
 ## Hesap erişim engeli (Redis)
 
-OIDC kimliği doğrulandıktan sonra ve her oturum kullanımında, issuer ve subject'in SHA-256 özetiyle adlanan marker, ayrılmış bir Redis'ten **tek `MGET`** ile contract sentinel'iyle birlikte okunur (`ACCOUNT_ACCESS_GATE_MODE=enforce`; Account Center Redis'e yalnız `MGET`/`GET` ile okur ve hazırlık sorgusu için `INFO` gerektirmez: bağlantıyı contract anahtarını okuyarak kanıtlar). Contract sentinel eksik ya da yanlışsa, marker bozuksa ya da Redis deadline'ı (`ACCOUNT_ACCESS_REDIS_OPERATION_TIMEOUT_MS`) aşılırsa karar `unavailable`'dır ve kimlik doğrulanmış her iş `503` ile kapanır. `blocked` karar bütün yerel subject oturumlarını revoke eder ve cookie'yi güvenli temizlik rotasında sonlandırır. Yerel çıkış ve backchannel logout bu kapıyı atlar: yalnız mevcut oturumu yok ederler. Oturum kullanımı iki aşamalıdır: PostgreSQL'den salt-okunur aday çözülür, kapı sorulur, yalnız `active` ise tutamak atomik olarak yeniden doğrulanıp dokunulur/döndürülür. `ACCOUNT_ACCESS_GATE_MODE=off` kapıyı devre dışı bırakır (her karar `active`) ve CI ile geliştirme içindir; `ACCOUNT_ERASURE_MODE=enforce` yalnız `enforce` ile başlar.
+OIDC kimliği doğrulandıktan sonra ve her oturum kullanımında, issuer ve subject'in SHA-256 özetiyle adlanan marker, ayrılmış bir Redis'ten **tek `MGET`** ile contract sentinel'iyle birlikte okunur (`ACCOUNT_ACCESS_GATE_MODE=enforce`; Account Center Redis'e yalnız `MGET`/`GET` ile okur ve hazırlık sorgusu için `INFO` gerektirmez: bağlantıyı contract anahtarını okuyarak kanıtlar). Contract sentinel eksik ya da yanlışsa, marker bozuksa ya da Redis deadline'ı (`ACCOUNT_ACCESS_REDIS_OPERATION_TIMEOUT_MS`) aşılırsa karar `unavailable`'dır ve kimlik doğrulanmış her iş `503` ile kapanır. Deadline dilimler hâlinde sayılır: sürecin kendi olay döngüsünün tıkandığı süre (uzun bir render, çöp toplama) Redis'in gecikmesi sayılmaz; yanıt vermeyen Redis'te karar yine yapılandırılan sürede `unavailable` olur. `blocked` karar bütün yerel subject oturumlarını revoke eder ve cookie'yi güvenli temizlik rotasında sonlandırır. Yerel çıkış ve backchannel logout bu kapıyı atlar: yalnız mevcut oturumu yok ederler. Oturum kullanımı iki aşamalıdır: PostgreSQL'den salt-okunur aday çözülür, kapı sorulur, yalnız `active` ise tutamak atomik olarak yeniden doğrulanıp dokunulur/döndürülür. `ACCOUNT_ACCESS_GATE_MODE=off` kapıyı devre dışı bırakır (her karar `active`) ve CI ile geliştirme içindir; `ACCOUNT_ERASURE_MODE=enforce` yalnız `enforce` ile başlar.
 
 ## Keycloak ve token sözleşmesi
 
@@ -97,6 +97,15 @@ Yazma uçları sırayla exact `Origin`, CSRF, erişim kapısı ve oturum doğrul
 | `/delete-account` Hesabı sil | core silme komutu | `deletion/prepare`, `deletion`, `deletion/status`, `deletion/status/retry` | [account-deletion.md](account-deletion.md) |
 
 `/personal-information` kalıcı olarak (308) `/identity`'ye yönlenir (`next.config.ts`; proxy'den önce çalışır). `/login` ve `/account-deletion` oturumsuz erişilebilen tek sayfalardır. `/login` yalnız söyleyecek bir şeyi olduğunda (`error`, `loggedOut=1`, `sessionEnded=1`) sayfa olarak açılır; aksi hâlde proxy aynı izinli `returnTo` ile doğrudan `/api/auth/login`'e yönlendirir (307) ve 30 sn'lik `__Host-sky-account-login-hop` çerezini koyar. Bu çerez yaşarken `/login` yeniden yönlendirmez, sayfayı gösterir; böylece `/login`'e hızla geri dönen bir tur (döngü) tek otomatik denemede durur. İstemci tarafı geçişte (RSC isteği) proxy boş 204 döner ve Next sayfayı belge olarak yeniden yükler (`src/lib/login-redirect.ts`, `src/proxy.ts`). Sayfalar sunucuda yalnız kabuğu üretir; `/identity`, `/email` ve `/security` verisini tarayıcıda ilgili uçlardan okur ve her değişiklikten sonra yeniden okur (liste sunucunun envanteridir, mutation yanıtı değil).
+
+### İç sayfaların düzeni
+
+Sayfalar `skylcn-ui` bileşenlerinden kurulur; Hesap Merkezi'nin kendi kutu, düğme ya da rozet sınıfı yoktur. `src/components/settings.tsx` (grup ve satır) ile `src/components/task-dialog.tsx` (diyalog) `skylcn-ui` parçalarını birleştiren ince sarmalayıcılardır; karşılıkları `skylcn-ui`'ye gelince kalkar.
+
+- **Sayfa** birkaç gruptan ve en çok bir dolu düğmeden oluşur. Grup başlığı sayfanın ya da tek satırının adını tekrar etmez; ortak bir bilgi ("YTÜ hesabından gelir") grubun altında bir kez yazar.
+- **Satır** en az 56 px'dir, hepsi basılır. Ok yalnız bir şey açan satırdadır. Ekleme grubun son satırıdır (marka rengi), kaldırma ve çıkış kırmızı düz yazıdır ve her zaman onay sorar.
+- **Form ve ayrıntı** diyalogda açılır (telefonda alttan), kapanınca odak açan satıra döner. Sayfadaki "Kaydet" yalnız kaydedilecek bir değişiklik varken görünür.
+- **Durum** satırın alt yazısındadır; normal olan söylenmez, eksik ya da sorunlu olan uyarı rengiyle yazılır. Rozet yalnız sayı içindir.
 
 ### Kulüp profili
 

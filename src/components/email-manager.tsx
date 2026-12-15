@@ -1,18 +1,18 @@
 "use client";
 
-import { AtSign, GraduationCap, Link2, Mail, MailCheck, MailX, Pencil, Plus, RotateCcw, Star, Trash2 } from "lucide-react";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
+import { AtSign, GraduationCap, Link2, Mail, MailCheck, Plus, Star } from "lucide-react";
+import { Button, DialogFooter, Field, Input, Notice, Radio, RadioGroup } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
-import { framedStateCard } from "@/components/framed-state";
+import type { FormEvent } from "react";
 import { parsePrimaryEmailNudge, PrimaryEmailNudgeCard } from "@/components/primary-email-nudge";
-import { FeedbackAlert, feedbackFor, loginPath, sharedCopy, useWaitSeconds } from "@/components/security-shared";
+import { FeedbackAlert, feedbackFor, fieldError as errorText, loginPath, PageNotice, sharedCopy, useWaitSeconds } from "@/components/security-shared";
 import type { Feedback } from "@/components/security-shared";
-import { SettingsGroup, StatusBadge } from "@/components/settings";
+import { DangerTextButton, SettingsGroup, SettingsList, SettingsRow } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
-import { ActionProgress, RetryableError } from "@/components/ui-states";
+import { soleFieldClass, TaskBody, TaskDetails, TaskDialog, taskFormClass } from "@/components/task-dialog";
+import { ActionProgress, LoadingList, RetryableError } from "@/components/ui-states";
 import { emailDeliveryCopy, parseUndeliverable, undeliverableRows } from "@/lib/email-delivery";
 import type { UndeliverableEmailKind } from "@/lib/email-delivery";
 import {
@@ -58,42 +58,40 @@ export type EmailPayload = {
 };
 
 export const emailCopy = {
-  loading: "E-posta adreslerin yükleniyor",
+  loading: "E-posta adresleri yükleniyor",
   loadFailed: {
-    title: "E-posta adreslerin yüklenemedi",
-    detail: "Kimlik hizmetine şu anda ulaşılamıyor. Kısa bir süre sonra yeniden deneyebilirsin.",
+    title: "E-posta adresleri yüklenemedi",
+    detail: "Biraz sonra yeniden dene.",
   },
   contract: {
-    title: "E-posta adresleri: beklenmeyen yanıt",
-    detail: "Sayfayı yenileyip yeniden dene.",
+    title: "E-posta adresleri yüklenemedi",
+    detail: "Sayfayı yenile.",
   },
   verified: "Doğrulandı",
   unverified: "Doğrulanmadı",
   linkYtu: "YTÜ hesabını bağla",
   school: {
     title: "Okul e-postası",
-    missing: "Kayıtlı değil",
-    verifiedDetail: "YTÜ Microsoft hesabınla doğrulandı. \"YTÜ ile giriş\" her zaman çalışır.",
-    unverifiedDetail: "YTÜ hesabın bağlı olmadığı için doğrulanmadı ve birincil adres yapılamaz.",
-    missingDetail: "YTÜ hesabını bağladığında okul e-postan buraya gelir.",
-    verifiedMissingDetail: "YTÜ hesabın bağlı ama okul e-postan henüz gelmedi; bir sonraki YTÜ girişinde gelir.",
+    origin: "Okul adresi YTÜ hesabından gelir.",
+    unverifiedDetail: "YTÜ hesabın bağlı değil; birincil adres yapılamaz.",
+    missingDetail: "YTÜ hesabın bağlı değil.",
+    verifiedMissingDetail: "Bir sonraki YTÜ girişinde gelir.",
   },
   personal: {
     title: "Kişisel e-posta",
-    empty: "Henüz kişisel e-posta eklemedin.",
-    emptyDetail: "Bir kişisel adres eklersen SKY LAB postalarını oraya yönlendirebilirsin.",
-    verifiedDetail: "Kodla doğrulandı.",
     unverifiedDetail: "Doğrulanmadı; birincil adres yapılamaz.",
+    address: "Adres",
+    state: "Durum",
     add: "Kişisel e-posta ekle",
     change: "Değiştir",
     remove: "Kaldır",
-    removeBlocked: "Bu adres birincil adresin ve yerine geçebilecek, YTÜ hesabınla doğrulanmış bir okul e-postan yok; kaldırırsan giriş yapabileceğin bir adres kalmaz. YTÜ hesabını bağlayabilir ya da adresi değiştirebilirsin.",
-    waiting: "Bekleyen bir kod var — gir",
+    removeBlocked: "Birincil adresin bu; yerine geçecek doğrulanmış okul e-postan yok.",
+    waiting: "Kodu gir",
     addAnother: "Başka bir adres ekle",
   },
   club: {
     title: "Kulüp e-postası",
-    detail: "Giriş için kullanılabilir; değiştirilemez.",
+    detail: "Kulüp adresiyle giriş yapabilirsin; değiştirilemez.",
   },
   /**
    * A1c: the primary is an address set before v2 that is neither the school
@@ -101,83 +99,75 @@ export const emailCopy = {
    * e-mail; it stays the primary.
    */
   legacy: {
-    badge: "Kişisel e-posta olarak doğrulanmamış",
-    detail: "Birincil adresin; kişisel e-posta olarak henüz doğrulanmadı. Bu adrese gelen 6 haneli kodu girersen kişisel e-postan olur ve birincil adresin olarak kalır.",
-    prove: "Kodla doğrula",
+    badge: "Kodla doğrulanmadı",
     title: "Birincil adresini doğrula",
-    hint: (address: string) =>
-      `${address} adresine 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girdiğinde bu adres kişisel e-postan olur ve birincil adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.`,
   },
   add: {
     title: "Kişisel e-posta ekle",
     label: "E-posta adresi",
-    hint: "Bu adrese 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Göndermeden önce kimliğini doğrulaman istenir.",
     send: "Kod gönder",
     sending: "Gönderiliyor",
     invalid: emailAddressMessage,
     alreadyYours: "Bu adres zaten hesabında kayıtlı.",
-    taken: "Bu e-posta adresi başka bir hesapta kayıtlı. Başka bir adres dene.",
+    taken: "Bu adres başka bir hesapta kayıtlı; başka bir adres dene.",
     schoolDomain: schoolDomainAddressMessage,
     clubDomain: clubDomainAddressMessage,
   },
   change: {
     title: "Kişisel e-postayı değiştir",
     label: "Yeni e-posta adresi",
-    hint: (current: string) =>
-      `Yeni adrese 6 haneli bir doğrulama kodu göndereceğiz; kod 10 dakika geçerli. Kodu girene kadar ${current} kişisel adresin olarak kalır. Göndermeden önce kimliğini doğrulaman istenir.`,
-    primary: "Birincil adresin de yeni adrese geçer.",
+    primary: "Birincil adresin de değişir.",
   },
   code: {
     title: "Doğrulama kodunu gir",
-    sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik. Kodu kimseyle paylaşma.`,
-    replaces: (current: string) => `Kodu girdiğinde ${current} yerine bu adres kişisel e-postan olur.`,
-    keepsPrimary: "Kodu girdiğinde bu adres kişisel e-postan olur; birincil adresin olarak kalır.",
+    sentTo: (address: string) => `${address} adresine 6 haneli bir kod gönderdik.`,
+    replaces: (current: string) => `${current} adresinin yerine geçecek.`,
+    oldAddressEnds: "Eski adresinle artık giriş yapamazsın.",
+    keepsPrimary: "Birincil adresin olarak kalır.",
     attemptsLeft: (attemptsLeft: number) => `${attemptsLeft} deneme hakkın kaldı.`,
     label: "Doğrulama kodu",
-    hint: "Postadaki 6 rakamı gir; araya giren boşluklar sorun değil.",
+    hint: "Kodu kimseyle paylaşma.",
     remaining: "Kalan süre:",
     confirm: "Doğrula",
     confirming: "Doğrulanıyor",
     resend: "Yeni kod gönder",
-    resent: "Yeni bir kod gönderdik. Önceki kod artık geçersiz.",
+    resent: "Yeni kod gönderildi; önceki kod geçersiz.",
     wrong: (attemptsLeft: number) => `Kod yanlış. ${attemptsLeft} deneme hakkın kaldı.`,
-    wrongUnknown: "Kod yanlış. Postadaki kodu yeniden kontrol et.",
-    exhausted: "Kodu çok kez yanlış girdin; bu kod artık geçersiz. Yeni kod iste.",
-    gone: "Bu kodun süresi dolmuş ya da kod artık geçerli değil. Yeni kod iste.",
-    expired: "Kodun süresi doldu. Yeni kod iste.",
+    wrongUnknown: "Kod yanlış.",
+    exhausted: "Çok fazla yanlış deneme; yeni kod iste.",
+    gone: "Kod geçersiz; yeni kod iste.",
+    expired: "Kodun süresi doldu; yeni kod iste.",
     confirmed: (address: string) => `${address} doğrulandı.`,
     replaced: (address: string, previous: string) =>
-      `${address} doğrulandı; kişisel e-postan artık bu adres. ${previous} ile artık giriş yapamazsın.`,
-    proven: (address: string) => `${address} doğrulandı; artık kişisel e-postan ve birincil adresin olarak kalıyor.`,
+      `${address} doğrulandı. ${previous} ile artık giriş yapamazsın.`,
+    proven: (address: string) => `${address} doğrulandı.`,
   },
   primary: {
     title: "Birincil e-posta",
+    missing: "Kayıtlı değil",
     none: (email: string | null) => email
-      ? `Şu anki birincil adresin ${email}; okul ya da kişisel adreslerinden biri değil. Aşağıdan birini seçebilirsin.`
-      : "Birincil adresin yok. Aşağıdan birini seçebilirsin.",
-    legacy: (email: string, canChoose: boolean) =>
-      `Şu anki birincil adresin ${email}; kişisel e-posta olarak henüz doğrulanmadı. Yukarıdan kodla doğrularsan birincil adresin olarak kalır.${canChoose ? " Ya da aşağıdan okul e-postanı seçebilirsin." : ""}`,
-    noAddress: "Birincil adres seçmek için önce bir kişisel e-posta ekle ya da YTÜ hesabını bağla.",
-    schoolUnverified: "YTÜ hesabın bağlanmadan birincil adres yapılamaz.",
-    personalUnverified: "Doğrulanmadığı için birincil adres yapılamaz; adresi yeniden yazıp gelen kodla doğrula.",
-    personalClub: "Kulüp adresleri birincil e-posta olamaz.",
-    save: "Birincil adresi kaydet",
+      ? `Birincil adresin ${email}.`
+      : "Birincil adresin yok.",
+    legacy: (email: string) => `Birincil adresin ${email}, doğrulanmadı.`,
+    noAddress: "Okul ya da kişisel e-postan yok.",
+    schoolUnverified: "YTÜ hesabın bağlı değil.",
+    personalUnverified: "Doğrulanmadı. Doğrulamak için adresi yeniden gir.",
+    personalClub: "Kulüp adresi birincil olamaz.",
+    save: "Kaydet",
     saving: "Kaydediliyor",
-    saved: (address: string) => `Birincil adresin güncellendi. SKY LAB postaları artık ${address} adresine gider.`,
-    sudo: "Kaydetmeden önce kimliğini doğrulaman istenir.",
+    saved: (address: string) => `Birincil adresin artık ${address}.`,
   },
   remove: {
     title: "Kişisel e-posta kaldırılsın mı?",
-    body: (address: string) => `${address} hesabından kaldırılacak. Bu adresle artık giriş yapamazsın.`,
-    primary: "Bu adres birincil adresin; kaldırınca SKY LAB postaları okul e-postana gider.",
-    sudo: "Onayladıktan sonra kimliğini doğrulaman istenir.",
+    body: (address: string) => `${address} ile artık giriş yapamazsın.`,
+    primary: "Birincil adresin okul e-postan olacak.",
     confirm: "Kaldır",
     removing: "Kaldırılıyor",
-    removed: "Kişisel e-postan kaldırıldı.",
+    removed: "Kişisel e-posta kaldırıldı.",
   },
 } as const;
 
-type Notice = { tone: "positive" | "warning"; title: string; detail: string };
+type PageNoticeState = { tone: "positive" | "warning"; title: string; detail: string };
 
 type Flow =
   /**
@@ -186,6 +176,8 @@ type Flow =
    * `waiting` restores the code panel.
    */
   | { kind: "add" | "change" | "prove"; waiting?: PendingEmailChange }
+  /** The personal address: changing and removing it start here. */
+  | { kind: "personal" }
   | { kind: "remove" };
 
 function optionalAddress(value: unknown): value is string | null {
@@ -223,19 +215,15 @@ export function parseEmailPayload(value: unknown): EmailPayload | null {
   };
 }
 
-/** The warning line under an address; the row names it with `aria-describedby`, the text carries the meaning, not the colour. */
-function DeliveryWarning({ id }: { id: string }) {
+/** An address and, under it, only what is wrong with it: a state that is fine is not said. */
+function AddressDetail({ address, problem, undeliverable }: { address: string; problem?: string | null; undeliverable: boolean }) {
   return (
-    <small id={id} className="email-delivery-warning">
-      <MailX aria-hidden="true" size={13} />
-      {emailDeliveryCopy.address}
-    </small>
+    <>
+      {address}
+      {problem ? <>{" "}<span className="mt-1 block text-warning">{problem}</span></> : null}
+      {undeliverable ? <>{" "}<span className="mt-1 block text-warning">{emailDeliveryCopy.address}</span></> : null}
+    </>
   );
-}
-
-/** The row's grouping: labelled by its address and described by the warning when there is one. */
-function rowGroup(addressId: string, warningId: string, warned: boolean) {
-  return warned ? { role: "group", "aria-labelledby": addressId, "aria-describedby": warningId } as const : {};
 }
 
 /**
@@ -346,10 +334,9 @@ function formatCountdown(seconds: number) {
 
 function YtuLink() {
   return (
-    <Link className="security-action email-link-action" href={YTU_LINK_PAGE}>
-      <Link2 aria-hidden="true" size={15} />
+    <Button render={<Link href={YTU_LINK_PAGE} />} size="lg" variant="link">
       {emailCopy.linkYtu}
-    </Link>
+    </Button>
   );
 }
 
@@ -621,94 +608,89 @@ function PersonalEmailFlow({
     }
   };
 
+  const titleId = `${baseId}-title`;
   if (!change && proving) {
-    const hintId = `${baseId}-prove-hint`;
     return (
-      <form
-        className="security-panel"
-        aria-labelledby={`${baseId}-title`}
-        aria-describedby={hintId}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!sendBlocked) void send(proving, false);
-        }}
+      <TaskDialog
+        description={proving}
+        onDismiss={() => onCancel()}
+        pending={pending}
+        title={emailCopy.legacy.title}
+        titleId={titleId}
       >
-        <h3 id={`${baseId}-title`} className="security-panel__title">
-          <MailCheck aria-hidden="true" size={16} />
-          {emailCopy.legacy.title}
-        </h3>
-        <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-        <p id={hintId} className="email-code__lead">{emailCopy.legacy.hint(proving)}</p>
-        <div className="security-panel__actions">
-          <Button type="button" disabled={pending} onClick={() => onCancel()} size="lg" variant="outline">
-            Vazgeç
-          </Button>
-          <Button type="submit" autoFocus disabled={sendBlocked} size="lg" variant="solid">
-            {pending ? <ActionProgress label={emailCopy.add.sending} /> : emailCopy.add.send}
-          </Button>
-        </div>
-      </form>
+        <form
+          className={taskFormClass}
+          aria-labelledby={titleId}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!sendBlocked) void send(proving, false);
+          }}
+        >
+          <TaskBody><FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} /></TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={() => onCancel()} size="lg" variant="ghost">
+              Vazgeç
+            </Button>
+            <Button type="submit" autoFocus disabled={sendBlocked} size="lg" variant="solid">
+              {pending ? <ActionProgress label={emailCopy.add.sending} /> : emailCopy.add.send}
+            </Button>
+          </DialogFooter>
+        </form>
+      </TaskDialog>
     );
   }
 
   if (!change) {
-    const inputId = `${baseId}-address`;
-    const hintId = `${inputId}-hint`;
-    const errorId = `${inputId}-error`;
     return (
-      <form className="security-panel" aria-labelledby={`${baseId}-title`} noValidate onSubmit={submitAddress}>
-        <h3 id={`${baseId}-title`} className="security-panel__title">
-          {replacing ? <Pencil aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={16} />}
-          {replacing ? emailCopy.change.title : emailCopy.add.title}
-        </h3>
-        <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-        <div className="sudo-field">
-          <label htmlFor={inputId}>{replacing ? emailCopy.change.label : emailCopy.add.label}</label>
-          <input
-            ref={addressInput}
-            id={inputId}
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            autoFocus
-            required
-            maxLength={MAX_EMAIL_ADDRESS_LENGTH}
-            disabled={sendBlocked}
-            aria-describedby={fieldError ? `${errorId} ${hintId}` : hintId}
-            aria-invalid={fieldError ? true : undefined}
-            value={value}
-            onChange={(event) => {
-              setValue(event.currentTarget.value);
-              if (fieldError) setFieldError(null);
-            }}
-          />
-          {fieldError ? <small id={errorId} className="security-field-error" role="alert">{fieldError}</small> : null}
-          <small id={hintId}>
-            {replacing
-              ? `${emailCopy.change.hint(replacing)}${payload.primary === "personal" ? ` ${emailCopy.change.primary}` : ""}`
-              : emailCopy.add.hint}
-          </small>
-        </div>
-        <div className="security-panel__actions">
-          <Button type="button" disabled={pending} onClick={() => onCancel()} size="lg" variant="outline">
-            Vazgeç
-          </Button>
-          <Button type="submit" disabled={sendBlocked || value.trim().length === 0} size="lg" variant="solid">
-            {pending ? <ActionProgress label={emailCopy.add.sending} /> : emailCopy.add.send}
-          </Button>
-        </div>
-      </form>
+      <TaskDialog
+        onDismiss={() => onCancel()}
+        pending={pending}
+        title={replacing ? emailCopy.change.title : emailCopy.add.title}
+        titleId={titleId}
+      >
+        <form className={taskFormClass} aria-labelledby={titleId} noValidate onSubmit={submitAddress}>
+          <TaskBody>
+            <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+            <Field
+              description={replacing && payload.primary === "personal" ? emailCopy.change.primary : undefined}
+              error={errorText(fieldError)}
+              label={replacing ? emailCopy.change.label : emailCopy.add.label}
+            >
+              <Input
+                ref={addressInput}
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+                required
+                maxLength={MAX_EMAIL_ADDRESS_LENGTH}
+                disabled={sendBlocked}
+                value={value}
+                onChange={(event) => {
+                  setValue(event.currentTarget.value);
+                  if (fieldError) setFieldError(null);
+                }}
+              />
+            </Field>
+          </TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={() => onCancel()} size="lg" variant="ghost">
+              Vazgeç
+            </Button>
+            <Button type="submit" disabled={sendBlocked || value.trim().length === 0} size="lg" variant="solid">
+              {pending ? <ActionProgress label={emailCopy.add.sending} /> : emailCopy.add.send}
+            </Button>
+          </DialogFooter>
+        </form>
+      </TaskDialog>
     );
   }
 
-  const codeId = `${baseId}-code`;
-  const codeHintId = `${codeId}-hint`;
-  const codeErrorId = `${codeId}-error`;
   const closedMessage = codeState === "exhausted"
     ? emailCopy.code.exhausted
     : codeState === "gone"
@@ -716,84 +698,80 @@ function PersonalEmailFlow({
       : expired
         ? emailCopy.code.expired
         : null;
+  const cancel = () => onCancel(codeClosed ? null : change.expiresAt);
   return (
-    <form
-      className="security-panel"
-      aria-labelledby={`${baseId}-code-title`}
-      aria-busy={pending}
-      noValidate
-      onSubmit={(event) => void submitCode(event)}
+    <TaskDialog
+      description={(
+        <>
+          {emailCopy.code.sentTo(change.address)}
+          {replacing && !sameAddress(replacing, change.address) ? ` ${emailCopy.code.replaces(replacing)}` : null}
+          {/* Only a proven address signs in, so only a proven one stops signing in. */}
+          {replacing && !sameAddress(replacing, change.address) && payload.personalEmailVerified ? ` ${emailCopy.code.oldAddressEnds}` : null}
+          {proving ? ` ${emailCopy.code.keepsPrimary}` : null}
+        </>
+      )}
+      onDismiss={cancel}
+      pending={pending}
+      title={emailCopy.code.title}
+      titleId={titleId}
     >
-      <h3 id={`${baseId}-code-title`} className="security-panel__title">
-        <MailCheck aria-hidden="true" size={16} />
-        {emailCopy.code.title}
-      </h3>
-      <p className="email-code__lead">{emailCopy.code.sentTo(change.address)}</p>
-      {replacing && !sameAddress(replacing, change.address) ? (
-        <p className="email-code__lead">{emailCopy.code.replaces(replacing)}</p>
-      ) : null}
-      {proving ? <p className="email-code__lead">{emailCopy.code.keepsPrimary}</p> : null}
-      {!codeClosed ? (
-        <p className="email-code__timer" role="timer">
-          {emailCopy.code.remaining} <strong>{formatCountdown(remaining)}</strong>
-        </p>
-      ) : null}
-      {resent ? <p className="email-code__resent" role="status">{emailCopy.code.resent}</p> : null}
-      {attemptsLeft !== null && attemptsLeft > 0 && !codeClosed && !fieldError ? (
-        <p className="email-code__timer">{emailCopy.code.attemptsLeft(attemptsLeft)}</p>
-      ) : null}
-      {closedMessage ? <FeedbackAlert feedback={{ tone: "warning", detail: closedMessage }} /> : null}
-      <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-      <div className="sudo-field">
-        <label htmlFor={codeId}>{emailCopy.code.label}</label>
-        <input
-          ref={codeInput}
-          id={codeId}
-          name="code"
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9 ]*"
-          autoComplete="one-time-code"
-          autoFocus
-          required
-          maxLength={11}
-          disabled={codeClosed}
-          readOnly={pending}
-          aria-describedby={fieldError ? `${codeErrorId} ${codeHintId}` : codeHintId}
-          aria-invalid={fieldError ? true : undefined}
-          value={code}
-          onChange={(event) => {
-            setCode(event.currentTarget.value);
-            if (fieldError) setFieldError(null);
-          }}
-        />
-        {fieldError ? <small id={codeErrorId} className="security-field-error" role="alert">{fieldError}</small> : null}
-        <small id={codeHintId}>{emailCopy.code.hint}</small>
-      </div>
-      <div className="security-panel__actions">
-        <Button
-          type="button"
-          disabled={pending}
-          onClick={() => onCancel(codeClosed ? null : change.expiresAt)}
-          size="lg"
-          variant="outline"
-        >
-          Vazgeç
-        </Button>
-        <Button type="button" disabled={sendBlocked} onClick={() => void send(change.address, true)} size="lg" variant="outline">
-          <RotateCcw aria-hidden="true" size={15} />
-          {emailCopy.code.resend}
-        </Button>
-        <Button
-          type="submit"
-          disabled={confirmBlocked || !checkEmailCode(code).ok}
-          size="lg"
-          variant="solid"
-        >
-          {pending ? <ActionProgress label={emailCopy.code.confirming} /> : emailCopy.code.confirm}
-        </Button>
-      </div>
-    </form>
+      <form
+        className={taskFormClass}
+        aria-labelledby={titleId}
+        aria-busy={pending}
+        noValidate
+        onSubmit={(event) => void submitCode(event)}
+      >
+        <TaskBody>
+          {resent ? <Notice role="status" tone="success">{emailCopy.code.resent}</Notice> : null}
+          {closedMessage ? <FeedbackAlert feedback={{ tone: "warning", detail: closedMessage }} /> : null}
+          <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+          <Field className={soleFieldClass} description={emailCopy.code.hint} error={errorText(fieldError)} label={emailCopy.code.label}>
+            <Input
+              ref={codeInput}
+              name="code"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9 ]*"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              maxLength={11}
+              disabled={codeClosed}
+              readOnly={pending}
+              value={code}
+              onChange={(event) => {
+                setCode(event.currentTarget.value);
+                if (fieldError) setFieldError(null);
+              }}
+            />
+          </Field>
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 text-xs text-muted-foreground">
+            <div>
+              {!codeClosed ? (
+                <p role="timer">
+                  {emailCopy.code.remaining} <span className="text-foreground tabular-nums">{formatCountdown(remaining)}</span>
+                </p>
+              ) : null}
+              {attemptsLeft !== null && attemptsLeft > 0 && !codeClosed && !fieldError ? (
+                <p>{emailCopy.code.attemptsLeft(attemptsLeft)}</p>
+              ) : null}
+            </div>
+            <Button type="button" disabled={sendBlocked} onClick={() => void send(change.address, true)} className="pointer-coarse:px-0" size="lg" variant="link">
+              {emailCopy.code.resend}
+            </Button>
+          </div>
+        </TaskBody>
+        <DialogFooter>
+          <Button type="button" disabled={pending} onClick={cancel} size="lg" variant="ghost">
+            Vazgeç
+          </Button>
+          <Button type="submit" disabled={confirmBlocked || !checkEmailCode(code).ok} size="lg" variant="solid">
+            {pending ? <ActionProgress label={emailCopy.code.confirming} /> : emailCopy.code.confirm}
+          </Button>
+        </DialogFooter>
+      </form>
+    </TaskDialog>
   );
 }
 
@@ -803,7 +781,6 @@ type PrimaryOption = {
   address: string;
   /** Why the option cannot be chosen, or `null`. The current primary is never disabled. */
   blocked: string | null;
-  action?: ReactNode;
 };
 
 function primaryOptions(payload: EmailPayload): PrimaryOption[] {
@@ -815,7 +792,6 @@ function primaryOptions(payload: EmailPayload): PrimaryOption[] {
       title: emailCopy.school.title,
       address: payload.schoolEmail,
       blocked: blocked ? emailCopy.primary.schoolUnverified : null,
-      ...(blocked ? { action: <YtuLink /> } : {}),
     });
   }
   if (payload.personalEmail) {
@@ -836,8 +812,10 @@ function primaryOptions(payload: EmailPayload): PrimaryOption[] {
 
 /**
  * The Primary e-mail: one radio per address that exists, the unproven ones
- * disabled with the reason (a school address needs the YTÜ link, which
- * lives on the identity page). Saving runs Sudo mode and `email/primary`;
+ * disabled with the reason (a school address needs the YTÜ link, whose row
+ * is above); with a single address that is already the primary there is
+ * nothing to choose, so it is only said. The save button appears once
+ * another address is picked. Saving runs Sudo mode and `email/primary`;
  * a `409 email_not_verified` is explained with the same way out.
  */
 function PrimarySelector({
@@ -858,7 +836,6 @@ function PrimarySelector({
   preselect?: PrimaryEmailChoice;
   onDone: (address: string) => void;
 }) {
-  const baseId = useId();
   const current = payload.primary === "none" ? null : payload.primary;
   const options = primaryOptions(payload);
   const preselected = preselect !== undefined && preselect !== current &&
@@ -925,74 +902,116 @@ function PrimarySelector({
   const legacy = legacyPrimary !== null && domainRefusalOf(legacyPrimary) === null ? legacyPrimary : null;
 
   if (options.length === 0) {
+    // The unproven primary has its own row above, with the way to prove it.
+    if (legacy) return null;
     return (
-      <div className="settings-row security-empty">
-        <span className="settings-row__icon"><Star aria-hidden="true" size={19} /></span>
-        <span className="settings-row__copy">
-          <strong>{payload.email ?? emailCopy.school.missing}</strong>
-          <small>{legacy ? emailCopy.primary.legacy(legacy, false) : emailCopy.primary.noAddress}</small>
-        </span>
-      </div>
+      <SettingsGroup footer={emailCopy.primary.noAddress}>
+        <SettingsRow
+          detail={payload.email ?? emailCopy.primary.missing}
+          icon={<Star aria-hidden="true" />}
+          title={emailCopy.primary.title}
+        />
+      </SettingsGroup>
+    );
+  }
+  if (options.length === 1 && current !== null) {
+    return (
+      <SettingsGroup>
+        <SettingsRow detail={options[0]!.address} icon={<Star aria-hidden="true" />} title={emailCopy.primary.title} />
+      </SettingsGroup>
     );
   }
 
   return (
-    <form className="email-primary" onSubmit={(event) => void save(event)} aria-busy={pending}>
-      <fieldset className="email-primary__options" disabled={pending}>
-        <legend className="sr-only">{emailCopy.primary.title}</legend>
-        {current === null ? (
-          <p className="email-primary__none">
-            {legacy ? emailCopy.primary.legacy(legacy, true) : emailCopy.primary.none(payload.email)}
-          </p>
+    <SettingsGroup
+      bare
+      description={current === null
+        ? legacy ? emailCopy.primary.legacy(legacy) : emailCopy.primary.none(payload.email)
+        : undefined}
+      title={emailCopy.primary.title}
+    >
+      <form className="flex flex-col gap-3" onSubmit={(event) => void save(event)} aria-busy={pending}>
+        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={pending}>
+          <legend className="sr-only">{emailCopy.primary.title}</legend>
+          <RadioGroup
+            disabled={pending}
+            name="primary"
+            onValueChange={(value) => {
+              setSelected(value as PrimaryEmailChoice);
+              setFeedback(null);
+              setRefusedSchool(false);
+            }}
+            value={selected}
+          >
+            <SettingsList>
+              {options.map((option) => (
+                <li key={option.which}>
+                  <Radio
+                    className="min-h-14 items-center gap-3.5 px-4 py-3 wrap-anywhere hover:bg-row-highlight"
+                    description={(
+                      <>
+                        {option.address}
+                        {option.blocked ? <>{" "}<span className="mt-1 block">{option.blocked}</span></> : null}
+                      </>
+                    )}
+                    disabled={option.blocked !== null}
+                    label={<span className="font-medium">{option.title}</span>}
+                    value={option.which}
+                  />
+                </li>
+              ))}
+            </SettingsList>
+          </RadioGroup>
+        </fieldset>
+        <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+        {refusedSchool ? <YtuLink /> : null}
+        {chosen && selected !== current ? (
+          <Button
+            ref={saveButton}
+            className="w-full sm:w-auto sm:self-end sm:px-6"
+            type="submit"
+            disabled={busy || pending || waitSeconds > 0}
+            size="lg"
+            variant="solid"
+          >
+            {pending ? <ActionProgress label={emailCopy.primary.saving} /> : emailCopy.primary.save}
+          </Button>
         ) : null}
-        {options.map((option) => {
-          const descriptionId = `${baseId}-${option.which}-blocked`;
-          return (
-            <div className="email-primary__option" key={option.which}>
-              <label className="security-checkbox">
-                <input
-                  type="radio"
-                  name="primary"
-                  value={option.which}
-                  checked={selected === option.which}
-                  disabled={option.blocked !== null}
-                  aria-describedby={option.blocked ? descriptionId : undefined}
-                  onChange={() => {
-                    setSelected(option.which);
-                    setFeedback(null);
-                    setRefusedSchool(false);
-                  }}
-                />
-                <span>
-                  <strong>{option.title}</strong>
-                  <small>{option.address}</small>
-                </span>
-              </label>
-              {option.blocked ? (
-                <div className="email-primary__blocked">
-                  <small id={descriptionId}>{option.blocked}</small>
-                  {option.action}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </fieldset>
-      <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-      {refusedSchool ? <div className="email-primary__blocked"><YtuLink /></div> : null}
-      <div className="security-panel__actions">
-        <small className="email-primary__sudo">{emailCopy.primary.sudo}</small>
-        <Button
-          ref={saveButton}
-          type="submit"
-          disabled={busy || pending || waitSeconds > 0 || !chosen || selected === current}
-          size="lg"
-          variant="solid"
-        >
-          {pending ? <ActionProgress label={emailCopy.primary.saving} /> : emailCopy.primary.save}
-        </Button>
-      </div>
-    </form>
+      </form>
+    </SettingsGroup>
+  );
+}
+
+/** The personal address: whether it is proven, the way to change it and the way to remove it. */
+function PersonalEmailDialog({ address, verified, removeBlocked, offerYtuLink, onChange, onRemove, onDismiss }: {
+  address: string;
+  verified: boolean;
+  /** It is the primary and no proven school address can take over: the dialog says so instead of offering removal. */
+  removeBlocked: boolean;
+  offerYtuLink: boolean;
+  onChange: () => void;
+  onRemove: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <TaskDialog onDismiss={onDismiss} title={emailCopy.personal.title}>
+      <TaskBody>
+        <TaskDetails
+          items={[
+            { label: emailCopy.personal.address, value: <span className="wrap-anywhere">{address}</span> },
+            { label: emailCopy.personal.state, value: verified ? emailCopy.verified : emailCopy.unverified },
+          ]}
+        />
+        {removeBlocked ? <p className="text-xs text-muted-foreground">{emailCopy.personal.removeBlocked}</p> : null}
+        {removeBlocked && offerYtuLink ? <div><YtuLink /></div> : null}
+      </TaskBody>
+      <DialogFooter>
+        {removeBlocked ? null : (
+          <DangerTextButton onClick={onRemove} type="button">{emailCopy.personal.remove}</DangerTextButton>
+        )}
+        <Button onClick={onChange} size="lg" type="button" variant="solid">{emailCopy.personal.change}</Button>
+      </DialogFooter>
+    </TaskDialog>
   );
 }
 
@@ -1047,50 +1066,47 @@ function RemoveDialog({
   };
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open && !pending) onCancel(); }}>
-      <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
-        <DialogHeader>
-          <DialogTitle>{emailCopy.remove.title}</DialogTitle>
-          <DialogDescription>{emailCopy.remove.body(payload.personalEmail)}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="account-dialog__body">
-          {payload.primary === "personal" ? (
-            <ul className="security-hints identity-consequences">
-              <li>{emailCopy.remove.primary}</li>
-            </ul>
-          ) : null}
-          <p className="identity-consequences__sudo">{emailCopy.remove.sudo}</p>
-          <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-          {noFallback && !payload.verifiedYtu ? <div className="email-primary__blocked"><YtuLink /></div> : null}
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" disabled={pending} onClick={onCancel} variant="outline">
-            Vazgeç
-          </Button>
-          <Button
-            type="button"
-            disabled={pending || waitSeconds > 0}
-            onClick={() => void remove()}
-            variant="destructive"
-          >
-            {pending ? <ActionProgress label={emailCopy.remove.removing} /> : (
-              <><Trash2 aria-hidden="true" size={16} />{emailCopy.remove.confirm}</>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <TaskDialog
+      description={(
+        <>
+          {emailCopy.remove.body(payload.personalEmail)}
+          {payload.primary === "personal" ? ` ${emailCopy.remove.primary}` : null}
+        </>
+      )}
+      onDismiss={onCancel}
+      pending={pending}
+      title={emailCopy.remove.title}
+    >
+      <TaskBody>
+        {feedback ? <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} /> : null}
+        {noFallback && !payload.verifiedYtu ? <div><YtuLink /></div> : null}
+      </TaskBody>
+      <DialogFooter>
+        <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
+          Vazgeç
+        </Button>
+        <Button
+          type="button"
+          disabled={pending || waitSeconds > 0}
+          onClick={() => void remove()}
+          size="lg"
+          variant="destructive"
+        >
+          {pending ? <ActionProgress label={emailCopy.remove.removing} /> : emailCopy.remove.confirm}
+        </Button>
+      </DialogFooter>
+    </TaskDialog>
   );
 }
 
 /**
- * The e-mail page ("E-posta ve giriş"): the School e-mail (read-only, a
- * verified badge only for a Verified YTÜ account), the Personal e-mail
+ * The e-mail page ("E-posta ve giriş"): the School e-mail (read-only),
+ * the Personal e-mail
  * (add or change with a mailed six-digit code typed into this page, remove)
  * and the Primary e-mail choice, all read from `/api/account/email` and
  * re-read after every change; the server's addresses, not the answer of a
  * mutation, are what the page shows. A change still waiting for its code
- * (`/api/account/email/pending`) reopens the code panel on load and when the
+ * (`/api/account/email/pending`) reopens the code dialog on load and when the
  * person comes back to the page (from the mail app), never over a form they
  * are using.
  */
@@ -1109,7 +1125,7 @@ export function EmailManager({ intent = null }: {
   const [problem, setProblem] = useState<{ title: string; detail: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [flow, setFlow] = useState<Flow | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<PageNoticeState | null>(null);
   const firstLoadStarted = useRef(false);
   /** Read by the visibility listener, which must not replace a flow the person opened meanwhile. */
   const flowRef = useRef<Flow | null>(null);
@@ -1121,10 +1137,8 @@ export function EmailManager({ intent = null }: {
    */
   const [dismissed, setDismissed] = useState<string | null>(null);
   const dismissedRef = useRef<string | null>(null);
-  const removeBlockedId = useId();
-  const legacyRefusalId = useId();
-  const rowIds = useId();
   const trigger = useRef<HTMLElement | null>(null);
+  const waitingButton = useRef<HTMLButtonElement>(null);
   const noticeRef = useRef<HTMLDivElement | null>(null);
   const focusNotice = useRef(false);
   /** Bumped by the K4c nudge: rebuilds the primary choice with the personal address preselected. */
@@ -1249,6 +1263,8 @@ export function EmailManager({ intent = null }: {
     trigger.current = null;
     queueMicrotask(() => {
       if (element?.isConnected) element.focus();
+      // The waiting row mounts again when the code dialog closes.
+      else if (openCode) waitingButton.current?.focus();
     });
   }, [changeFlow, dismiss]);
 
@@ -1258,7 +1274,7 @@ export function EmailManager({ intent = null }: {
     setPrimaryRequest(0);
     trigger.current = null;
     focusNotice.current = true;
-    setNotice({ tone: "positive", title: "İşlem tamamlandı", detail });
+    setNotice({ tone: "positive", title: detail, detail: "" });
     await load(true);
   }, [changeFlow, dismiss, load]);
 
@@ -1267,13 +1283,7 @@ export function EmailManager({ intent = null }: {
     await load(true);
   }, [invalidateSudo, load]);
 
-  if (loading && !payload) {
-    return (
-      <section className={`${framedStateCard} session-state`} aria-label={emailCopy.loading}>
-        <ActionProgress label={emailCopy.loading} size={72} />
-      </section>
-    );
-  }
+  if (loading && !payload) return <LoadingList label={emailCopy.loading} />;
 
   if (problem || !payload) {
     return (
@@ -1297,23 +1307,15 @@ export function EmailManager({ intent = null }: {
   const removeBlocked = payload.primary === "personal" && !schoolFallback;
   const nudge = shownNudge(payload);
   const warned = undeliverableRows(payload, payload.undeliverable);
-  const ids = {
-    school: `${rowIds}-school`,
-    schoolWarning: `${rowIds}-school-warning`,
-    personal: `${rowIds}-personal`,
-    personalWarning: `${rowIds}-personal-warning`,
-    legacy: `${rowIds}-legacy`,
-    legacyWarning: `${rowIds}-legacy-warning`,
-  };
+  const footer = [
+    payload.verifiedYtu && payload.schoolEmail ? emailCopy.school.origin : null,
+    payload.clubEmail ? emailCopy.club.detail : null,
+  ].filter(Boolean).join(" ");
+  const schoolProblem = payload.verifiedYtu ? null : emailCopy.school.unverifiedDetail;
 
   return (
     <>
-      {notice ? (
-        <div ref={noticeRef} className="action-notice security-notice" data-tone={notice.tone} role="status" tabIndex={-1}>
-          <strong>{notice.title}</strong>
-          <span>{notice.detail}</span>
-        </div>
-      ) : null}
+      {notice ? <PageNotice ref={noticeRef} tone={notice.tone} title={notice.title} detail={notice.detail} /> : null}
 
       {nudge ? (
         <PrimaryEmailNudgeCard
@@ -1329,187 +1331,106 @@ export function EmailManager({ intent = null }: {
         />
       ) : null}
 
-      <SettingsGroup title={emailCopy.school.title}>
-        <div className="settings-row" data-has-trailing="" {...rowGroup(ids.school, ids.schoolWarning, warned.school)}>
-          <span className="settings-row__icon"><GraduationCap aria-hidden="true" size={19} /></span>
-          <span className="settings-row__copy">
-            <strong id={ids.school} className="email-address">{payload.schoolEmail ?? emailCopy.school.missing}</strong>
-            <small>
-              {payload.schoolEmail
-                ? payload.verifiedYtu ? emailCopy.school.verifiedDetail : emailCopy.school.unverifiedDetail
-                : payload.verifiedYtu ? emailCopy.school.verifiedMissingDetail : emailCopy.school.missingDetail}
-            </small>
-            {warned.school ? <DeliveryWarning id={ids.schoolWarning} /> : null}
-          </span>
-          {!payload.verifiedYtu || payload.schoolEmail ? (
-            <div className="settings-row__trailing security-row-actions">
-              {payload.verifiedYtu ? <StatusBadge tone="positive">{emailCopy.verified}</StatusBadge> : <YtuLink />}
-            </div>
-          ) : null}
-        </div>
-      </SettingsGroup>
-
-      <SettingsGroup title={emailCopy.personal.title}>
+      <SettingsGroup footer={footer || undefined}>
+        <SettingsRow
+          detail={payload.schoolEmail
+            ? <AddressDetail address={payload.schoolEmail} problem={schoolProblem} undeliverable={warned.school} />
+            : payload.verifiedYtu ? emailCopy.school.verifiedMissingDetail : emailCopy.school.missingDetail}
+          icon={<GraduationCap aria-hidden="true" />}
+          title={emailCopy.school.title}
+        />
         {personalEmail ? (
-          <div className="settings-row" data-has-trailing="" {...rowGroup(ids.personal, ids.personalWarning, warned.personal)}>
-            <span className="settings-row__icon"><Mail aria-hidden="true" size={19} /></span>
-            <span className="settings-row__copy">
-              <strong id={ids.personal} className="email-address">{personalEmail}</strong>
-              <small>{payload.personalEmailVerified ? emailCopy.personal.verifiedDetail : emailCopy.personal.unverifiedDetail}</small>
-              {warned.personal ? <DeliveryWarning id={ids.personalWarning} /> : null}
-            </span>
-            <div className="settings-row__trailing security-row-actions">
-              <StatusBadge tone={payload.personalEmailVerified ? "positive" : "warning"}>
-                {payload.personalEmailVerified ? emailCopy.verified : emailCopy.unverified}
-              </StatusBadge>
-              <button
-                className="security-action"
-                type="button"
-                aria-label={`${personalEmail} — ${emailCopy.personal.change}`}
-                disabled={busy}
-                onClick={(event) => openFlow({ kind: "change" }, event.currentTarget)}
-              >
-                <Pencil aria-hidden="true" size={15} />
-                {emailCopy.personal.change}
-              </button>
-              <Button
-                type="button"
-                aria-label={`${personalEmail} — ${emailCopy.personal.remove}`}
-                aria-describedby={removeBlocked ? removeBlockedId : undefined}
-                disabled={busy || removeBlocked}
-                onClick={(event) => openFlow({ kind: "remove" }, event.currentTarget)}
-                size="lg"
-                variant="destructive"
-              >
-                <Trash2 aria-hidden="true" size={15} />
-                {emailCopy.personal.remove}
-              </Button>
-            </div>
-          </div>
-        ) : legacyPrimary ? (
-          <>
-            <div className="settings-row" data-has-trailing="" {...rowGroup(ids.legacy, ids.legacyWarning, warned.legacy)}>
-              <span className="settings-row__icon"><Mail aria-hidden="true" size={19} /></span>
-              <span className="settings-row__copy">
-                <strong id={ids.legacy} className="email-address">{legacyPrimary}</strong>
-                <small id={legacyRefusal ? legacyRefusalId : undefined}>
-                  {legacyRefusal ?? emailCopy.legacy.detail}
-                </small>
-                {warned.legacy ? <DeliveryWarning id={ids.legacyWarning} /> : null}
-              </span>
-              <div className="settings-row__trailing security-row-actions">
-                <StatusBadge tone="warning">{emailCopy.legacy.badge}</StatusBadge>
-                <button
-                  className="security-action"
-                  type="button"
-                  aria-label={`${legacyPrimary} — ${emailCopy.legacy.prove}`}
-                  aria-describedby={legacyRefusal ? legacyRefusalId : undefined}
-                  disabled={busy || legacyRefusal !== null}
-                  onClick={(event) => openFlow({ kind: "prove" }, event.currentTarget)}
-                >
-                  <MailCheck aria-hidden="true" size={15} />
-                  {emailCopy.legacy.prove}
-                </button>
-              </div>
-            </div>
-            <div className="security-group-actions">
-              <button
-                className="security-action"
-                type="button"
-                disabled={busy}
-                onClick={(event) => openFlow({ kind: "add" }, event.currentTarget)}
-              >
-                <Plus aria-hidden="true" size={15} />
-                {emailCopy.personal.addAnother}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="settings-row security-empty">
-              <span className="settings-row__icon"><Mail aria-hidden="true" size={19} /></span>
-              <span className="settings-row__copy">
-                <strong>{emailCopy.personal.empty}</strong>
-                <small>{emailCopy.personal.emptyDetail}</small>
-              </span>
-            </div>
-            <div className="security-group-actions">
-              <button
-                className="security-action"
-                type="button"
-                disabled={busy}
-                onClick={(event) => openFlow({ kind: "add" }, event.currentTarget)}
-              >
-                <Plus aria-hidden="true" size={15} />
-                {emailCopy.personal.add}
-              </button>
-            </div>
-          </>
-        )}
-        {personalEmail && removeBlocked ? (
-          <div className="security-group-actions">
-            <small id={removeBlockedId} className="security-group-actions__hint">{emailCopy.personal.removeBlocked}</small>
-            {!payload.verifiedYtu ? <YtuLink /> : null}
-          </div>
-        ) : null}
-        {dismissed !== null && flow === null ? (
-          <div className="security-group-actions">
-            <button
-              className="security-action"
-              type="button"
-              onClick={(event) => {
-                trigger.current = event.currentTarget;
-                void restoreWaiting(payload, false);
-              }}
-            >
-              <MailCheck aria-hidden="true" size={15} />
-              {emailCopy.personal.waiting}
-            </button>
-          </div>
-        ) : null}
-        {flow && flow.kind !== "remove" ? (
-          <PersonalEmailFlow
-            key={flow.waiting?.expiresAt ?? flow.kind}
-            payload={payload}
-            replacing={flow.kind === "change" ? personalEmail : null}
-            proving={flow.kind === "prove" ? legacyPrimary : null}
-            waiting={flow.waiting}
-            onDone={(address) => void finish(
-              flow.kind === "change" && personalEmail && !sameAddress(personalEmail, address)
-                ? emailCopy.code.replaced(address, personalEmail)
-                : flow.kind === "prove"
-                  ? emailCopy.code.proven(address)
-                  : emailCopy.code.confirmed(address),
+          <SettingsRow
+            detail={(
+              <AddressDetail
+                address={personalEmail}
+                problem={payload.personalEmailVerified ? null : emailCopy.personal.unverifiedDetail}
+                undeliverable={warned.personal}
+              />
             )}
-            onCancel={closeFlow}
-            {...callbacks}
+            icon={<Mail aria-hidden="true" />}
+            onPress={(event) => openFlow({ kind: "personal" }, event.currentTarget)}
+            title={emailCopy.personal.title}
           />
         ) : null}
+        {legacyPrimary ? (
+          // Its code makes it the personal address; a YTÜ or club address never can, so the row only says why.
+          <SettingsRow
+            detail={(
+              <AddressDetail
+                address={legacyPrimary}
+                problem={legacyRefusal ?? emailCopy.legacy.badge}
+                undeliverable={warned.legacy}
+              />
+            )}
+            icon={<Mail aria-hidden="true" />}
+            onPress={legacyRefusal ? undefined : (event) => openFlow({ kind: "prove" }, event.currentTarget)}
+            title={emailCopy.primary.title}
+          />
+        ) : null}
+        {payload.clubEmail ? (
+          <SettingsRow detail={payload.clubEmail} icon={<AtSign aria-hidden="true" />} title={emailCopy.club.title} />
+        ) : null}
+        {dismissed !== null && flow === null ? (
+          <SettingsRow
+            buttonRef={waitingButton}
+            icon={<MailCheck aria-hidden="true" />}
+            onPress={() => void restoreWaiting(payload, false)}
+            title={emailCopy.personal.waiting}
+            tone="action"
+          />
+        ) : null}
+        {!personalEmail ? (
+          <SettingsRow
+            icon={<Plus aria-hidden="true" />}
+            onPress={(event) => openFlow({ kind: "add" }, event.currentTarget)}
+            title={legacyPrimary ? emailCopy.personal.addAnother : emailCopy.personal.add}
+            tone="action"
+          />
+        ) : null}
+        {!payload.verifiedYtu ? (
+          <SettingsRow href={YTU_LINK_PAGE} icon={<Link2 aria-hidden="true" />} title={emailCopy.linkYtu} tone="action" />
+        ) : null}
       </SettingsGroup>
 
-      {payload.clubEmail ? (
-        <SettingsGroup title={emailCopy.club.title}>
-          <div className="settings-row">
-            <span className="settings-row__icon"><AtSign aria-hidden="true" size={19} /></span>
-            <span className="settings-row__copy">
-              <strong className="email-address">{payload.clubEmail}</strong>
-              <small>{emailCopy.club.detail}</small>
-            </span>
-          </div>
-        </SettingsGroup>
-      ) : null}
+      <PrimarySelector
+        key={`${payload.primary}|${payload.schoolEmail ?? ""}|${personalEmail ?? ""}|${payload.verifiedYtu}|${payload.personalEmailVerified}|${primaryRequest}`}
+        payload={payload}
+        busy={busy}
+        {...(primaryRequest > 0 ? { preselect: "personal" as const } : {})}
+        onDone={(address) => void finish(emailCopy.primary.saved(address))}
+        {...callbacks}
+      />
 
-      <SettingsGroup title={emailCopy.primary.title}>
-        <PrimarySelector
-          key={`${payload.primary}|${payload.schoolEmail ?? ""}|${personalEmail ?? ""}|${payload.verifiedYtu}|${payload.personalEmailVerified}|${primaryRequest}`}
+      {flow?.kind === "personal" && personalEmail ? (
+        <PersonalEmailDialog
+          address={personalEmail}
+          offerYtuLink={!payload.verifiedYtu}
+          onChange={() => changeFlow({ kind: "change" })}
+          onDismiss={() => closeFlow()}
+          onRemove={() => changeFlow({ kind: "remove" })}
+          removeBlocked={removeBlocked}
+          verified={payload.personalEmailVerified}
+        />
+      ) : null}
+      {flow?.kind === "add" || flow?.kind === "change" || flow?.kind === "prove" ? (
+        <PersonalEmailFlow
+          key={flow.waiting?.expiresAt ?? flow.kind}
           payload={payload}
-          busy={busy}
-          {...(primaryRequest > 0 ? { preselect: "personal" as const } : {})}
-          onDone={(address) => void finish(emailCopy.primary.saved(address))}
+          replacing={flow.kind === "change" ? personalEmail : null}
+          proving={flow.kind === "prove" ? legacyPrimary : null}
+          waiting={flow.waiting}
+          onDone={(address) => void finish(
+            flow.kind === "change" && personalEmail && !sameAddress(personalEmail, address)
+              ? emailCopy.code.replaced(address, personalEmail)
+              : flow.kind === "prove"
+                ? emailCopy.code.proven(address)
+                : emailCopy.code.confirmed(address),
+          )}
+          onCancel={closeFlow}
           {...callbacks}
         />
-      </SettingsGroup>
-
+      ) : null}
       {flow?.kind === "remove" && personalEmail ? (
         <RemoveDialog
           payload={{ ...payload, personalEmail }}

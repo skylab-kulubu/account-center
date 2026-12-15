@@ -99,12 +99,12 @@ describe("SudoDialog", () => {
     passwordTab.focus();
     fireEvent.keyDown(passwordTab, { key: "End" });
     const totpTab = screen.getByRole("tab", { name: "Doğrulama kodu" });
-    expect(totpTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(totpTab).toHaveAttribute("aria-selected", "true"));
     expect(totpTab).toHaveFocus();
     fireEvent.keyDown(totpTab, { key: "ArrowRight" });
-    expect(passwordTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(passwordTab).toHaveAttribute("aria-selected", "true"));
     fireEvent.keyDown(passwordTab, { key: "ArrowLeft" });
-    expect(totpTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(totpTab).toHaveAttribute("aria-selected", "true"));
 
     const input = screen.getByLabelText("Doğrulama kodu", { selector: "input" });
     expect(input).toHaveAttribute("inputmode", "numeric");
@@ -237,28 +237,28 @@ describe("SudoDialog", () => {
     render(<SudoDialog returnTo="/security" onVerified={vi.fn()} onDismiss={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Passkey ile doğrula" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Passkey doğrulaması tamamlanmadı");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Passkey ile doğrulanmadı");
 
     cleanup();
     vi.stubGlobal("navigator", { ...navigator, credentials: undefined });
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(methods({ methods: ["passkey"] }));
     render(<SudoDialog returnTo="/security" onVerified={vi.fn()} onDismiss={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Passkey ile doğrula" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Bu tarayıcı passkey doğrulamasını desteklemiyor");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bu tarayıcı passkey desteklemiyor");
   });
 
   it("offers the Microsoft re-authentication when no method exists, returning to the page", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(methods({ methods: [], fallback: "microsoft" }));
     render(<SudoDialog returnTo="/security" onVerified={vi.fn()} onDismiss={vi.fn()} />);
 
-    const button = await screen.findByRole("button", { name: "Microsoft ile yeniden doğrula" });
+    const button = await screen.findByRole("button", { name: "YTÜ hesabıyla doğrula" });
     const form = button.closest("form")!;
     expect(form).toHaveAttribute("action", "/api/account/sudo/reauthenticate");
     expect(form).toHaveAttribute("method", "post");
     expect(form.querySelector("input[name='csrfToken']")).toHaveValue("session-bound-csrf");
     expect(form.querySelector("input[name='returnTo']")).toHaveValue("/security");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    expect(screen.getByText(/parola, passkey ya da doğrulama uygulaması tanımlı değil/)).toBeInTheDocument();
+    expect(screen.getByText(/parola, passkey ya da doğrulama uygulaması yok/)).toBeInTheDocument();
   });
 
   it("closes without a network call when a fresh proof already exists", async () => {
@@ -294,7 +294,6 @@ describe("SudoDialog", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Kimliğini doğrula" });
     const input = await within(dialog).findByLabelText("Parola", { selector: "input" });
-    expect(dialog).toHaveAttribute("aria-describedby");
 
     fireEvent.pointerDown(document.body);
     fireEvent.click(document.body);
@@ -317,7 +316,7 @@ describe("SudoDialog", () => {
   it("explains a disabled account without reloading, but reloads the CSRF proof on a plain 403", async () => {
     const request = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(methods({ methods: ["password"] }))
-      .mockResolvedValueOnce(json({ error: "disabled", detail: "Hesabın devre dışı. Yönetim ekibiyle iletişime geç." }, 403))
+      .mockResolvedValueOnce(json({ error: "disabled", detail: "Hesabın kapalı. Yönetim ekibine yaz." }, 403))
       .mockResolvedValueOnce(json({ error: "forbidden" }, 403))
       .mockResolvedValueOnce(methods({ methods: ["password"], csrfToken: "renewed-csrf" }))
       .mockResolvedValueOnce(json({ method: "password", expiresAt: "2026-09-21T13:15:18.000Z" }));
@@ -328,13 +327,12 @@ describe("SudoDialog", () => {
     fireEvent.change(input, { target: { value: secretPassword } });
     fireEvent.submit(input.closest("form")!);
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Hesabın devre dışı. Yönetim ekibiyle iletişime geç.");
-    expect(alert).toHaveAttribute("data-tone", "danger");
+    expect(alert).toHaveTextContent("Hesabın kapalı. Yönetim ekibine yaz.");
     expect(request).toHaveBeenCalledTimes(2);
 
     fireEvent.change(input, { target: { value: secretPassword } });
     fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Oturum bilgin yenilendi"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Doğrulama tamamlanamadı"));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
     fireEvent.change(input, { target: { value: secretPassword } });
     fireEvent.submit(input.closest("form")!);
@@ -345,7 +343,7 @@ describe("SudoDialog", () => {
   it("fails closed on a methods payload that drifts from the contract", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json({ methods: ["sms"], fallback: null, active: null, csrfToken: "c" }));
     render(<SudoDialog returnTo="/security" onVerified={vi.fn()} onDismiss={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Doğrulama yöntemlerin alınamadı");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Doğrulama yöntemleri yüklenemedi");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 });
@@ -360,7 +358,7 @@ describe("SudoDialog e-mail code", () => {
     const onVerified = vi.fn();
     render(<SudoDialog returnTo="/security" onVerified={onVerified} onDismiss={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: "E-postama kod gönder" }));
-    const input = await screen.findByLabelText("E-posta doğrulama kodu");
+    const input = await screen.findByLabelText("E-postadaki kod");
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toHaveAttribute("autocomplete", "one-time-code");
     expect(screen.getByRole("status")).toHaveTextContent("birincil e-posta");
@@ -374,6 +372,6 @@ describe("SudoDialog e-mail code", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(methods({ methods: ["email-code"], fallback: "microsoft" }));
     render(<SudoDialog returnTo="/security" onVerified={vi.fn()} onDismiss={vi.fn()} />);
     expect(await screen.findByRole("tab", { name: "E-posta kodu" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Microsoft ile yeniden doğrula" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "YTÜ hesabıyla doğrula" })).toBeVisible();
   });
 });

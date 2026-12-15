@@ -32,7 +32,7 @@ describe("AppPreferencesList", () => {
     renderList();
     expect(screen.getByText("Forms")).toBeInTheDocument();
     expect(screen.getByText("Yönetim paneli")).toBeInTheDocument();
-    expect(screen.getByText(/2 ayar · Son değişiklik/)).toBeInTheDocument();
+    expect(screen.getByText(/^2 ayar ·/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tümünü sıfırla" })).toBeInTheDocument();
   });
 
@@ -50,7 +50,7 @@ describe("AppPreferencesList", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Sıfırla" }));
 
-    expect(await screen.findByText("Forms ayarları sıfırlandı.")).toHaveAttribute("role", "status");
+    expect((await screen.findByText("Forms ayarları sıfırlandı.")).closest("[role='status']")).not.toBeNull();
     expect(fetchMock).toHaveBeenCalledWith("/api/account/app-preferences/forms", expect.objectContaining({
       method: "DELETE",
       credentials: "same-origin",

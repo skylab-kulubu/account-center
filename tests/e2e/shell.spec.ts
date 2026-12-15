@@ -25,7 +25,7 @@ function failOnPageErrors(page: Page) {
  * page once, which discards a navigation started from the old document, so
  * the submit is repeated on the new one (every mocked answer is idempotent).
  */
-async function submitInjectedForm(page: Page, action: string, expectedUrl: RegExp) {
+async function submitInjectedForm(page: Page, action: string, expectedUrl: string | RegExp) {
   await expect(async () => {
     await page.evaluate((target) => {
       const form = document.createElement("form");
@@ -77,7 +77,7 @@ function monitorTokenCanaries(page: Page, canaries: string[]) {
         heading: document.querySelector("h1")?.textContent?.trim() ?? null,
       }));
       expect(candidate.pathname).toBe("/security");
-      expect(candidate.heading).toBe("Güvenlik");
+      expect(candidate.heading).toBe("Parola ve güvenlik");
       browserSnapshot = candidate;
     }).toPass({ timeout: 10_000 });
     expect(browserSnapshot).toBeDefined();
@@ -239,9 +239,9 @@ test("account deletion remains visibly inert while the production rollout flag i
   await gotoAuthenticatedPage(page, "/delete-account");
 
   await expect(page.getByRole("heading", { name: "Hesabı sil" })).toBeVisible();
-  await expect(page.getByText("Silme akışı henüz etkin değil")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Hesabımı silmek istiyorum" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Hesabımı kalıcı olarak sil" })).toHaveCount(0);
+  await expect(page.getByText("Hesap silme henüz açık değil")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Devam et" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hesabı sil" })).toHaveCount(0);
 });
 
 test("public deletion status works without a session and never renders its receipt", async ({ context, page }, testInfo) => {
@@ -314,7 +314,7 @@ test("deletion status steps fit a 375 px screen", async ({ context, page }, test
 
   await expect(page.getByRole("heading", { name: "Verilerin siliniyor" })).toBeVisible();
   await expect(page.getByText(/En geç/)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "İşlemi yeniden dene" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Yeniden dene" })).toHaveCount(0);
   const labels = page.locator('[data-slot="stepper"] li p');
   await expect(labels).toHaveText(["Talep alındı", "Siliniyor", "Tamamlandı"]);
   const cut = await labels.evaluateAll((nodes) => nodes
@@ -350,12 +350,20 @@ test("uncertain native deletion submit navigates to sessionless recovery without
     },
     body: "",
   }));
+  // The page's own first read says it runs; the network need not go idle in `next dev`
+  const firstRead = page.waitForResponse((response) => response.url().endsWith("/api/account/deletion/status"));
   await page.goto("/account-deletion");
-  await page.waitForLoadState("networkidle");
-  await submitInjectedForm(page, "/api/account/deletion", new RegExp(
-    `^${baseUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/account-deletion(?:\\?recovery=1)?$`,
-  ));
-  await expect(page.getByRole("heading", { name: "Durum alınamadı" })).toBeVisible();
+  expect((await firstRead).status()).toBe(503);
+  // The first 503 already shows the recovery UI. Prove the form actually navigated.
+  const [redirect] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url() === `${baseUrl}/api/account/deletion` &&
+      response.request().method() === "POST" && response.request().isNavigationRequest(),
+    ),
+    submitInjectedForm(page, "/api/account/deletion", `${baseUrl}/account-deletion?recovery=1`),
+  ]);
+  expect(redirect.status()).toBe(303);
+  await expect(page.getByRole("heading", { name: "Durum yüklenemedi" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Yeniden kontrol et" })).toBeVisible();
   expect(await page.content()).not.toContain(localReceipt);
   expect((await context.cookies()).find(
@@ -376,7 +384,7 @@ test("native deletion errors return to branded actionable recovery UI", async ({
   }));
   await gotoAuthenticatedPage(page, "/delete-account");
   await submitInjectedForm(page, "/api/account/deletion", /\/delete-account\?deletionError=sudo_rejected$/);
-  await expect(page.getByRole("status")).toContainText("Hesabında hiçbir değişiklik yapılmadı");
+  await expect(page.getByRole("status")).toContainText("hesabında değişiklik yapılmadı");
   await page.unroute("**/api/account/deletion");
 
   await page.route("**/api/account/deletion", (route) => route.fulfill({
@@ -388,7 +396,7 @@ test("native deletion errors return to branded actionable recovery UI", async ({
     body: "",
   }));
   await submitInjectedForm(page, "/api/account/deletion", /\/delete-account\?deletionError=proof_expired$/);
-  await expect(page.getByRole("status")).toContainText("Doğrulama süren doldu");
+  await expect(page.getByRole("status")).toContainText("Doğrulamanın süresi doldu");
   expect(await page.content()).not.toContain("provider unavailable");
 });
 
@@ -536,30 +544,62 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
   await expect.poll(() => refreshResponses).toBeGreaterThan(responsesBeforeInterval);
 
   await page.getByRole("navigation", { name: "Hesap ayarları" })
-    .getByRole("link", { name: "Güvenlik" })
+    .getByRole("link", { name: "Parola ve güvenlik" })
     .click();
   await expect(page).toHaveURL(/\/security$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
   await assertTokensStayedServerSide();
   expect(errors).toEqual([]);
 });
 
-test("mobile pages keep the section tabs, the account at the top right and a way back to the section", async ({ context, page }, testInfo) => {
+test("phones open every page from Hesap Merkezi's list and go back with the arrow, the account at the top right", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `${testInfo.project.name}-${testInfo.retry}`);
-  await page.goto("/sessions");
+  // Cihazlar and Parola ve güvenlik read the realm in the browser; the seeded session has nothing there to read
+  await page.route("**/api/account/sessions", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { sessions: [], csrfToken: "session-bound-csrf" } })
+    : route.fallback());
+  await mockSecurityInventory(page);
+  // Let the shell's first refresh rotate the handle before the in-app moves below
+  await gotoAuthenticatedPage(page, "/sessions");
 
   await expect(page.getByRole("heading", { level: 1, name: "Cihazlar" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Güvenlik" })).toHaveAttribute("href", "/security");
-  const tabs = page.getByRole("navigation", { name: "Hesap bölümleri" });
-  await expect(tabs).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveText("Güvenlik");
+  // No tabs and no side menu on a phone (Meta's Accounts Center): the arrow leads back
+  await expect(page.getByRole("navigation", { name: "Hesap bölümleri" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Hesap ayarları" })).toBeHidden();
   const account = page.getByRole("banner").getByRole("button", { name: /^Hesap/ });
   await expect(account).toBeVisible();
-  const box = (await account.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(36);
-  expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+  const accountBox = (await account.boundingBox())!;
+  expect(accountBox.width).toBeGreaterThanOrEqual(36);
+  expect(accountBox.x + accountBox.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+
+  const toSection = page.getByRole("main").getByRole("link", { name: "Geri: Parola ve güvenlik" });
+  await expect(toSection).toHaveAttribute("href", "/security");
+  const arrow = (await toSection.boundingBox())!;
+  expect(arrow.width).toBeGreaterThanOrEqual(44);
+  expect(arrow.height).toBeGreaterThanOrEqual(44);
+  await toSection.click();
+  await expect(page).toHaveURL(/\/security$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
+
+  await page.getByRole("main").getByRole("link", { name: "Geri: Hesap Merkezi" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Hesap Merkezi" })).toBeVisible();
+  const list = page.getByRole("navigation", { name: "Hesap ayarları" });
+  await expect(list).toBeVisible();
+  // The page slid in from the left; measure where it settles
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  const rows = list.getByRole("link");
+  await expect(rows.first()).toHaveAttribute("href", "/personal-info");
+  // The link's press area is the whole row (its ::after covers the list item)
+  for (const row of await list.getByRole("listitem").all()) {
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(56);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  await list.getByRole("link", { name: /^Veri ve gizlilik/ }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Veri ve gizlilik" })).toBeVisible();
 });
 
 test("session management confirms a revoke and keeps the current browser signed in", async ({ context, page }, testInfo) => {
@@ -621,13 +661,19 @@ test("session management confirms a revoke and keeps the current browser signed 
   });
 
   await page.goto("/sessions");
-  await expect(page.getByText("MacBook · macOS · 15.6")).toBeVisible();
-  await expect(page.getByText("iPhone · iOS · 26.0")).toBeVisible();
+  const currentDevice = page.getByRole("button", { name: "MacBook", exact: true });
+  const otherDevice = page.getByRole("button", { name: "iPhone", exact: true });
+  await expect(currentDevice).toHaveAccessibleDescription("Chrome · Bu cihaz");
+  await expect(otherDevice).toBeVisible();
   expect(await page.locator("body").textContent()).not.toContain(reference);
 
-  const revokeTrigger = page.getByRole("button", { name: "Oturumu kapat" });
-  await revokeTrigger.click();
-  const dialog = page.getByRole("alertdialog", { name: "Oturumu kapat" });
+  // A device opens its details; signing it out there asks first
+  const askSignOut = async () => {
+    await otherDevice.click();
+    await page.getByRole("dialog", { name: "iPhone" }).getByRole("button", { name: "Bu cihazdan çıkış yap" }).click();
+  };
+  await askSignOut();
+  const dialog = page.getByRole("alertdialog", { name: "Çıkış yap", exact: true });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Vazgeç" })).toBeFocused();
@@ -652,18 +698,18 @@ test("session management confirms a revoke and keeps the current browser signed 
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(revokeTrigger).toBeFocused();
+  await expect(otherDevice).toBeFocused();
 
-  await revokeTrigger.click();
+  await askSignOut();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Oturumu kapat" }).click();
+  await dialog.getByRole("button", { name: "Çıkış yap", exact: true }).click();
 
   await expect.poll(() => revokeStatus).toBe(204);
-  const singleSuccess = page.getByText("Oturum kapatıldı.");
+  const singleSuccess = page.getByRole("status").filter({ hasText: "Çıkış yapıldı." });
   await expect(singleSuccess).toBeVisible();
   await expect(singleSuccess).toBeFocused();
-  await expect(page.getByText("iPhone · iOS · 26.0")).toBeHidden();
-  await expect(page.getByText("MacBook · macOS · 15.6")).toBeVisible();
+  await expect(otherDevice).toBeHidden();
+  await expect(currentDevice).toBeVisible();
   expect(revokeHeaders?.["x-csrf-token"]).toBe(csrfToken);
   expect(revokeHeaders?.origin).toBe(baseUrl);
   expect(
@@ -672,17 +718,18 @@ test("session management confirms a revoke and keeps the current browser signed 
 
   sessions = [current, other];
   await page.reload();
-  const bulkTrigger = page.getByRole("button", { name: "Diğer tüm oturumları kapat" });
+  const bulkTrigger = page.getByRole("button", { name: "Diğer cihazlardan çıkış yap" });
   await bulkTrigger.click();
-  const bulkDialog = page.getByRole("alertdialog", { name: "Diğer tüm oturumları kapat" });
-  await bulkDialog.getByRole("button", { name: "Diğer tüm oturumları kapat" }).click();
+  const bulkDialog = page.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
+  await bulkDialog.getByRole("button", { name: "Diğer cihazlardan çıkış yap" }).click();
 
   await expect.poll(() => bulkRevokeStatus).toBe(204);
-  await expect(page.getByText("Diğer oturumlar kapatıldı.")).toBeVisible();
+  const bulkSuccess = page.getByRole("status").filter({ hasText: "Diğer cihazlardan çıkış yapıldı." });
+  await expect(bulkSuccess).toBeVisible();
   // The action button carries the trigger's name until the closing dialog has left the page.
   await expect(bulkDialog).toBeHidden();
-  await expect(bulkTrigger).toBeFocused();
-  await expect(bulkTrigger).toHaveAttribute("aria-disabled", "true");
+  await expect(bulkSuccess).toBeFocused();
+  await expect(bulkTrigger).toHaveCount(0);
 });
 
 test("reduced motion removes ambient animation in the authenticated shell", async ({ context, page }, testInfo) => {
@@ -746,7 +793,7 @@ test("browser logout validates the form proof, clears the cookie, and hard-delet
   expect(logoutResponse.status()).toBe(303);
 
   await expect(page).toHaveURL(/\/login\?loggedOut=1$/);
-  await expect(page.getByText("Bu cihazdaki Hesap Merkezi oturumu kapatıldı.")).toBeVisible();
+  await expect(page.getByText("Çıkış yapıldı.")).toBeVisible();
   expect(
     (await context.cookies(baseUrl)).find((cookie) => cookie.name === sessionCookieName),
   ).toBeUndefined();
@@ -858,7 +905,7 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
 
     await page.goto("/apps");
     const card = page.getByRole("region", { name: "Uygulamaları aç" });
-    await expect(card.getByRole("link")).toHaveText(["YönetimÜyeler ve etkinlikler", "MailKulüp e-postası"]);
+    await expect(card.getByRole("link")).toHaveText(["Yönetim", "Mail"]);
     await expect(card.getByRole("link", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
     // Two pages within the minute: core was asked once
     expect((await (await inspector.get(`${mockCoreUrl}/__e2e/shell/${encodeURIComponent(fixture.subject)}`)).json()).calls).toBe(1);

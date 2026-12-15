@@ -51,7 +51,7 @@ describe("İletişim tercihleri page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "İletişim tercihleri" })).toBeInTheDocument();
     expect(screen.queryByText("Bu postaları SKY LAB üyesi olduğun ya da takip ettiğin için alıyorsun.")).not.toBeInTheDocument();
-    expect(screen.getByText("ada@std.yildiz.edu.tr")).toBeInTheDocument();
+    expect(screen.getByText("Birincil adresin: ada@std.yildiz.edu.tr")).toBeInTheDocument();
     expect(screen.getByText(/Mezun olunca okul adresin kapanır/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
     expect(screen.getByTestId("preferences-editor")).toHaveAttribute("data-csrf", "session-bound-csrf");
@@ -104,7 +104,7 @@ describe("İletişim tercihleri page", () => {
     await renderPage();
     expect(screen.getByRole("link", { name: "Yeniden giriş yap" }))
       .toHaveAttribute("href", "/login?returnTo=%2Fcommunication-preferences");
-    expect(screen.getByText(/Postalar birincil e-posta adresine gider/)).toBeInTheDocument();
+    expect(screen.getByText(/Birincil adresin/)).toBeInTheDocument();
   });
 
   it("keeps the mail's row in the retry and login links", async () => {
@@ -131,7 +131,7 @@ describe("İletişim tercihleri page", () => {
     await renderPage();
     expect(screen.getByRole("heading", { level: 2, name: "Tanıtım içerikleri" })).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /tanıtım içerikli e-postalar/ })).not.toBeChecked();
-    expect(screen.getByRole("link", { name: "Açık Rıza Metni" })).toHaveAttribute("href", "https://yildizskylab.com/acik-riza-metni.pdf");
+    expect(screen.getByRole("link", { name: "Açık rıza metni" })).toHaveAttribute("href", "https://yildizskylab.com/acik-riza-metni.pdf");
     cleanup();
 
     vi.mocked(loadCommunicationPreferencesPage).mockResolvedValue(pageData({ promotional: { status: "shown", value: "active" } }));
@@ -147,7 +147,7 @@ describe("İletişim tercihleri page", () => {
 
     vi.mocked(loadCommunicationPreferencesPage).mockResolvedValue(pageData({ promotional: { status: "shown", value: null } }));
     await renderPage();
-    expect(screen.getByText("Tanıtım izni okunamadı. Sayfayı yenileyip yeniden dene.")).toBeInTheDocument();
+    expect(screen.getByText("Tanıtım izni yüklenemedi. Sayfayı yenile.")).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /tanıtım/ })).toBeNull();
   });
 
@@ -156,6 +156,7 @@ describe("İletişim tercihleri page", () => {
       preferences: { status: "problem", problem: { type: "x", title: "Ulaşılamıyor", status: 503, detail: "x" } },
     }));
     const html = renderToString(await CommunicationPreferencesPage({ searchParams: Promise.resolve({}) }));
-    expect(html).not.toMatch(/\sstyle=/);
+    // Besides the settled state of skylcn-ui's list (its empty and loading states fade into it)
+    expect(html.replaceAll(/ style="opacity:1(?:;transform:none)?"/g, "")).not.toMatch(/\sstyle=/);
   });
 });

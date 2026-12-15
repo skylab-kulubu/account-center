@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
-import { SectionCard, SectionRow } from "@/components/section-card";
-import { AccountPageHeader } from "@/components/settings";
+import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
 import { accountRoute } from "@/config/account-routes";
 import { appPreferenceLabel } from "@/lib/app-preferences";
 import { otherApps } from "@/lib/shell-apps";
@@ -37,27 +36,31 @@ export default async function AppsPage() {
     <div className="page-stack">
       <AccountPageHeader route={route} />
       {openable.length ? (
-        <SectionCard id="apps-open" title="Uygulamaları aç">
+        <SettingsGroup title="Uygulamaları aç">
           {openable.map((app) => (
-            <SectionRow key={app.id} href={app.url} label={app.name} value={app.description} external />
+            <SettingsRow detail={app.description} external href={app.url} key={app.id} title={app.name} />
           ))}
-        </SectionCard>
+        </SettingsGroup>
       ) : null}
-      <SectionCard id="apps-permissions" title="Yetkiler">
-        <SectionRow href="/permissions" label="Ekipler" value={view ? list(view.teams.map(({ name }) => name), "Yok") : "Okunamadı"} />
-        <SectionRow
+      <SettingsGroup title="Yetkiler">
+        <SettingsRow
+          detail={view ? list(view.teams.map(({ name }) => name), "Yok") : "Okunamadı"}
           href="/permissions"
-          label="Uygulama yetkileri"
-          value={view ? list(view.applications.map(({ name }) => name), "Yok") : "Okunamadı"}
+          title="Ekipler"
         />
-      </SectionCard>
-      <SectionCard id="apps-preferences" title="Uygulama ayarları">
-        <SectionRow
+        <SettingsRow
+          detail={view ? list(view.applications.map(({ name }) => name), "Yok") : "Okunamadı"}
+          href="/permissions"
+          title="Uygulama yetkileri"
+        />
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow
+          detail={saved ? list(saved.map(({ app }) => appPreferenceLabel(app)), "Yok") : "Okunamadı"}
           href="/app-preferences"
-          label="Kayıtlı ayarlar"
-          value={saved ? list(saved.map(({ app }) => appPreferenceLabel(app)), "Yok") : "Okunamadı"}
+          title="Uygulama ayarları"
         />
-      </SectionCard>
+      </SettingsGroup>
     </div>
   );
 }
