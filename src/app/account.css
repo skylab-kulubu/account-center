@@ -26,8 +26,12 @@
   --surface-phone-page: var(--background);
 }
 
-/* Each layout's own parts (the other is hidden); see `Overview` and `AccountPageHeader` */
-@media (min-width: 769px) {
+/*
+ * Each layout's own parts (the other is hidden); see `Overview` and `AccountPageHeader`. The wide
+ * query is the exact complement of the phone one: with `min-width: 769px` a fractional width
+ * (768.5 px, zoom or a scaled display) would match neither and show both layouts.
+ */
+@media not all and (max-width: 768px) {
   [data-phone-only] {
     display: none !important;
   }
@@ -197,6 +201,13 @@ body {
   width: auto;
   max-width: 760px;
   margin-inline: auto;
+}
+
+/* 769–860 px: yan menü kalır, içerik kenar boşluğu daralır */
+@media (max-width: 860px) {
+  .shell-content {
+    padding: 24px 24px 64px;
+  }
 }
 
 /*
@@ -1036,7 +1047,7 @@ body {
   font-size: 14px;
 }
 
-@media (min-width: 769px) {
+@media not all and (max-width: 768px) {
   .home-title[data-wide="hidden"] {
     display: none;
   }

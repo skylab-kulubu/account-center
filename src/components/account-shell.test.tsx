@@ -186,6 +186,38 @@ describe("AccountShell page slide on a phone", () => {
     expect(animate.mock.contexts.every((element) => element === screen.getByRole("main"))).toBe(true);
   });
 
+  it("starts the focus at the new page on a phone, also without motion, never on the first paint", () => {
+    media.reduce = true;
+    const { rerender } = render(shell());
+    const main = screen.getByRole("main");
+    expect(main).not.toHaveFocus();
+
+    currentPath.pathname = "/sessions";
+    rerender(shell());
+    expect(main).toHaveFocus();
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a focus the new page put inside itself, and leaves the focus alone on wide screens", () => {
+    const page = (label: string) => (
+      <AccountShell logoutCsrfToken="csrf-value"><input aria-label={label} /></AccountShell>
+    );
+    const { rerender } = render(page("Alan"));
+    act(() => screen.getByRole("textbox", { name: "Alan" }).focus());
+    currentPath.pathname = "/sessions";
+    rerender(page("Alan"));
+    expect(screen.getByRole("textbox", { name: "Alan" })).toHaveFocus();
+
+    media.phone = false;
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    act(() => outside.focus());
+    currentPath.pathname = "/security";
+    rerender(page("Alan"));
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
   it("stays still on wide screens and when the reader asks for less motion", () => {
     media.phone = false;
     const { rerender } = render(shell());

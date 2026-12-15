@@ -15,6 +15,9 @@ import { seedAuthenticatedSession } from "./auth-session";
 const pages = [
   "/",
   "/login",
+  "/personal-info",
+  "/privacy",
+  "/apps",
   "/identity",
   "/email",
   "/security",
