@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Space_Mono } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { ThemeScript } from "@skylab-kulubu/skylcn-ui";
+import { EMBEDDED_APP_COOKIE, SESSION_COOKIE } from "@/server/auth/http";
 import "./globals.css";
 import "./account.css";
 
@@ -43,15 +44,32 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// SkyApp supplies the resolved colour at document start. Keep skylcn's motion setting
+// and fallback theme. The embedded shell has no account menu to reapply a web preference.
+const skyAppThemeScript = `(function () {
+  if (window !== window.top) return;
+  function sync() {
+    const theme = window.__SKYAPP_THEME__;
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  }
+  sync();
+  window.addEventListener("skyapp:themechange", sync);
+  window.addEventListener("pageshow", sync);
+  document.addEventListener("visibilitychange", sync);
+})();`;
+
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
   // The reader's light/dark/system choice (skylcn-ui, as in the panel and İletişim), set before paint.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const jar = await cookies();
+  const embedded = jar.get(EMBEDDED_APP_COOKIE)?.value === "skyapp" && jar.has(SESSION_COOKIE);
 
   return (
     <html lang="tr" className={`${spaceGrotesk.variable} ${spaceMono.variable}`} suppressHydrationWarning>
       <head>
         <ThemeScript nonce={nonce} />
+        {embedded && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: skyAppThemeScript }} />}
       </head>
       <body>{children}</body>
     </html>
