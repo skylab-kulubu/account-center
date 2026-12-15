@@ -60,8 +60,15 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // A configured header here replaces the one a route sets, so the
       // app-association files under /.well-known keep their own short
-      // public caching (and their 404s their own no-store).
-      { source: "/((?!\\.well-known/).*)", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      // public caching (and their 404s their own no-store). The build's
+      // scripts and styles under /_next/static/ are named by their content and
+      // hold nothing personal: Next.js serves them as
+      // `public, max-age=31536000, immutable`, so a returning browser or
+      // WebView loads them from its cache instead of downloading them again.
+      {
+        source: "/((?!\\.well-known/|_next/static/).*)",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
     ];
   },
 };
