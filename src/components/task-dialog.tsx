@@ -37,7 +37,7 @@ export function TaskDialog({
         finalFocus={finalFocus}
         hideClose={pending}
       >
-        <DialogHeader>
+        <DialogHeader className="wrap-anywhere">
           <DialogTitle id={titleId}>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>

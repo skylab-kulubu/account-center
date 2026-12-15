@@ -85,6 +85,7 @@ export function StudentCardRow({ initialLinked, csrfToken }: { initialLinked: bo
     <>
       <SettingsRow
         detail={linked ? "Bağlı" : `Bağlı değil. ${LINKED_COPY}`}
+        disabled={pending}
         icon={<Nfc aria-hidden="true" />}
         onPress={linked ? (event) => {
           trigger.current = event.currentTarget;

@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import type { ReactNode } from "react";
+import { PageNotice } from "@/components/security-shared";
 import { SudoDialog } from "@/components/sudo-dialog";
 import type { SudoVerification } from "@/components/sudo-dialog";
 
@@ -101,9 +102,8 @@ function ReauthenticationNotice() {
 
   if (!notice) return null;
   return (
-    <div className="action-notice sudo-notice" data-tone={notice.tone} role="status">
-      <strong>{notice.title}</strong>
-      {notice.detail ? <span>{notice.detail}</span> : null}
+    <div className="page-stack mb-6">
+      <PageNotice {...notice} />
     </div>
   );
 }

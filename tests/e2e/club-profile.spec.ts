@@ -416,7 +416,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await gotoClubProfile(page);
       const section = page.getByRole("region", { name: "Google Cüzdan" });
       await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
-      await expect(section.getByText("Google Cüzdan’a eklendi.")).toHaveCount(0);
+      await expect(section.getByText("Pas etkin.")).toHaveCount(0);
       await expectWalletArtwork(page, "tr_add_to_google_wallet_button.svg");
       const accessibility = await new AxeBuilder({ page })
         .include("section[aria-labelledby]")
@@ -456,7 +456,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await popup.close();
 
       await expect(section.getByRole("status")).toContainText("Google Cüzdan yeni sekmede açıldı");
-      await expect(section.getByText("Google Cüzdan’a eklendi.")).toBeVisible();
+      await expect(section.getByText("Pas etkin.")).toBeVisible();
       expect(page.url()).toBe(`${baseUrl}/club-profile`);
       const traces = await page.evaluate(() => [
         document.documentElement.outerHTML,
@@ -498,7 +498,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await dialog.getByRole("button", { name: "Pası kaldır" }).click();
       await expect(section.getByRole("status")).toContainText("Pas kaldırıldı");
       await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
-      await expect(section.getByText("Google Cüzdan’a eklendi.")).toHaveCount(0);
+      await expect(section.getByText("Pas etkin.")).toHaveCount(0);
       const state = await walletState();
       expect(state.issued).toBe(false);
       expect(state.requests.filter(({ method }) => method === "DELETE")).toHaveLength(1);

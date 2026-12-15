@@ -768,9 +768,13 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 
       await page.getByRole("button", { name: "Başka bir adres ekle" }).click();
       await expect(page.getByRole("form", { name: "Kişisel e-posta ekle" })).toBeVisible();
       await analyze("add form");
-      await page.getByRole("form", { name: "Kişisel e-posta ekle" }).getByLabel("E-posta adresi").fill("ada.new@example.com");
+      const longAddress = `${"a".repeat(64)}@example.com`;
+      await page.getByRole("form", { name: "Kişisel e-posta ekle" }).getByLabel("E-posta adresi").fill(longAddress);
       await page.getByRole("form", { name: "Kişisel e-posta ekle" }).getByRole("button", { name: "Kod gönder" }).click();
       await expect(page.getByRole("form", { name: "Doğrulama kodunu gir" })).toBeVisible();
+      // The dialog clips overflow, so the document alone cannot tell whether the address fits.
+      const recipient = page.getByRole("dialog").getByText(longAddress);
+      expect(await recipient.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       await analyze("code panel");
 
       expect(errors).toEqual([]);

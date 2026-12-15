@@ -162,13 +162,19 @@ describe("SudoProvider", () => {
     cleanup();
     navigation.search = "sudo=cancelled";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Kimliğin doğrulanmadı");
+    const cancelled = await screen.findByRole("status");
+    expect(cancelled).toHaveAttribute("data-slot", "notice");
+    expect(cancelled).toHaveTextContent("Kimliğin doğrulanmadı");
+    expect(cancelled).toHaveTextContent("Değişiklik yapılmadı.");
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/security");
 
     cleanup();
     navigation.search = "sudo=unavailable";
     render(<SudoProvider><p>İçerik</p></SudoProvider>);
-    expect(await screen.findByRole("status")).toHaveTextContent("Kimliğin doğrulanamadı");
+    const unavailable = await screen.findByRole("status");
+    expect(unavailable).toHaveAttribute("data-slot", "notice");
+    expect(unavailable).toHaveTextContent("Kimliğin doğrulanamadı");
+    expect(unavailable).toHaveTextContent("Biraz sonra yeniden dene.");
 
     cleanup();
     navigation.search = "sudo=method_available";

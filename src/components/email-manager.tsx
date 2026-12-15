@@ -1138,6 +1138,7 @@ export function EmailManager({ intent = null }: {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const dismissedRef = useRef<string | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const waitingButton = useRef<HTMLButtonElement>(null);
   const noticeRef = useRef<HTMLDivElement | null>(null);
   const focusNotice = useRef(false);
   /** Bumped by the K4c nudge: rebuilds the primary choice with the personal address preselected. */
@@ -1262,6 +1263,8 @@ export function EmailManager({ intent = null }: {
     trigger.current = null;
     queueMicrotask(() => {
       if (element?.isConnected) element.focus();
+      // The waiting row mounts again when the code dialog closes.
+      else if (openCode) waitingButton.current?.focus();
     });
   }, [changeFlow, dismiss]);
 
@@ -1370,11 +1373,9 @@ export function EmailManager({ intent = null }: {
         ) : null}
         {dismissed !== null && flow === null ? (
           <SettingsRow
+            buttonRef={waitingButton}
             icon={<MailCheck aria-hidden="true" />}
-            onPress={(event) => {
-              trigger.current = event.currentTarget;
-              void restoreWaiting(payload, false);
-            }}
+            onPress={() => void restoreWaiting(payload, false)}
             title={emailCopy.personal.waiting}
             tone="action"
           />

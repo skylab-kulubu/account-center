@@ -18,7 +18,7 @@ import {
 type SafeProblem = { title: string; detail: string; status: number };
 
 type Feedback =
-  | { tone: "success"; message: string }
+  | { tone: "success" | "info"; message: string }
   | { tone: "danger"; problem: SafeProblem };
 
 type Pending = "verify" | "link" | "revoke" | null;
@@ -129,8 +129,8 @@ function openPendingTab(): Window | null {
 }
 
 function FeedbackBanner({ feedback }: { feedback: Feedback }) {
-  if (feedback.tone === "success") {
-    return <Notice tone="success">{feedback.message}</Notice>;
+  if (feedback.tone !== "danger") {
+    return <Notice tone={feedback.tone}>{feedback.message}</Notice>;
   }
   const { problem } = feedback;
   return (
@@ -249,6 +249,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           fail(contractProblem);
           return;
         }
+        // The pass is active even if the person never saves it on a phone.
         setIssued(true);
         if (tab === null) {
           // No new tab was allowed: this tab goes to Google instead.
@@ -257,8 +258,8 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           // The person closed the waiting tab: they changed their mind, so this tab stays here.
           restoreFocus.current = "add";
           setFeedback({
-            tone: "success",
-            message: `Google Cüzdan sekmesi kapandı. “${GOOGLE_WALLET_BUTTON_LABEL}” düğmesine yeniden bas.`,
+            tone: "info",
+            message: "Google Cüzdan sekmesi kapandı. Yeniden deneyebilirsin.",
           });
         } else {
           tab.location.replace(saveUrl);
@@ -315,7 +316,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
           detail={off
             ? "Google Cüzdan şu anda kullanılamıyor."
             : issued
-              ? "Google Cüzdan’a eklendi."
+              ? "Pas etkin."
               : noButton}
           icon={<WalletCards aria-hidden="true" />}
           title="SkyPass"

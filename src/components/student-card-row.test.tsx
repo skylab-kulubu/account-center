@@ -80,6 +80,9 @@ describe("StudentCardRow", () => {
     act(() => vi.advanceTimersByTime(25_000));
 
     expect(within(screen.getByRole("alertdialog")).getByRole("status")).toHaveTextContent("Yanıt gecikti; istek sürüyor.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    vi.useRealTimers();
+    expect(await screen.findByRole("button", { name: "Öğrenci kartı" })).toBeDisabled();
   });
 
   it("links to login when the session has ended", async () => {

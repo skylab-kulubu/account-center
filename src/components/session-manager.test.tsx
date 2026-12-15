@@ -231,5 +231,9 @@ describe("SessionManager", () => {
     act(() => vi.advanceTimersByTime(25_000));
 
     expect(within(dialog).getByRole("status")).toHaveTextContent("Yanıt gelmedi. Sonucu listeden kontrol et.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    vi.useRealTimers();
+    expect(await screen.findByRole("button", { name: "iPhone" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Diğer cihazlardan çıkış yap" })).toBeDisabled();
   });
 });

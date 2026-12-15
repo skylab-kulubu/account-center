@@ -123,8 +123,9 @@ function browserName(browser: string | null) {
   return browser?.split("/")[0]?.replace(/\b(?:Mobile|iOS|WebView)\b/g, "").replace(/\s+/g, " ").trim() || null;
 }
 
-function DeviceRow({ session, onOpen }: {
+function DeviceRow({ session, pending, onOpen }: {
   session: ManagedAccountSession;
+  pending: boolean;
   onOpen: (session: ManagedAccountSession, trigger: HTMLButtonElement) => void;
 }) {
   const DeviceIcon = session.device?.mobile ? Smartphone : Laptop;
@@ -139,6 +140,7 @@ function DeviceRow({ session, onOpen }: {
             : <time dateTime={session.lastAccessAt}>{lastSeen(session.lastAccessAt)}</time>}
         </>
       )}
+      disabled={pending && !session.current}
       icon={<DeviceIcon aria-hidden="true" />}
       onPress={(event) => onOpen(session, event.currentTarget)}
       title={deviceName(session)}
@@ -343,7 +345,7 @@ export function SessionManager() {
         <section aria-label="Oturum açık cihazlar">
           <SettingsGroup>
             {sessions.map((session) => (
-              <DeviceRow key={session.reference ?? "current"} onOpen={openDevice} session={session} />
+              <DeviceRow key={session.reference ?? "current"} onOpen={openDevice} pending={pending} session={session} />
             ))}
           </SettingsGroup>
         </section>
@@ -377,7 +379,7 @@ export function SessionManager() {
         open={confirmation !== null}
         onOpenChange={(open) => { if (!open) closeDialogs(); }}
         title={confirmationTitle}
-        description={shownConfirmation?.kind === "one" ? shownConfirmation.deviceName : undefined}
+        description={shownConfirmation?.kind === "one" ? <span className="wrap-anywhere">{shownConfirmation.deviceName}</span> : undefined}
         actionLabel={confirmationTitle}
         stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive

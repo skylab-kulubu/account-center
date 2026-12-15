@@ -644,10 +644,11 @@ test("closing the Sudo dialog over a removal leaves focus in the removal dialog,
 test("mobile security page stacks the setup steps and keeps every panel inside the viewport", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `security-mobile-${testInfo.retry}`);
+  const label = "W".repeat(64);
   const inventory: Inventory = {
     password: true,
     totp: [{ reference: reference("totp"), label: "Telefon", createdAt: "2026-09-21T13:10:41.130Z" }],
-    passkeys: [],
+    passkeys: [{ reference: reference("mac"), label, createdAt: "2026-09-01T08:00:00.000Z" }],
   };
   await mockInventory(page, inventory);
   await mockSudo(page);
@@ -662,6 +663,11 @@ test("mobile security page stacks the setup steps and keeps every panel inside t
   }));
 
   await gotoSecurity(page);
+  await page.getByRole("button", { name: label }).click();
+  const details = page.getByRole("dialog", { name: label });
+  const heading = details.getByRole("heading", { name: label });
+  expect(await heading.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await details.getByRole("button", { name: "Kapat" }).click();
   await page.getByRole("button", { name: "Doğrulama uygulaması ekle" }).click();
   await completeSudoDialog(page);
   const qr = page.getByRole("img", { name: "Doğrulama uygulaması kurulumu için QR kodu" });

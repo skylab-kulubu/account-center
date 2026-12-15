@@ -198,7 +198,7 @@ export function PageNotice({ ref, role = "status", tone, title, detail }: {
   detail?: ReactNode;
 }) {
   return (
-    <Notice ref={ref} role={role ?? undefined} tabIndex={role ? -1 : undefined} title={title} tone={pageNoticeTone[tone]}>
+    <Notice ref={ref} className="wrap-anywhere" role={role ?? undefined} tabIndex={role ? -1 : undefined} title={title} tone={pageNoticeTone[tone]}>
       {detail || null}
     </Notice>
   );

@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react
 import { Button, cn, ListItem, ListPanel, Section, ToggleRow } from "@skylab-kulubu/skylcn-ui";
 import type { ButtonProps, ToggleRowProps } from "@skylab-kulubu/skylcn-ui";
 import { useId } from "react";
-import type { MouseEventHandler, ReactNode } from "react";
+import type { MouseEventHandler, ReactNode, Ref } from "react";
 import { ACCOUNT_CENTER_TITLE, accountSection } from "@/config/account-routes";
 import type { AccountRoute } from "@/config/account-routes";
 
@@ -120,6 +120,7 @@ type SettingsRowProps = {
   external?: boolean;
   /** Opens a dialog or runs the row's action; the event's target is the row's button. */
   onPress?: MouseEventHandler<HTMLButtonElement>;
+  buttonRef?: Ref<HTMLButtonElement>;
   disabled?: boolean;
   /** `action` adds something, `danger` removes or ends it; a button of these tones acts at once, so it has no arrow. */
   tone?: keyof typeof rowTone;
@@ -140,6 +141,7 @@ export function SettingsRow({
   href,
   external = false,
   onPress,
+  buttonRef,
   disabled = false,
   tone = "default",
   badge,
@@ -182,7 +184,7 @@ export function SettingsRow({
             ? <a {...target} href={href} rel="noreferrer" target="_blank">{title}</a>
             : <Link {...target} href={href}>{title}</Link>
         ) : onPress ? (
-          <button {...target} disabled={disabled} onClick={onPress} type="button">{title}</button>
+          <button {...target} ref={buttonRef} disabled={disabled} onClick={onPress} type="button">{title}</button>
         ) : title}
         trailing={badge || trailing || arrow ? (
           <>

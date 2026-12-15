@@ -643,7 +643,7 @@ describe("EmailManager", () => {
 
       // A different change (asked for elsewhere) is not the one the person closed.
       fireEvent.click(within(reopened).getByRole("button", { name: "Vazgeç" }));
-      await screen.findByRole("button", { name: "Kodu gir" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Kodu gir" })).toHaveFocus());
       returnToPage();
       const other = await codeForm();
       expect(other.closest("[role='dialog']")).toHaveTextContent(/other@example\.com adresine 6 haneli bir kod gönderdik/);
