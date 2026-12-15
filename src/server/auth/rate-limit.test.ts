@@ -182,8 +182,8 @@ describe("anonymous auth rate limiting", () => {
   });
 
   it.each([
-    ["login" as const, 10],
-    ["callback" as const, 30],
+    ["login" as const, 120],
+    ["callback" as const, 120],
   ])("enforces the %s policy atomically at %d requests per minute", async (scope, limit) => {
     const repository = new CapturingRateLimits();
     const limiter = new AnonymousAuthRateLimiter(

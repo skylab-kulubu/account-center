@@ -89,7 +89,7 @@ Dönen değer yalnız bir bucket adıdır. Adres IPv4/IPv6 olarak normalize edil
 
 ## Bütçeler
 
-Login için 60 saniyede 10, callback için 60 saniyede 30 istek sınırı atomik fixed-window sorgusuyla uygulanır. Aşım `429` ve tam pencere sonunu gösteren `Retry-After` döndürür. Süresi biten bucket'lar scheduled auth prune job'ında silinir.
+Login ve callback için istemci adresi başına 60 saniyede 120 istek sınırı atomik fixed-window sorgusuyla uygulanır. Bu iki uç gizli bir değer denetlemez: login yalnız bir girişi başlatır (bir PAR isteği, bir transaction satırı), callback de kendi tarayıcısının başlattığı transaction'ın `state`'ini ister; parola ve kod denemeleri Keycloak'ın hesap başına brute-force korumasına takılır. Sınır bu yüzden yalnız tek adresten giriş başlatma hızını keser ve aynı dış adresi paylaşan kalabalığa (kampüs Wi-Fi'ı, etkinlik salonu, operatör NAT'ı) yer bırakır: her uygulama açılışı bir giriş başlatır. Giriş öncesinde cihaz anahtarı olarak yalnız istemcinin seçtiği bir çerez bulunduğu için bütçe cihaz anahtarıyla genişletilmez. Aşım `429` ve tam pencere sonunu gösteren `Retry-After` döndürür. Süresi biten bucket'lar scheduled auth prune job'ında silinir.
 
 Oturuma bağlı bütçeler (Sudo, kimlik, e-posta ve güvenlik işlemleri) ayrıdır ve oturum kimliğiyle anahtarlanır ([mimari](architecture.md#sudo-modu)). Bu anonim bütçeler istemci başınadır. Mod kenar topolojisiyle uyuşmazsa istemci adresi okunamaz, bütün anonim ziyaretçiler tek `unavailable` bucket'ını paylaşır ve platform geneli bir availability sınırı ortaya çıkar; bu yüzden mod dağıtımla birlikte doğrulanır.
 
