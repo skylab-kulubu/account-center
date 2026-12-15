@@ -53,6 +53,9 @@ const pages = [
 ];
 
 const mutations = [
+  // 405, drawn by Next's own /_error. Uncompiled, the first failed request of the run (a POST whose
+  // page a test has closed) compiles it and has every open page refresh, also one still starting up.
+  "/skylab.svg",
   "/api/auth/session/refresh",
   "/api/auth/session/end",
   "/api/auth/logout",
