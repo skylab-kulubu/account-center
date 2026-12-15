@@ -19,10 +19,14 @@ export const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1_000;
 export const PHONE_LAYOUT_QUERY = "(max-width: 768px)";
 
 /**
- * On a phone a page slides in as in Meta's Accounts Center: from the right when it lies deeper
- * (home list, section, page under it), from the left on the way back. Only after an in-app move,
- * never on the first paint, and not when the reader asks for less motion. The content element is
- * animated, not re-created, so the loading state and the page that replaces it slide once.
+ * On a phone a page replaces the whole screen, as in Meta's Accounts Center. After an in-app move
+ * (never on the first paint) the focus starts at the new page's content, so the keyboard and a
+ * screen reader do not stay on the link that is gone, with or without motion; a page that already
+ * put the focus inside itself (an `autoFocus` field) keeps it, and so does an open dialog (Sudo
+ * mode's outlives a move back), which holds the focus until it closes. Then the page slides in: from the right when it
+ * lies deeper (home list, section, page under it), from the left on the way back, not when the
+ * reader asks for less motion. The content element is animated, not re-created, so the loading
+ * state and the page that replaces it slide once.
  */
 function usePageSlide(pathname: string) {
   const content = useRef<HTMLElement>(null);
@@ -31,8 +35,12 @@ function usePageSlide(pathname: string) {
     const from = previous.current;
     previous.current = pathname;
     const element = content.current;
-    if (from === pathname || !element || typeof element.animate !== "function") return;
+    if (from === pathname || !element) return;
     if (typeof window.matchMedia !== "function" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
+    const focused = document.activeElement;
+    const kept = element.contains(focused) || focused?.closest('[role="dialog"], [role="alertdialog"]');
+    if (!kept) element.focus({ preventScroll: true });
+    if (typeof element.animate !== "function") return;
     // The system's reduce-motion setting, or the one skylcn-ui remembers (`data-motion` on <html>)
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced") return;
     const offset = accountRouteDepth(pathname) < accountRouteDepth(from) ? "-48px" : "48px";
