@@ -75,7 +75,8 @@ async function gotoEmail(page: Page) {
   const refresh = page.waitForResponse((response) => response.url().endsWith("/api/auth/session/refresh"));
   const response = await page.goto("/email");
   expect((await refresh).status()).toBe(204);
-  await expect(page.getByRole("heading", { level: 1, name: "E-posta" })).toBeVisible();
+  // A code still waiting opens its dialog on load, over a page hidden from the accessibility tree
+  await expect(page.getByRole("heading", { level: 1, name: "E-posta", includeHidden: true })).toBeVisible();
   await expect(page.getByText("Okul e-postası", { exact: true }).first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   return response;
@@ -592,7 +593,7 @@ test("a legacy primary is shown as not yet proven and becomes the personal e-mai
   const code = page.getByRole("dialog", { name: "Doğrulama kodunu gir" });
   await expect(code).toContainText(`${legacyAddress} adresine 6 haneli bir kod gönderdik.`);
   await expect(code).toContainText("Birincil adresin olarak kalır.");
-  await code.getByLabel("Doğrulama kodu").fill(mailedCode);
+  await code.getByRole("textbox", { name: "Doğrulama kodu" }).fill(mailedCode);
   await code.getByRole("button", { name: "Doğrula" }).click();
   await expect(page.getByRole("status").filter({ hasText: `${legacyAddress} doğrulandı.` })).toBeVisible();
   await expect(page.getByRole("button", { name: "Kişisel e-posta", exact: true })).toHaveAccessibleDescription(legacyAddress);

@@ -30,7 +30,13 @@ export function TaskDialog({
 }) {
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open && !pending) onDismiss(); }}>
-      <DialogContent aria-busy={pending} finalFocus={finalFocus} hideClose={pending}>
+      {/* skylcn's close button is 32 px; a finger gets 44 */}
+      <DialogContent
+        aria-busy={pending}
+        className="pointer-coarse:[&>button]:top-1.5 pointer-coarse:[&>button]:right-1.5 pointer-coarse:[&>button]:size-11"
+        finalFocus={finalFocus}
+        hideClose={pending}
+      >
         <DialogHeader>
           <DialogTitle id={titleId}>{title}</DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -48,6 +54,9 @@ export const taskFormClass = "flex min-h-0 flex-col";
 export function TaskBody({ children }: { children: ReactNode }) {
   return <DialogBody className="flex flex-col gap-4 empty:p-2">{children}</DialogBody>;
 }
+
+/** On a Field that is its dialog's only one: the title already names it, so the label is only read out. */
+export const soleFieldClass = "[&>label]:sr-only";
 
 /** Facts about one thing, label at the start and value at the end of the line; skylcn's DescriptionList. */
 export function TaskDetails({ items }: { items: readonly DescriptionItem[] }) {

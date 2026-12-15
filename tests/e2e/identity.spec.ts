@@ -467,10 +467,9 @@ test("YTÜ link: the consequences dialog, the start call, the Keycloak round tri
   expect(arrival.href).not.toContain("kc_action");
   expect(network.urls().filter((url) => new URL(url).hostname === keycloakHost)).toEqual([authorizationUrl]);
 
-  // The page shows the server's identity after the link: locked name, verified badge, no link button.
+  // The page shows the server's identity after the link: locked name, linked account, no link button.
   await expect(page.getByText("Bağlı · ada@std.yildiz.edu.tr", { exact: true })).toBeVisible();
-  await expect(page.getByText("YTÜ hesabından", { exact: true })).toBeVisible();
-  await expect(page.getByText("Yanlışsa yönetim ekibine yaz.")).toBeVisible();
+  await expect(page.getByText("Adın YTÜ hesabından gelir. Yanlışsa yönetim ekibine yaz.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ad soyad" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);

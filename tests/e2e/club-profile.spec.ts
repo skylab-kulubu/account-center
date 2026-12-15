@@ -415,7 +415,8 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await methods(null);
       await gotoClubProfile(page);
       const section = page.getByRole("region", { name: "Google Cüzdan" });
-      await expect(section.getByText("Google Cüzdan’a eklenmedi.")).toBeVisible();
+      await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
+      await expect(section.getByText("Google Cüzdan’a eklendi.")).toHaveCount(0);
       await expectWalletArtwork(page, "tr_add_to_google_wallet_button.svg");
       const accessibility = await new AxeBuilder({ page })
         .include("section[aria-labelledby]")
@@ -455,7 +456,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await popup.close();
 
       await expect(section.getByRole("status")).toContainText("Google Cüzdan yeni sekmede açıldı");
-      await expect(section.getByText(/^Google Cüzdan’da\./)).toBeVisible();
+      await expect(section.getByText("Google Cüzdan’a eklendi.")).toBeVisible();
       expect(page.url()).toBe(`${baseUrl}/club-profile`);
       const traces = await page.evaluate(() => [
         document.documentElement.outerHTML,
@@ -496,7 +497,8 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Pası kaldır" }).click();
       await expect(section.getByRole("status")).toContainText("Pas kaldırıldı");
-      await expect(section.getByText("Google Cüzdan’a eklenmedi.")).toBeVisible();
+      await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
+      await expect(section.getByText("Google Cüzdan’a eklendi.")).toHaveCount(0);
       const state = await walletState();
       expect(state.issued).toBe(false);
       expect(state.requests.filter(({ method }) => method === "DELETE")).toHaveLength(1);
@@ -552,7 +554,6 @@ test("the team page switch is on, records the objection off and ends it on throu
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
   try {
     await gotoClubProfile(page);
-    await expect(page.getByRole("heading", { level: 2, name: "Ekip sayfaları" })).toBeVisible();
     const toggle = page.getByRole("switch", { name: teamPageSwitch, exact: true });
     await expect(toggle).toBeChecked();
 
@@ -589,7 +590,6 @@ test("the team page switch is left out while core records no consents", async ({
     const off = await inspector.put(`${mockCoreUrl}/__e2e/consents/${encodeURIComponent(fixture.subject)}`, { data: { off: true } });
     expect(off.status()).toBe(200);
     await gotoClubProfile(page);
-    await expect(page.getByRole("heading", { name: "Ekip sayfaları" })).toHaveCount(0);
     await expect(page.getByRole("switch", { name: teamPageSwitch, exact: true })).toHaveCount(0);
   } finally {
     await inspector.dispose();

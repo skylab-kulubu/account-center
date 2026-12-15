@@ -337,6 +337,16 @@
   .preferences-row__action-text {
     display: none;
   }
+
+  .preferences-row > td:last-child {
+    padding-inline: 0 2px;
+  }
+
+  .preferences-row__action > button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

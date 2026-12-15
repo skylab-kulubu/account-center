@@ -8,7 +8,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { fieldError } from "@/components/security-shared";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
-import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
+import { soleFieldClass, TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import {
   CLUB_PROFILE_LINKEDIN_MAX_LENGTH,
@@ -561,6 +561,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
                 const error = fieldErrors[field];
                 return (
                   <Field
+                    className={editableFields.length === 1 ? soleFieldClass : undefined}
                     error={fieldError(error)}
                     key={field}
                     label={fieldCopy[field].label}

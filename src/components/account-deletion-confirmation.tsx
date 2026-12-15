@@ -148,7 +148,7 @@ export function AccountDeletionConfirmation({
     return (
       <>
         {feedbackNote}
-        <Notice title="Hesap silme henüz açık değil" />
+        <Notice role={undefined} title="Hesap silme henüz açık değil" />
       </>
     );
   }

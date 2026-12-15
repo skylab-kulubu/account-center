@@ -508,7 +508,7 @@ export function CommunicationPreferencesEditor({
             <ControlSizeProvider size="lg">
               <Combobox
                 aria-label="Takip edilecek ekip"
-                className="flex-1 bg-popover"
+                className="flex-1 bg-popover pointer-coarse:[&_input]:h-10.5"
                 disabled={busy}
                 emptyText="Ekip bulunamadı."
                 items={view.followable.map((team) => ({

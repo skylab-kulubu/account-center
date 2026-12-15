@@ -184,6 +184,7 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
                         icon={isUnread ? Check : MailOpen}
                         label={isUnread ? `${item.title}: okundu yap` : `${item.title}: okunmadı yap`}
                         onClick={() => void mark(item, isUnread ? "read" : "unread")}
+                        size="icon-lg"
                         title={isUnread ? "Okundu yap" : "Okunmadı yap"}
                         type="button"
                         variant="ghost"
@@ -193,6 +194,7 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
                         icon={Archive}
                         label={`${item.title}: arşivle`}
                         onClick={() => void mark(item, "archive")}
+                        size="icon-lg"
                         title="Arşivle"
                         type="button"
                         variant="ghost"

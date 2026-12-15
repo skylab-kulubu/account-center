@@ -11,7 +11,7 @@ import { FeedbackAlert, feedbackFor, fieldError as errorText, loginPath, PageNot
 import type { Feedback } from "@/components/security-shared";
 import { DangerTextButton, SettingsGroup, SettingsList, SettingsRow } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
-import { TaskBody, TaskDetails, TaskDialog, taskFormClass } from "@/components/task-dialog";
+import { soleFieldClass, TaskBody, TaskDetails, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress, LoadingList, RetryableError } from "@/components/ui-states";
 import { emailDeliveryCopy, parseUndeliverable, undeliverableRows } from "@/lib/email-delivery";
 import type { UndeliverableEmailKind } from "@/lib/email-delivery";
@@ -723,7 +723,7 @@ function PersonalEmailFlow({
           {resent ? <Notice role="status" tone="success">{emailCopy.code.resent}</Notice> : null}
           {closedMessage ? <FeedbackAlert feedback={{ tone: "warning", detail: closedMessage }} /> : null}
           <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-          <Field description={emailCopy.code.hint} error={errorText(fieldError)} label={emailCopy.code.label}>
+          <Field className={soleFieldClass} description={emailCopy.code.hint} error={errorText(fieldError)} label={emailCopy.code.label}>
             <Input
               ref={codeInput}
               name="code"

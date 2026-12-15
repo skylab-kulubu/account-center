@@ -156,7 +156,7 @@ describe("SkyPassWalletCard", () => {
     const condensed = addButton().querySelector("source");
     expect(condensed).toHaveAttribute("srcset", "/google-wallet/tr_add_to_google_wallet_badge.svg");
     expect(condensed).toHaveAttribute("media", "(max-width: 359px)");
-    expect(screen.getByText("Google Cüzdan’a eklenmedi.")).toBeInTheDocument();
+    expect(screen.queryByText("Google Cüzdan’a eklendi.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cüzdandan kaldır/ })).not.toBeInTheDocument();
   });
 
@@ -237,7 +237,7 @@ describe("SkyPassWalletCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Google Cüzdan açılamadı");
     expect(tab.close).toHaveBeenCalled();
     expect(tab.location.replace).not.toHaveBeenCalled();
-    expect(screen.getByText("Google Cüzdan’a eklenmedi.")).toBeInTheDocument();
+    expect(screen.queryByText("Google Cüzdan’a eklendi.")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -292,7 +292,7 @@ describe("SkyPassWalletCard", () => {
       method: "DELETE",
       headers: { "x-csrf-token": "session-bound-csrf" },
     }));
-    expect(screen.getByText("Google Cüzdan’a eklenmedi.")).toBeInTheDocument();
+    expect(screen.queryByText("Google Cüzdan’a eklendi.")).not.toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(openMock).not.toHaveBeenCalled();
   });

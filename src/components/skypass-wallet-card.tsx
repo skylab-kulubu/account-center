@@ -304,16 +304,19 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
     }
   };
 
+  // Why there is nothing to add it with here; under the rows once a pass exists
+  const noButton = !off && platform === "apple-mobile" ? "Google Cüzdan iPhone’da yok." : undefined;
+
   return (
     <section aria-label="Google Cüzdan" className="flex flex-col gap-3">
       {feedback ? <FeedbackBanner feedback={feedback} /> : null}
-      <SettingsGroup footer={issued ? "Telefonunu kaybettiysen pası kaldır." : undefined}>
+      <SettingsGroup footer={issued ? `${noButton ? `${noButton} ` : ""}Telefonunu kaybettiysen pası kaldır.` : undefined}>
         <SettingsRow
           detail={off
             ? "Google Cüzdan şu anda kullanılamıyor."
             : issued
               ? "Google Cüzdan’a eklendi."
-              : platform === "apple-mobile" ? "Google Cüzdan iPhone’da yok." : "Google Cüzdan’a eklenmedi."}
+              : noButton}
           icon={<WalletCards aria-hidden="true" />}
           title="SkyPass"
         />

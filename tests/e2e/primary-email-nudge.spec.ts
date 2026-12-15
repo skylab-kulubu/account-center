@@ -182,7 +182,7 @@ test("\"Bir daha gösterme\" stores the dismissal for the person through the rea
   await nudge.getByRole("button", { name: "Bir daha gösterme" }).click();
   expect((await answer).status()).toBe(204);
 
-  const status = page.getByText("Öneri kapatıldı.", { exact: false });
+  const status = page.getByRole("status").filter({ hasText: "Öneri kapatıldı." });
   await expect(status).toBeVisible();
   await expect(status).toBeFocused();
   await expect(nudge).toHaveCount(0);

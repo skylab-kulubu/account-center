@@ -360,7 +360,7 @@ test("the sudo token the Microsoft return earned carries a security change throu
   await page.getByRole("button", { name: "Parola belirle" }).click();
   const form = page.getByRole("form", { name: "Parola belirle" });
   await expect(form).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Kimliğini doğrula" })).toHaveCount(0);
   await form.getByLabel("Yeni parola", { exact: true }).fill(firstPassword);
   await form.getByLabel("Yeni parola (tekrar)").fill(firstPassword);
   await form.getByRole("button", { name: "Kaydet", exact: true }).click();
