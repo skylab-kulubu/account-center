@@ -18,7 +18,7 @@ export const passwordCopy = {
   hints: ["En az 8 karakter", "Kullanıcı adın ya da e-posta adresin olamaz"],
   changed: "Parola değiştirildi.",
   set: "Parola belirlendi.",
-  othersLoggedOut: "Diğer cihazlarda çıkış yapıldı.",
+  othersLoggedOut: "Diğer cihazlardan çıkış yapıldı.",
 } as const;
 
 type PasswordFormProps = {
@@ -162,7 +162,7 @@ export function PasswordForm({
           onChange={(event) => setLogoutOthers(event.currentTarget.checked)}
         />
         <span>
-          <strong>Diğer cihazlarda çıkış yap</strong>
+          <strong>Diğer cihazlardan çıkış yap</strong>
           <small>Bu cihazda oturumun açık kalır.</small>
         </span>
       </label>

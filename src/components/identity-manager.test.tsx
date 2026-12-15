@@ -107,7 +107,7 @@ describe("IdentityManager", () => {
 
     expect(await screen.findByRole("heading", { level: 2, name: "Ad soyad" })).toBeInTheDocument();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabından gelir; yönetim ekibi düzeltebilir.")).toBeInTheDocument();
+    expect(screen.getByText("Yanlışsa yönetim ekibine yaz.")).toBeInTheDocument();
     expect(screen.getByText("YTÜ hesabından")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Düzenle" })).not.toBeInTheDocument();
 
@@ -141,7 +141,7 @@ describe("IdentityManager", () => {
     expect(screen.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
     expect(screen.queryByText("Yakında")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
-    expect(screen.getByText("Kayıtlı değil · YTÜ hesabından gelir; buradan değiştirilemez.")).toBeInTheDocument();
+    expect(screen.getByText("Kayıtlı değil · Buradan değiştirilemez.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -178,7 +178,7 @@ describe("IdentityManager", () => {
 
       const notice = await findNotice("Adın güncellendi.");
       await waitFor(() => expect(notice).toHaveFocus());
-      expect(screen.queryByText("Kulüp profilindeki adın birazdan güncellenir.")).not.toBeInTheDocument();
+      expect(screen.queryByText("Kulüp profilindeki adın daha sonra güncellenecek.")).not.toBeInTheDocument();
       expect(sudo.ensureSudo).not.toHaveBeenCalled();
       const patched = recorded(request.mock.calls[1]!);
       expect(patched.url).toBe("/api/account/identity/name");
@@ -204,7 +204,7 @@ describe("IdentityManager", () => {
       fireEvent.change(within(form).getByLabelText("Soyad"), { target: { value: "Byron" } });
       fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
       const notice = await findNotice("Adın güncellendi.");
-      expect(notice).toHaveTextContent("Kulüp profilindeki adın birazdan güncellenir.");
+      expect(notice).toHaveTextContent("Kulüp profilindeki adın daha sonra güncellenecek.");
     });
 
     it("refuses invisible characters, empty fields and an unchanged name before any request", async () => {

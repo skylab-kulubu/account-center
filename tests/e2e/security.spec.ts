@@ -217,7 +217,7 @@ test("password change stays on my.: sudo dialog, 428 retry, policy rejection, th
   const form = page.getByRole("form", { name: "Parolayı değiştir" });
   await expect(form).toBeVisible();
   await expect(form.getByLabel("Yeni parola", { exact: true })).toBeFocused();
-  await expect(form.getByRole("checkbox", { name: /Diğer cihazlarda çıkış yap/ })).toBeChecked();
+  await expect(form.getByRole("checkbox", { name: /Diğer cihazlardan çıkış yap/ })).toBeChecked();
   await form.getByLabel("Yeni parola", { exact: true }).fill("short-one");
   await form.getByLabel("Yeni parola (tekrar)").fill("short-on");
   await expect(form.getByText("Parolalar eşleşmiyor.")).toBeVisible();
@@ -233,11 +233,11 @@ test("password change stays on my.: sudo dialog, 428 retry, policy rejection, th
 
   await form.getByLabel("Yeni parola", { exact: true }).fill(newPassword);
   await form.getByLabel("Yeni parola (tekrar)").fill(newPassword);
-  await form.getByRole("checkbox", { name: /Diğer cihazlarda çıkış yap/ }).uncheck();
+  await form.getByRole("checkbox", { name: /Diğer cihazlardan çıkış yap/ }).uncheck();
   await form.getByRole("button", { name: "Kaydet", exact: true }).click();
   const notice = page.getByRole("status").filter({ hasText: "Parola değiştirildi." });
   await expect(notice).toBeVisible();
-  await expect(notice).not.toContainText("Diğer cihazlarda çıkış yapıldı.");
+  await expect(notice).not.toContainText("Diğer cihazlardan çıkış yapıldı.");
   await expect(notice).toBeFocused();
   await expect(form).toBeHidden();
 

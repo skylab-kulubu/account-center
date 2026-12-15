@@ -189,7 +189,7 @@ export function SudoDialog({
   onVerified,
   onDismiss,
   title = "Kimliğini doğrula",
-  description = "Devam etmek için kimliğini doğrula.",
+  description = "Devam etmek için bir yöntem seç.",
 }: SudoDialogProps) {
   const router = useRouter();
   const baseId = useId();

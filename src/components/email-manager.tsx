@@ -73,7 +73,7 @@ export const emailCopy = {
   school: {
     title: "Okul e-postası",
     missing: "Kayıtlı değil",
-    verifiedDetail: "YTÜ hesabınla doğrulandı.",
+    verifiedDetail: "YTÜ hesabından gelir.",
     unverifiedDetail: "YTÜ hesabın bağlı değil; birincil adres yapılamaz.",
     missingDetail: "YTÜ hesabını bağlayınca burada görünür.",
     verifiedMissingDetail: "Bir sonraki YTÜ girişinde burada görünür.",
@@ -81,7 +81,7 @@ export const emailCopy = {
   personal: {
     title: "Kişisel e-posta",
     empty: "Kişisel e-posta yok",
-    emptyDetail: "SKY LAB e-postalarını bu adreste alabilirsin.",
+    emptyDetail: "Eklersen SKY LAB e-postalarını orada alabilirsin.",
     verifiedDetail: "Kodla doğrulandı.",
     unverifiedDetail: "Birincil adres yapılamaz.",
     add: "Kişisel e-posta ekle",

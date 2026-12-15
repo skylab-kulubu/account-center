@@ -148,7 +148,7 @@ test("a Verified YTÜ account sees the locked name, the YTÜ link and the e-mail
   await expect(page.getByRole("main").getByRole("link", { name: "Geri: Kişisel bilgiler" })).toHaveAttribute("href", "/personal-info");
 
   await expect(page.getByText("Ada Lovelace")).toBeVisible();
-  await expect(page.getByText("YTÜ hesabından gelir; yönetim ekibi düzeltebilir.")).toBeVisible();
+  await expect(page.getByText("Yanlışsa yönetim ekibine yaz.")).toBeVisible();
   await expect(page.getByText("YTÜ hesabından", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Düzenle" })).toHaveCount(0);
   await expect(page.locator("input[name='firstName'], input[name='lastName']")).toHaveCount(0);
@@ -215,7 +215,7 @@ test("an unverified account edits its name in place; the core mirror's soft fail
   await last.fill("King");
   await form.getByRole("button", { name: "Kaydet" }).click();
   const notice = page.getByRole("status").filter({ hasText: "Adın güncellendi." });
-  await expect(notice).toContainText("Kulüp profilindeki adın birazdan güncellenir.");
+  await expect(notice).toContainText("Kulüp profilindeki adın daha sonra güncellenecek.");
   await expect(notice).toBeFocused();
   await expect(form).toBeHidden();
   await expect(page.getByText("Augusta Ada King")).toBeVisible();
@@ -224,7 +224,7 @@ test("an unverified account edits its name in place; the core mirror's soft fail
   await page.getByRole("form", { name: "Adı düzenle" }).getByLabel("Soyad", { exact: true }).fill("Byron");
   await page.getByRole("form", { name: "Adı düzenle" }).getByRole("button", { name: "Kaydet" }).click();
   const second = page.getByRole("status").filter({ hasText: "Adın güncellendi." });
-  await expect(second).not.toContainText("birazdan güncellenir");
+  await expect(second).not.toContainText("daha sonra güncellenecek");
   await expect(page.getByText("Augusta Ada Byron")).toBeVisible();
 
   expect(attempts.map(({ body }) => body)).toEqual([
@@ -478,7 +478,7 @@ test("YTÜ link: the consequences dialog, the start call, the Keycloak round tri
   await expect(page.getByText("YTÜ hesabın bağlı", { exact: true })).toBeVisible();
   await expect(page.getByText("ada@std.yildiz.edu.tr", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("YTÜ hesabından", { exact: true })).toBeVisible();
-  await expect(page.getByText("YTÜ hesabından gelir; yönetim ekibi düzeltebilir.")).toBeVisible();
+  await expect(page.getByText("Yanlışsa yönetim ekibine yaz.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Düzenle" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -476,7 +476,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
             <small>
               {selection
                 ? `${selection.file.name} · ${Math.max(1, Math.round(selection.file.size / 1_024))} KB`
-                : "Kulüp uygulamalarında görünür."}
+                : hasPicture ? "Kulüp uygulamalarında görünür." : "Eklersen kulüp uygulamalarında görünür."}
             </small>
             {selection ? <StatusBadge tone="warning">Yüklenmedi</StatusBadge> : null}
             {selectionError ? (

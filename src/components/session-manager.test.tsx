@@ -73,7 +73,7 @@ describe("SessionManager", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Çıkış yap" }));
     const dialog = screen.getByRole("alertdialog", { name: "Çıkış yap" });
-    expect(within(dialog).getByText(/cihazında çıkış yapılacak/i)).toBeVisible();
+    expect(within(dialog).getByText(/cihazından çıkış yapılacak/i)).toBeVisible();
     fireEvent.click(within(dialog).getByRole("button", { name: "Çıkış yap" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith(
@@ -98,17 +98,17 @@ describe("SessionManager", () => {
       .mockResolvedValueOnce(sessionsResponse([currentSession]));
     render(<SessionManager />);
 
-    const trigger = await screen.findByRole("button", { name: "Diğer cihazlarda çıkış yap" });
+    const trigger = await screen.findByRole("button", { name: "Diğer cihazlardan çıkış yap" });
     fireEvent.click(trigger);
-    const dialog = screen.getByRole("alertdialog", { name: "Diğer cihazlarda çıkış yap" });
+    const dialog = screen.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
     expect(request).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Diğer cihazlarda çıkış yap" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Diğer cihazlardan çıkış yap" }));
 
     await waitFor(() => expect(request).toHaveBeenCalledWith(
       "/api/account/sessions",
       expect.objectContaining({ method: "DELETE" }),
     ));
-    expect(await screen.findByText("Diğer cihazlarda çıkış yapıldı.")).toBeInTheDocument();
+    expect(await screen.findByText("Diğer cihazlardan çıkış yapıldı.")).toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(trigger).toHaveAttribute("aria-disabled", "true");
   });
@@ -141,7 +141,7 @@ describe("SessionManager", () => {
 
     expect(await screen.findByText("Cihazlar yüklenemedi")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Çıkış yap" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Diğer cihazlarda çıkış yap" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument();
   });
 
   it("keeps an empty state and a retryable upstream-unavailable state usable", async () => {

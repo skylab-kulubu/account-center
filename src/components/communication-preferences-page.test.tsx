@@ -104,7 +104,7 @@ describe("İletişim tercihleri page", () => {
     await renderPage();
     expect(screen.getByRole("link", { name: "Yeniden giriş yap" }))
       .toHaveAttribute("href", "/login?returnTo=%2Fcommunication-preferences");
-    expect(screen.getByText(/E-postalar birincil adresine gider/)).toBeInTheDocument();
+    expect(screen.getByText(/Birincil adresin/)).toBeInTheDocument();
   });
 
   it("keeps the mail's row in the retry and login links", async () => {

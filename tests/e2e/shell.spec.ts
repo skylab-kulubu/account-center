@@ -703,13 +703,13 @@ test("session management confirms a revoke and keeps the current browser signed 
 
   sessions = [current, other];
   await page.reload();
-  const bulkTrigger = page.getByRole("button", { name: "Diğer cihazlarda çıkış yap" });
+  const bulkTrigger = page.getByRole("button", { name: "Diğer cihazlardan çıkış yap" });
   await bulkTrigger.click();
-  const bulkDialog = page.getByRole("alertdialog", { name: "Diğer cihazlarda çıkış yap" });
-  await bulkDialog.getByRole("button", { name: "Diğer cihazlarda çıkış yap" }).click();
+  const bulkDialog = page.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
+  await bulkDialog.getByRole("button", { name: "Diğer cihazlardan çıkış yap" }).click();
 
   await expect.poll(() => bulkRevokeStatus).toBe(204);
-  await expect(page.getByText("Diğer cihazlarda çıkış yapıldı.")).toBeVisible();
+  await expect(page.getByText("Diğer cihazlardan çıkış yapıldı.")).toBeVisible();
   // The action button carries the trigger's name until the closing dialog has left the page.
   await expect(bulkDialog).toBeHidden();
   await expect(bulkTrigger).toBeFocused();

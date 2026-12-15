@@ -135,7 +135,7 @@ describe("SecurityManager", () => {
       const form = await screen.findByRole("form", { name: "Parolayı değiştir" });
       const password = within(form).getByLabelText("Yeni parola");
       const confirmation = within(form).getByLabelText("Yeni parola (tekrar)");
-      const logoutOthers = within(form).getByRole("checkbox", { name: /Diğer cihazlarda çıkış yap/ });
+      const logoutOthers = within(form).getByRole("checkbox", { name: /Diğer cihazlardan çıkış yap/ });
       expect(password).toHaveAttribute("type", "password");
       expect(password).toHaveAttribute("autocomplete", "new-password");
       expect(logoutOthers).toBeChecked();
@@ -150,7 +150,7 @@ describe("SecurityManager", () => {
       fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
 
       const status = await findNotice();
-      expect(status).toHaveTextContent("Parola değiştirildi. Diğer cihazlarda çıkış yapıldı.");
+      expect(status).toHaveTextContent("Parola değiştirildi. Diğer cihazlardan çıkış yapıldı.");
       await waitFor(() => expect(status).toHaveFocus());
       const posted = recorded(request.mock.calls[1]!);
       expect(posted.url).toBe("/api/account/security/password");
@@ -421,7 +421,7 @@ describe("SecurityManager", () => {
       fireEvent.click(trigger);
 
       const dialog = await screen.findByRole("dialog", { name: "Passkey kaldırılsın mı?" });
-      expect(within(dialog).getByText(/“MacBook” ile artık giriş yapamazsın/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/“MacBook” artık girişte kullanılamaz/)).toBeInTheDocument();
       expect(within(dialog).getByRole("note")).toHaveTextContent("Bu son passkey’in ve parolan yok");
       fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

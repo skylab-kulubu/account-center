@@ -84,7 +84,7 @@ test("the preferences screen writes each switch to core under its own category",
   try {
     await page.goto("/communication-preferences");
     await expect(page.getByRole("heading", { level: 1, name: "İletişim tercihleri" })).toBeVisible();
-    await expect(page.getByText(/E-postalar birincil adresine gider/)).toBeVisible();
+    await expect(page.getByText(/Birincil adresin/)).toBeVisible();
     const table = page.getByRole("table", { name: "Duyuru ve haber e-postası tercihleri" });
     await expect(table).toBeVisible();
     const back = page.getByRole("switch", { name: "BACK · Duyurular" });

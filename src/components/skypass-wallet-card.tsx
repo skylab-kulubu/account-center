@@ -372,10 +372,10 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
             ) : null}
           </span>
         )}
-        <small className="wallet-card__note">
+        {issued ? <small className="wallet-card__note">
           <Smartphone aria-hidden="true" size={14} />
           Telefonunu kaybettiysen pası kaldır; eski telefondaki kodlar geçersiz olur.
-        </small>
+        </small> : null}
       </div>
       <ConfirmDialog
         open={confirmRevoke}

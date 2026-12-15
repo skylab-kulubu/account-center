@@ -297,7 +297,7 @@ export function SessionManager() {
       }
       successFocusTarget.current = all ? "trigger" : "feedback";
       setConfirmation(null);
-      setSuccess(all ? "Diğer cihazlarda çıkış yapıldı." : "Çıkış yapıldı.");
+      setSuccess(all ? "Diğer cihazlardan çıkış yapıldı." : "Çıkış yapıldı.");
       await load(true);
     } catch (error) {
       throw new RevokeFailure(revokeProblemOf(error));
@@ -327,7 +327,7 @@ export function SessionManager() {
 
   const sessions = payload?.sessions ?? [];
   const otherCount = sessions.filter((session) => !session.current).length;
-  const confirmationTitle = shownConfirmation?.kind === "all" ? "Diğer cihazlarda çıkış yap" : "Çıkış yap";
+  const confirmationTitle = shownConfirmation?.kind === "all" ? "Diğer cihazlardan çıkış yap" : "Çıkış yap";
 
   return (
     <>
@@ -386,7 +386,7 @@ export function SessionManager() {
           variant="destructive"
         >
           <LogOut aria-hidden="true" size={16} />
-          Diğer cihazlarda çıkış yap
+          Diğer cihazlardan çıkış yap
         </Button>
       </section>
       <ConfirmDialog
@@ -394,8 +394,8 @@ export function SessionManager() {
         onOpenChange={(open) => { if (!open) closeConfirmation(); }}
         title={confirmationTitle}
         description={shownConfirmation?.kind === "one"
-          ? `${shownConfirmation.deviceName} cihazında çıkış yapılacak.`
-          : "Bu cihaz dışındaki bütün cihazlarda çıkış yapılacak."}
+          ? `${shownConfirmation.deviceName} cihazından çıkış yapılacak.`
+          : "Bu cihaz dışındaki bütün cihazlardan çıkış yapılacak."}
         actionLabel={confirmationTitle}
         stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive

@@ -46,7 +46,7 @@ export const securityCopy = {
   totp: {
     title: "Doğrulama uygulaması",
     empty: "Doğrulama uygulaması yok",
-    emptyHint: "Girişte uygulamanın ürettiği kodu da sorar.",
+    emptyHint: "Eklersen parolayla girişte kod da istenir.",
     add: "Doğrulama uygulaması ekle",
     kind: "Doğrulama uygulaması",
   },
@@ -61,7 +61,7 @@ export const securityCopy = {
   remove: {
     button: "Kaldır",
     title: (kind: string) => `${kind} kaldırılsın mı?`,
-    body: (label: string) => `“${label}” ile artık giriş yapamazsın.`,
+    body: (label: string) => `“${label}” artık girişte kullanılamaz.`,
     lastPasskey: "Bu son passkey’in ve parolan yok; kaldırırsan yalnız YTÜ hesabınla giriş yapabilirsin.",
     confirm: "Kaldır",
     removed: (kind: string) => `${kind} kaldırıldı.`,

@@ -26,7 +26,7 @@ export default async function SecurityPage() {
         <SectionRow href="/sessions" label="Oturum açık cihazlar" />
       </SectionCard>
       <SectionCard id="security-linked" title="Bağlı hesaplar">
-        <SectionRow href="/identity" label="YTÜ Microsoft hesabı" value={overview.ok ? (school ? "Bağlı" : "Bağlı değil") : undefined} />
+        <SectionRow href="/identity" label="YTÜ hesabı" value={overview.ok ? (school ? "Bağlı" : "Bağlı değil") : undefined} />
       </SectionCard>
     </div>
   );
