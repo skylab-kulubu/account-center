@@ -77,7 +77,7 @@ function monitorTokenCanaries(page: Page, canaries: string[]) {
         heading: document.querySelector("h1")?.textContent?.trim() ?? null,
       }));
       expect(candidate.pathname).toBe("/security");
-      expect(candidate.heading).toBe("Güvenlik");
+      expect(candidate.heading).toBe("Parola ve güvenlik");
       browserSnapshot = candidate;
     }).toPass({ timeout: 10_000 });
     expect(browserSnapshot).toBeDefined();
@@ -536,30 +536,61 @@ test("desktop account shell keeps navigation, skip link, and rotates its secure 
   await expect.poll(() => refreshResponses).toBeGreaterThan(responsesBeforeInterval);
 
   await page.getByRole("navigation", { name: "Hesap ayarları" })
-    .getByRole("link", { name: "Güvenlik" })
+    .getByRole("link", { name: "Parola ve güvenlik" })
     .click();
   await expect(page).toHaveURL(/\/security$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Güvenlik" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
   await assertTokensStayedServerSide();
   expect(errors).toEqual([]);
 });
 
-test("mobile pages keep the section tabs, the account at the top right and a way back to the section", async ({ context, page }, testInfo) => {
+test("phones open every page from Hesap Merkezi's list and go back with the arrow, the account at the top right", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "mobile-only assertion");
   await installAuthenticatedSession(context, `${testInfo.project.name}-${testInfo.retry}`);
-  await page.goto("/sessions");
+  // Cihazlar and Parola ve güvenlik read the realm in the browser; the seeded session has nothing there to read
+  await page.route("**/api/account/sessions", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { sessions: [], csrfToken: "session-bound-csrf" } })
+    : route.fallback());
+  await mockSecurityInventory(page);
+  // Let the shell's first refresh rotate the handle before the in-app moves below
+  await gotoAuthenticatedPage(page, "/sessions");
 
   await expect(page.getByRole("heading", { level: 1, name: "Cihazlar" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Güvenlik" })).toHaveAttribute("href", "/security");
-  const tabs = page.getByRole("navigation", { name: "Hesap bölümleri" });
-  await expect(tabs).toBeVisible();
-  await expect(tabs.locator('[aria-current="page"]')).toHaveText("Güvenlik");
+  // No tabs and no side menu on a phone (Meta's Accounts Center): the arrow leads back
+  await expect(page.getByRole("navigation", { name: "Hesap bölümleri" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Hesap ayarları" })).toBeHidden();
   const account = page.getByRole("banner").getByRole("button", { name: /^Hesap/ });
   await expect(account).toBeVisible();
-  const box = (await account.boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(36);
-  expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+  const accountBox = (await account.boundingBox())!;
+  expect(accountBox.width).toBeGreaterThanOrEqual(36);
+  expect(accountBox.x + accountBox.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+
+  const toSection = page.getByRole("main").getByRole("link", { name: "Parola ve güvenlik" });
+  await expect(toSection).toHaveAttribute("href", "/security");
+  const arrow = (await toSection.boundingBox())!;
+  expect(arrow.width).toBeGreaterThanOrEqual(44);
+  expect(arrow.height).toBeGreaterThanOrEqual(44);
+  await toSection.click();
+  await expect(page).toHaveURL(/\/security$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Parola ve güvenlik" })).toBeVisible();
+
+  await page.getByRole("main").getByRole("link", { name: "Hesap Merkezi" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Hesap Merkezi" })).toBeVisible();
+  const list = page.getByRole("navigation", { name: "Hesap ayarları" });
+  await expect(list).toBeVisible();
+  // The page slid in from the left; measure where it settles
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  const rows = list.getByRole("link");
+  await expect(rows.first()).toHaveAttribute("href", "/personal-info");
+  for (const row of await rows.all()) {
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  await list.getByRole("link", { name: /^Veri ve gizlilik/ }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Veri ve gizlilik" })).toBeVisible();
 });
 
 test("session management confirms a revoke and keeps the current browser signed in", async ({ context, page }, testInfo) => {

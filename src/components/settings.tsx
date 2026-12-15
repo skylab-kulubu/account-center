@@ -1,18 +1,27 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { accountSection } from "@/config/account-routes";
+import { ACCOUNT_CENTER_TITLE, accountSection } from "@/config/account-routes";
 import type { AccountRoute } from "@/config/account-routes";
 
-/** The page's title; a sub-page also links back to its section (Google Account's back arrow). */
+/**
+ * The page's title and the way back. A page under a section links back to its section on every
+ * screen (Google Account's back link). A section's own page links back to the home list only on a
+ * phone, where there is no side menu (Meta's Accounts Center); the link is hidden on wide screens.
+ * On a phone the link is the arrow alone, a 44 px target, and keeps its name for screen readers.
+ */
 export function AccountPageHeader({ route }: { route: AccountRoute }) {
   const parent = route.section !== route.href ? accountSection(route.section) : null;
+  const back = parent
+    ? { href: parent.href, label: parent.label, phoneOnly: false }
+    : route.href !== "/" ? { href: "/", label: ACCOUNT_CENTER_TITLE, phoneOnly: true } : null;
   return (
     <header className="page-header">
-      {parent ? (
-        <Link className="page-header__back" href={parent.href}>
-          <ChevronLeft aria-hidden="true" size={18} />
-          {parent.label}
+      {back ? (
+        <Link className="page-header__back" data-phone-only={back.phoneOnly || undefined} href={back.href}>
+          <ChevronLeft className="page-header__back-chevron" aria-hidden="true" size={18} />
+          <ArrowLeft className="page-header__back-arrow" aria-hidden="true" size={22} />
+          <span className="page-header__back-label">{back.label}</span>
         </Link>
       ) : null}
       <h1>{route.title}</h1>

@@ -24,9 +24,10 @@ const spaceMono = Space_Mono({
 
 export const viewport: Viewport = {
   colorScheme: "dark light",
-  // skylcn-ui's dark --sidebar, the page surface
+  // The page surface: skylcn-ui's dark --background, and on a phone its darker --sidebar (account.css)
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fdfcfa" },
+    { media: "(prefers-color-scheme: dark) and (max-width: 768px)", color: "#0a0a0a" },
     { media: "(prefers-color-scheme: dark)", color: "#171717" },
   ],
   viewportFit: "cover",
