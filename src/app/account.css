@@ -1226,7 +1226,7 @@ body {
     grid-template-columns: 20px minmax(0, 1fr) auto;
     align-content: center;
     align-items: center;
-    column-gap: 14px;
+    gap: 0 14px;
     padding: 10px 14px 10px 16px;
     border-top: 0;
   }
@@ -1300,8 +1300,14 @@ body {
   .section-card__row {
     position: relative;
     min-height: 60px;
+    align-content: center;
     padding: 10px 14px 10px 16px;
     border-top: 0;
+  }
+
+  /* Değeri olmayan satır tek satır: ad ortada */
+  .section-card__value:empty {
+    display: none;
   }
 
   .section-card li + li .section-card__row::before {
