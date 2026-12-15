@@ -98,6 +98,15 @@ Yazma uçları sırayla exact `Origin`, CSRF, erişim kapısı ve oturum doğrul
 
 `/personal-information` kalıcı olarak (308) `/identity`'ye yönlenir (`next.config.ts`; proxy'den önce çalışır). `/login` ve `/account-deletion` oturumsuz erişilebilen tek sayfalardır. `/login` yalnız söyleyecek bir şeyi olduğunda (`error`, `loggedOut=1`, `sessionEnded=1`) sayfa olarak açılır; aksi hâlde proxy aynı izinli `returnTo` ile doğrudan `/api/auth/login`'e yönlendirir (307) ve 30 sn'lik `__Host-sky-account-login-hop` çerezini koyar. Bu çerez yaşarken `/login` yeniden yönlendirmez, sayfayı gösterir; böylece `/login`'e hızla geri dönen bir tur (döngü) tek otomatik denemede durur. İstemci tarafı geçişte (RSC isteği) proxy boş 204 döner ve Next sayfayı belge olarak yeniden yükler (`src/lib/login-redirect.ts`, `src/proxy.ts`). Sayfalar sunucuda yalnız kabuğu üretir; `/identity`, `/email` ve `/security` verisini tarayıcıda ilgili uçlardan okur ve her değişiklikten sonra yeniden okur (liste sunucunun envanteridir, mutation yanıtı değil).
 
+### İç sayfaların düzeni
+
+Sayfalar `skylcn-ui` bileşenlerinden kurulur; Hesap Merkezi'nin kendi kutu, düğme ya da rozet sınıfı yoktur. `src/components/settings.tsx` (grup ve satır) ile `src/components/task-dialog.tsx` (diyalog) `skylcn-ui` parçalarını birleştiren ince sarmalayıcılardır; karşılıkları `skylcn-ui`'ye gelince kalkar.
+
+- **Sayfa** birkaç gruptan ve en çok bir dolu düğmeden oluşur. Grup başlığı sayfanın ya da tek satırının adını tekrar etmez; ortak bir bilgi ("YTÜ hesabından gelir") grubun altında bir kez yazar.
+- **Satır** en az 56 px'dir, hepsi basılır. Ok yalnız bir şey açan satırdadır. Ekleme grubun son satırıdır (marka rengi), kaldırma ve çıkış kırmızı düz yazıdır ve her zaman onay sorar.
+- **Form ve ayrıntı** diyalogda açılır (telefonda alttan), kapanınca odak açan satıra döner. Sayfadaki "Kaydet" yalnız kaydedilecek bir değişiklik varken görünür.
+- **Durum** satırın alt yazısındadır; normal olan söylenmez, eksik ya da sorunlu olan uyarı rengiyle yazılır. Rozet yalnız sayı içindir.
+
 ### Kulüp profili
 
 `/club-profile` ve `GET/PATCH /api/account/club-profile`, `POST/DELETE /api/account/club-profile/picture` (`src/server/club-profile`) core'a kişinin kendi kullanıcı token'ıyla gider: token `aud` kümesinde `core` vardır ve core rolü taşımaz; sızan bir token yalnız kişinin kendi `/v1/users/me` uçlarına ulaşır. Taşıma kuralları hesap silme gateway'iyle aynıdır (canonical HTTPS `CORE_API_URL`, 5 sn / yükleme 15 sn zaman aşımı, yeniden deneme yok, yalnız durum kodu eşlemesi, üst servis gövdesi hata ve loga girmez). `CORE_API_URL` tanımsızsa istemci kurulmaz, sayfa kapalı olduğunu söyler ve kimlik özetini Account REST'ten gösterir. Core'un 401'i yerel oturumu sonlandırmaz (token bir kez zorla yenilenip tekrar denenir; yine reddedilirse sayfa yeniden giriş bağlantısı gösterir); Keycloak oturumunun yenilenememesi sonlandırır.
