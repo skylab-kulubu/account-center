@@ -25,6 +25,15 @@ Eski **native handoff** (Account Center'ın `POST /v1/native-handoff`, `GET /han
 
 `sky_embed`, `sky_session_started` ve `sky_session_expires` `account-center` istemcisinin `account-center-core-claims` kapsamındaki mapper'larla ID token'a, access token'a ve introspection'a yazılır (Keycloak reconcile). Üçü de isteğe bağlıdır: yoklukları girişi bozmaz, yalnız yukarıdaki geri dönüşler devreye girer.
 
+## SkyApp teması
+
+Yalnız gömülü hesap sayfalarında, `https://my.yildizskylab.com` kökenindeki ana çerçevede çalışın. Giriş ve kod doğrulama sayfalarına tema göndermeyin.
+
+1. Her yeni belgenin başında, sayfa betikleri çalışmadan önce `window.__SKYAPP_THEME__` alanına `"light"` veya `"dark"` yazın. Sistem seçiliyse de uygulamanın o anda gösterdiği temayı kullanın.
+2. Sayfa açıkken tema değiştiğinde ve uygulamaya geri dönüldüğünde önce alanı güncelleyin, ardından `window.dispatchEvent(new Event("skyapp:themechange"))` çağırın. WebView belge başında betik çalıştıramıyorsa ilk açılışta da bu adımı uygulayıp sonra yükleme ekranını kaldırın.
+
+Hesap Merkezi bu alanı yalnız SkyApp oturumu işaretliyken okur. Değer eksik veya geçersizse görünümü değiştirmez. Web tercihi korunur. Temayı giriş adresine, başlıklara, çerezlere veya tarayıcı depolamasına eklemeyin.
+
 ## Account Center'ın yapmadıkları
 
 - Uygulamanın (`skyapp`) token'ını doğrulamaz, kabul etmez ve saklamaz.

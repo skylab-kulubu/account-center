@@ -11,10 +11,12 @@ import { seedAuthenticatedSession } from "./auth-session";
  * seconds, long enough to push a page that a test is waiting for past its
  * assertion timeout. The responses themselves do not matter (most answer a
  * redirect or 401 without a session); only the compilation does.
+ * `src/app/e2e-warm-up.test.ts` fails when a route is missing from these lists.
  */
 const pages = [
   "/",
-  "/login",
+  // With something to say: a plain /login goes straight on to Keycloak and compiles nothing
+  "/login?loggedOut=1",
   "/identity",
   "/email",
   "/security",
@@ -51,6 +53,9 @@ const pages = [
 ];
 
 const mutations = [
+  // 405, drawn by Next's own /_error. Uncompiled, the first failed request of the run (a POST whose
+  // page a test has closed) compiles it and has every open page refresh, also one still starting up.
+  "/skylab.svg",
   "/api/auth/session/refresh",
   "/api/auth/session/end",
   "/api/auth/logout",
@@ -72,6 +77,11 @@ const mutations = [
   "/api/account/security/passkeys/register",
   "/api/account/deletion",
   "/api/account/deletion/prepare",
+  "/api/account/deletion/status/retry",
+  "/api/account/promotional-consent",
+  "/api/account/team-page-consent",
+  "/api/account/sudo/email-code/send",
+  "/api/account/sudo/email-code/verify",
   "/api/account/club-profile/picture",
   "/api/account/club-profile/student-card",
   "/api/account/app-preferences/forms",
@@ -121,8 +131,9 @@ async function warmAuthenticatedPages(baseURL: string, paths: string[]) {
 }
 
 /** The erasure-mode server compiles the same routes again; only the deletion flow runs there. */
-const erasurePages = ["/delete-account", "/account-deletion", "/api/account/deletion/status"];
+const erasurePages = ["/login?loggedOut=1", "/delete-account", "/account-deletion", "/api/account/deletion/status"];
 const erasureMutations = [
+  "/api/auth/session/refresh",
   "/api/account/deletion",
   "/api/account/deletion/prepare",
   "/api/account/sudo/methods",
