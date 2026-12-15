@@ -15,7 +15,8 @@ import { seedAuthenticatedSession } from "./auth-session";
  */
 const pages = [
   "/",
-  "/login",
+  // With something to say: a plain /login goes straight on to Keycloak and compiles nothing
+  "/login?loggedOut=1",
   "/identity",
   "/email",
   "/security",
@@ -127,7 +128,7 @@ async function warmAuthenticatedPages(baseURL: string, paths: string[]) {
 }
 
 /** The erasure-mode server compiles the same routes again; only the deletion flow runs there. */
-const erasurePages = ["/login", "/delete-account", "/account-deletion", "/api/account/deletion/status"];
+const erasurePages = ["/login?loggedOut=1", "/delete-account", "/account-deletion", "/api/account/deletion/status"];
 const erasureMutations = [
   "/api/account/deletion",
   "/api/account/deletion/prepare",
