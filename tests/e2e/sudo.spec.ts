@@ -69,6 +69,8 @@ function failOnPageErrors(page: Page) {
   return errors;
 }
 
+type SudoResultWindow = Window & { sudoResult?: Promise<{ verified: boolean; expiresAt: string | null }> };
+
 /** Asks the provider for sudo like a non-React caller would and resolves with the result event. */
 function requestSudo(page: Page) {
   return page.evaluate(([request, result]) => new Promise<{ verified: boolean; expiresAt: string | null }>((resolve) => {
@@ -80,12 +82,19 @@ function requestSudo(page: Page) {
 /**
  * Opens the dialog through the request event. The dev server can still
  * reload the freshly compiled route once, which drops the event listener
- * with the old document, so the request is repeated on the new one.
+ * with the old document, so the request is repeated on the new one. The result
+ * is listened for before the request: a key press sent right after a script can
+ * reach the page first, and a listener added then waits for an event long gone.
  */
 async function openSudoDialog(page: Page) {
   const dialog = page.getByRole("dialog", { name: "Kimliğini doğrula" });
   for (let attempt = 0; ; attempt += 1) {
-    await page.evaluate((request) => window.dispatchEvent(new CustomEvent(request)), requestEvent).catch(() => undefined);
+    await page.evaluate(([request, result]) => {
+      (window as SudoResultWindow).sudoResult = new Promise((resolve) => {
+        window.addEventListener(result, (event) => resolve((event as CustomEvent).detail), { once: true });
+      });
+      window.dispatchEvent(new CustomEvent(request));
+    }, [requestEvent, resultEvent] as const).catch(() => undefined);
     try {
       await expect(dialog).toBeVisible({ timeout: 5_000 });
       return dialog;
@@ -96,11 +105,9 @@ async function openSudoDialog(page: Page) {
   }
 }
 
-/** Resolves with the provider's result event once the open dialog settles. */
+/** Resolves with the provider's result event once the dialog `openSudoDialog` opened settles. */
 function awaitSudoResult(page: Page) {
-  return page.evaluate((result) => new Promise<{ verified: boolean; expiresAt: string | null }>((resolve) => {
-    window.addEventListener(result, (event) => resolve((event as CustomEvent).detail), { once: true });
-  }), resultEvent);
+  return page.evaluate(() => (window as SudoResultWindow).sudoResult!);
 }
 
 async function mockMethods(page: Page, body: MethodsBody) {

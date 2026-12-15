@@ -350,8 +350,10 @@ test("uncertain native deletion submit navigates to sessionless recovery without
     },
     body: "",
   }));
+  // The page's own first read says it runs; the network need not go idle in `next dev`
+  const firstRead = page.waitForResponse((response) => response.url().endsWith("/api/account/deletion/status"));
   await page.goto("/account-deletion");
-  await page.waitForLoadState("networkidle");
+  await firstRead;
   await submitInjectedForm(page, "/api/account/deletion", new RegExp(
     `^${baseUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/account-deletion(?:\\?recovery=1)?$`,
   ));
