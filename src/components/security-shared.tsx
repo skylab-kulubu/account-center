@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertCircle } from "lucide-react";
+import { Notice } from "@skylab-kulubu/skylcn-ui";
 import { useEffect, useState } from "react";
+import type { ReactNode, Ref } from "react";
 import { detailOf, errorOf, isObject, retryAfterOf } from "@/lib/security-client";
 import type { MutationOutcome } from "@/lib/security-client";
 
@@ -108,9 +109,14 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
+/** The day a credential was added, or `null` when the server does not know it. */
+export function createdDay(value: string | null) {
+  return value ? dateFormatter.format(new Date(value)) : null;
+}
+
 export function formattedCreatedAt(value: string | null) {
-  if (!value) return "Eklenme tarihi bilinmiyor";
-  return `Eklendi: ${dateFormatter.format(new Date(value))}`;
+  const day = createdDay(value);
+  return day ? `Eklendi: ${day}` : "Eklenme tarihi bilinmiyor";
 }
 
 export function formatWait(seconds: number) {
@@ -169,15 +175,36 @@ export function useWaitSeconds(feedback: Feedback | null) {
   return waitSeconds;
 }
 
+/** What went wrong, where it was asked: in the form or the dialog, read out at once. */
 export function FeedbackAlert({ feedback, waitSeconds = 0 }: { feedback: Feedback | null; waitSeconds?: number }) {
   if (!feedback) return null;
   return (
-    <p className="security-feedback" data-tone={feedback.tone} role="alert">
-      <AlertCircle aria-hidden="true" size={16} />
-      <span>
-        {feedback.detail}
-        {waitSeconds > 0 ? ` ${sharedCopy.waitPrefix} ${formatWait(waitSeconds)}.` : null}
-      </span>
-    </p>
+    <Notice role="alert" tone={feedback.tone}>
+      {feedback.detail}
+      {waitSeconds > 0 ? ` ${sharedCopy.waitPrefix} ${formatWait(waitSeconds)}.` : null}
+    </Notice>
   );
+}
+
+const pageNoticeTone = { positive: "success", neutral: "info", warning: "warning" } as const;
+
+/** What a finished change did, at the top of the page; it takes the focus when the form or dialog is gone. */
+export function PageNotice({ ref, role = "status", tone, title, detail }: {
+  ref?: Ref<HTMLDivElement>;
+  /** Left to the region around several notices, which is the one read out. */
+  role?: "status" | null;
+  tone: keyof typeof pageNoticeTone;
+  title: string;
+  detail?: ReactNode;
+}) {
+  return (
+    <Notice ref={ref} role={role ?? undefined} tabIndex={role ? -1 : undefined} title={title} tone={pageNoticeTone[tone]}>
+      {detail || null}
+    </Notice>
+  );
+}
+
+/** A field's error for skylcn's Field: read out when it appears. */
+export function fieldError(error: string | null | undefined) {
+  return error ? <span role="alert">{error}</span> : undefined;
 }

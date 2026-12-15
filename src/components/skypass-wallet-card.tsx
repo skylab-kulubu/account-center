@@ -1,10 +1,10 @@
 "use client";
 
-import { ShieldCheck, Smartphone, WalletCards, XCircle } from "lucide-react";
+import { Trash2, WalletCards } from "lucide-react";
 import { Button, ConfirmDialog, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { StatusBadge } from "@/components/settings";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
 import { ActionProgress } from "@/components/ui-states";
 import {
@@ -130,11 +130,7 @@ function openPendingTab(): Window | null {
 
 function FeedbackBanner({ feedback }: { feedback: Feedback }) {
   if (feedback.tone === "success") {
-    return (
-      <Notice className="mb-4" icon={ShieldCheck} tone="success">
-        {feedback.message}
-      </Notice>
-    );
+    return <Notice tone="success">{feedback.message}</Notice>;
   }
   const { problem } = feedback;
   return (
@@ -142,7 +138,6 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
       action={problem.status === 401 ? (
         <Button render={<Link href={LOGIN_HREF} />} size="sm" variant="link">Yeniden giriş yap</Button>
       ) : undefined}
-      className="mb-4"
       title={problem.title}
       tone="danger"
     >
@@ -171,12 +166,11 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const { ensureSudo, invalidateSudo, sudoExpiresAt } = useSudo();
   const platform = usePlatform();
-  const revokeTrigger = useRef<HTMLButtonElement>(null);
+  const revokeTrigger = useRef<HTMLButtonElement | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef<"revoke" | "add" | null>(null);
   /** Set synchronously on the first press, so a double click cannot start a second request before React re-renders. */
   const linkInFlight = useRef(false);
-  const headingId = useId();
 
   useEffect(() => {
     if (pending || confirmRevoke || !restoreFocus.current) return;
@@ -311,66 +305,50 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
   };
 
   return (
-    <section className="settings-section" aria-labelledby={headingId}>
-      <div className="settings-section__heading">
-        <h2 id={headingId}>Google Cüzdan</h2>
-      </div>
+    <section aria-label="Google Cüzdan" className="flex flex-col gap-3">
       {feedback ? <FeedbackBanner feedback={feedback} /> : null}
-      <div className="wallet-card">
-        <span className="wallet-card__summary">
-          <span className="settings-row__icon" aria-hidden="true">
-            <WalletCards size={19} />
-          </span>
-          <span className="settings-row__copy">
-            <strong>SkyPass</strong>
-            {off ? <small>Google Cüzdan şu anda kullanılamıyor.</small> : null}
-          </span>
-          <StatusBadge tone={issued ? "positive" : "neutral"}>{issued ? "Etkin" : "Yok"}</StatusBadge>
-        </span>
-        {off ? null : (
-          <span className="wallet-card__actions">
-            {platform === "other" ? (
-              <button
-                ref={addButton}
-                className="google-wallet-button"
-                type="button"
-                disabled={pending !== null}
-                aria-busy={pending === "link" || pending === "verify"}
-                onClick={add}
-              >
-                {/* Google's own artwork, unaltered (brand guidelines); next/image would re-encode it. */}
-                <picture>
-                  <source media={GOOGLE_WALLET_CONDENSED_MEDIA} srcSet={GOOGLE_WALLET_BADGE_SRC} />
-                  <img alt={GOOGLE_WALLET_BUTTON_LABEL} src={GOOGLE_WALLET_BUTTON_SRC} />
-                </picture>
-              </button>
-            ) : null}
-            {platform === "apple-mobile" ? (
-              <span className="wallet-card__platform-note">
-                Google Cüzdan iPhone’da yok.
-              </span>
-            ) : null}
+      <SettingsGroup footer={issued ? "Telefonunu kaybettiysen pası kaldır." : undefined}>
+        <SettingsRow
+          detail={off
+            ? "Google Cüzdan şu anda kullanılamıyor."
+            : issued
+              ? "Google Cüzdan’a eklendi."
+              : platform === "apple-mobile" ? "Google Cüzdan iPhone’da yok." : "Google Cüzdan’a eklenmedi."}
+          icon={<WalletCards aria-hidden="true" />}
+          title="SkyPass"
+        />
+        {!off && platform === "other" ? (
+          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">
+            <button
+              ref={addButton}
+              className="google-wallet-button"
+              type="button"
+              disabled={pending !== null}
+              aria-busy={pending === "link" || pending === "verify"}
+              onClick={add}
+            >
+              {/* Google's own artwork, unaltered (brand guidelines); next/image would re-encode it. */}
+              <picture>
+                <source media={GOOGLE_WALLET_CONDENSED_MEDIA} srcSet={GOOGLE_WALLET_BADGE_SRC} />
+                <img alt={GOOGLE_WALLET_BUTTON_LABEL} src={GOOGLE_WALLET_BUTTON_SRC} />
+              </picture>
+            </button>
             {pending === "link" ? <ActionProgress label="Bağlantı hazırlanıyor" /> : null}
-            {issued ? (
-              <Button
-                ref={revokeTrigger}
-                type="button"
-                disabled={pending !== null}
-                onClick={() => setConfirmRevoke(true)}
-                size="lg"
-                variant="destructive"
-              >
-                <XCircle aria-hidden="true" size={16} />
-                Cüzdandan kaldır
-              </Button>
-            ) : null}
-          </span>
-        )}
-        {issued ? <small className="wallet-card__note">
-          <Smartphone aria-hidden="true" size={14} />
-          Telefonunu kaybettiysen pası kaldır.
-        </small> : null}
-      </div>
+          </li>
+        ) : null}
+        {!off && issued ? (
+          <SettingsRow
+            disabled={pending !== null}
+            icon={<Trash2 aria-hidden="true" />}
+            onPress={(event) => {
+              revokeTrigger.current = event.currentTarget;
+              setConfirmRevoke(true);
+            }}
+            title="Cüzdandan kaldır"
+            tone="danger"
+          />
+        ) : null}
+      </SettingsGroup>
       <ConfirmDialog
         open={confirmRevoke}
         onOpenChange={(open) => {

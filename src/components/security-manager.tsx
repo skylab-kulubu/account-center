@@ -1,33 +1,28 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Fingerprint,
-  KeyRound,
-  Plus,
-  Smartphone,
-  Trash2,
-} from "lucide-react";
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@skylab-kulubu/skylcn-ui";
+import { Fingerprint, KeyRound, Plus, Smartphone } from "lucide-react";
+import { Button, DialogFooter, Notice } from "@skylab-kulubu/skylcn-ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { framedStateCard } from "@/components/framed-state";
 import { PasskeyAddDialog } from "@/components/security-passkey-dialog";
 import { PasswordForm } from "@/components/security-password-form";
 import {
+  createdDay,
   FeedbackAlert,
   feedbackFor,
   formattedCreatedAt,
   loginPath,
+  PageNotice,
   parseSecurityPayload,
   sharedCopy,
   useWaitSeconds,
 } from "@/components/security-shared";
 import type { Feedback, SecurityCredentialRow, SecurityPayload } from "@/components/security-shared";
 import { TotpSetupWizard } from "@/components/security-totp-wizard";
-import { SettingsGroup, StatusBadge } from "@/components/settings";
+import { DangerTextButton, SettingsGroup, SettingsRow } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
-import { ActionProgress, RetryableError } from "@/components/ui-states";
+import { TaskBody, TaskDetails, TaskDialog } from "@/components/task-dialog";
+import { ActionProgress, LoadingList, RetryableError } from "@/components/ui-states";
 import { responseJson, runWithSudo, securityRequest } from "@/lib/security-client";
 import { webauthnCreateSupported } from "@/lib/webauthn";
 
@@ -38,23 +33,24 @@ export const securityCopy = {
   loadFailed: { title: "Güvenlik ayarları yüklenemedi", detail: "Biraz sonra yeniden dene." },
   contract: { title: "Güvenlik ayarları yüklenemedi", detail: "Sayfayı yenile." },
   password: {
-    title: "Parola",
     change: "Parolayı değiştir",
     set: "Parola belirle",
   },
   totp: {
     title: "Doğrulama uygulaması",
-    empty: "Doğrulama uygulaması yok",
     add: "Doğrulama uygulaması ekle",
     kind: "Doğrulama uygulaması",
   },
   passkeys: {
     title: "Passkey’ler",
-    empty: "Passkey yok",
     emptyHint: "Parmak izi, yüz tanıma ya da cihaz kilidiyle giriş.",
     add: "Passkey ekle",
     unsupported: "Bu tarayıcı passkey desteklemiyor; başka bir tarayıcı dene.",
     kind: "Passkey",
+  },
+  credential: {
+    added: "Eklendi",
+    use: "Kullanım",
   },
   remove: {
     button: "Kaldır",
@@ -80,9 +76,12 @@ type Flow =
   | { kind: "password" }
   | { kind: "totp" }
   | { kind: "passkey" }
-  | { kind: "remove"; section: "totp" | "passkeys"; credential: SecurityCredentialRow };
+  /** One credential's details; its removal starts here and asks again (`remove`). */
+  | { kind: "credential" | "remove"; section: CredentialSection; credential: SecurityCredentialRow };
 
-type Notice = { tone: "positive" | "warning"; title: string; detail: string };
+type CredentialSection = "totp" | "passkeys";
+
+type PageNoticeState = { tone: "positive" | "warning"; title: string; detail: string };
 
 function credentialName(row: SecurityCredentialRow, fallback: string) {
   return row.label?.trim() || fallback;
@@ -93,50 +92,40 @@ function transportsDescription(row: SecurityCredentialRow) {
   return names.length > 0 ? names.join(" · ") : null;
 }
 
-function CredentialRow({
-  row,
-  icon,
-  fallbackLabel,
-  pending,
+/** What one verification app or passkey is, and the way to remove it. */
+function CredentialDialog({
+  section,
+  credential,
+  onDismiss,
   onRemove,
 }: {
-  row: SecurityCredentialRow;
-  icon: React.ReactNode;
-  fallbackLabel: string;
-  pending: boolean;
-  onRemove: (row: SecurityCredentialRow, trigger: HTMLButtonElement) => void;
+  section: CredentialSection;
+  credential: SecurityCredentialRow;
+  onDismiss: () => void;
+  onRemove: () => void;
 }) {
-  const name = credentialName(row, fallbackLabel);
-  const transports = transportsDescription(row);
+  const added = createdDay(credential.createdAt);
+  const use = transportsDescription(credential);
   return (
-    <div className="settings-row security-credential" data-has-trailing="">
-      <span className="settings-row__icon">{icon}</span>
-      <span className="settings-row__copy">
-        <strong>{name}</strong>
-        <small>
-          {formattedCreatedAt(row.createdAt)}
-          {transports ? ` · ${transports}` : null}
-        </small>
-      </span>
-      <div className="settings-row__trailing">
-        <Button
-          type="button"
-          aria-label={`${name} — ${securityCopy.remove.button}`}
-          disabled={pending}
-          onClick={(event) => onRemove(row, event.currentTarget)}
-          size="lg"
-          variant="destructive"
-        >
-          <Trash2 aria-hidden="true" size={15} />
-          {securityCopy.remove.button}
-        </Button>
-      </div>
-    </div>
+    <TaskDialog onDismiss={onDismiss} title={credentialName(credential, securityCopy[section].kind)}>
+      <TaskBody>
+        <TaskDetails
+          items={[
+            ...(added ? [{ label: securityCopy.credential.added, value: added }] : []),
+            ...(use ? [{ label: securityCopy.credential.use, value: use }] : []),
+          ]}
+        />
+      </TaskBody>
+      <DialogFooter>
+        <DangerTextButton onClick={onRemove} type="button">{securityCopy.remove.button}</DangerTextButton>
+      </DialogFooter>
+    </TaskDialog>
   );
 }
 
 function RemoveDialog({
-  flow,
+  section,
+  credential,
   payload,
   pending,
   feedback,
@@ -144,7 +133,8 @@ function RemoveDialog({
   onCancel,
   onConfirm,
 }: {
-  flow: Extract<Flow, { kind: "remove" }>;
+  section: CredentialSection;
+  credential: SecurityCredentialRow;
   payload: SecurityPayload;
   pending: boolean;
   feedback: Feedback | null;
@@ -152,44 +142,32 @@ function RemoveDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const kind = flow.section === "totp" ? securityCopy.totp.kind : securityCopy.passkeys.kind;
-  const name = credentialName(flow.credential, kind);
-  const lastPasskeyWithoutPassword = flow.section === "passkeys" &&
+  const kind = securityCopy[section].kind;
+  const lastPasskeyWithoutPassword = section === "passkeys" &&
     !payload.password &&
     payload.passkeys.length === 1;
   return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => { if (!open && !pending) onCancel(); }}>
-      <DialogContent className="security-dialog" aria-busy={pending} hideClose={pending} finalFocus={false}>
-        <DialogHeader>
-          <DialogTitle>{securityCopy.remove.title(kind)}</DialogTitle>
-          <DialogDescription>{securityCopy.remove.body(name)}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="account-dialog__body">
-          {lastPasskeyWithoutPassword ? (
-            <p className="security-feedback" data-tone="warning" role="note">
-              <AlertTriangle aria-hidden="true" size={16} />
-              <span>{securityCopy.remove.lastPasskey}</span>
-            </p>
-          ) : null}
-          <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" disabled={pending} onClick={onCancel} variant="outline">
-            Vazgeç
-          </Button>
-          <Button
-            type="button"
-            disabled={pending || waitSeconds > 0}
-            onClick={onConfirm}
-            variant="destructive"
-          >
-            {pending ? <ActionProgress label="Kaldırılıyor" /> : (
-              <><Trash2 aria-hidden="true" size={16} />{securityCopy.remove.confirm}</>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <TaskDialog
+      description={securityCopy.remove.body(credentialName(credential, kind))}
+      onDismiss={onCancel}
+      pending={pending}
+      title={securityCopy.remove.title(kind)}
+    >
+      <TaskBody>
+        {lastPasskeyWithoutPassword ? (
+          <Notice role="note" tone="warning">{securityCopy.remove.lastPasskey}</Notice>
+        ) : null}
+        <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
+      </TaskBody>
+      <DialogFooter>
+        <Button type="button" disabled={pending} onClick={onCancel} size="lg" variant="ghost">
+          Vazgeç
+        </Button>
+        <Button type="button" disabled={pending || waitSeconds > 0} onClick={onConfirm} size="lg" variant="destructive">
+          {pending ? <ActionProgress label="Kaldırılıyor" /> : securityCopy.remove.confirm}
+        </Button>
+      </DialogFooter>
+    </TaskDialog>
   );
 }
 
@@ -206,7 +184,7 @@ export function SecurityManager() {
   const [problem, setProblem] = useState<{ title: string; detail: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [flow, setFlow] = useState<Flow | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<PageNoticeState | null>(null);
   const [removePending, setRemovePending] = useState(false);
   const [removeFeedback, setRemoveFeedback] = useState<Feedback | null>(null);
   const removeWait = useWaitSeconds(removeFeedback);
@@ -329,13 +307,7 @@ export function SecurityManager() {
     }
   };
 
-  if (loading && !payload) {
-    return (
-      <section className={`${framedStateCard} session-state`} aria-label={securityCopy.loading}>
-        <ActionProgress label={securityCopy.loading} size={72} />
-      </section>
-    );
-  }
+  if (loading && !payload) return <LoadingList label={securityCopy.loading} />;
 
   if (problem || !payload) {
     return (
@@ -348,7 +320,6 @@ export function SecurityManager() {
     );
   }
 
-  const busy = flow !== null;
   // Rendered only after the browser fetched the inventory, so the probe never disagrees with server markup.
   const createSupported = webauthnCreateSupported();
   const totpLabels = payload.totp.map((row) => row.label ?? "").filter(Boolean);
@@ -358,132 +329,86 @@ export function SecurityManager() {
     await load(true);
   };
 
+  const credentialRows = (section: CredentialSection, icon: React.ReactNode) =>
+    payload[section].map((credential) => (
+      <SettingsRow
+        detail={formattedCreatedAt(credential.createdAt)}
+        icon={icon}
+        key={credential.reference}
+        onPress={(event) => void openFlow({ kind: "credential", section, credential }, event.currentTarget)}
+        title={credentialName(credential, securityCopy[section].kind)}
+      />
+    ));
+  const addTotp = (
+    <SettingsRow
+      icon={<Plus aria-hidden="true" />}
+      onPress={(event) => void openFlow({ kind: "totp" }, event.currentTarget)}
+      title={securityCopy.totp.add}
+      tone="action"
+    />
+  );
+  const addPasskey = (
+    <SettingsRow
+      detail={!createSupported ? securityCopy.passkeys.unsupported : payload.passkeys.length === 0 ? securityCopy.passkeys.emptyHint : undefined}
+      disabled={!createSupported}
+      icon={<Plus aria-hidden="true" />}
+      onPress={(event) => void openFlow({ kind: "passkey" }, event.currentTarget)}
+      title={securityCopy.passkeys.add}
+      tone="action"
+    />
+  );
+
   return (
     <>
-      {notice ? (
-        <div
-          ref={noticeRef}
-          className="action-notice security-notice"
-          data-tone={notice.tone}
-          role="status"
-          tabIndex={-1}
-        >
-          <strong>{notice.title}</strong>
-          {notice.detail ? <span>{notice.detail}</span> : null}
-        </div>
+      {notice ? <PageNotice ref={noticeRef} tone={notice.tone} title={notice.title} detail={notice.detail} /> : null}
+
+      <SettingsGroup>
+        <SettingsRow
+          icon={<KeyRound aria-hidden="true" />}
+          onPress={(event) => void openFlow({ kind: "password" }, event.currentTarget)}
+          title={payload.password ? securityCopy.password.change : securityCopy.password.set}
+        />
+        {/* What the person does not have yet is one row to add it, not a group that says it is empty */}
+        {payload.totp.length === 0 ? addTotp : null}
+        {payload.passkeys.length === 0 ? addPasskey : null}
+      </SettingsGroup>
+
+      {payload.totp.length > 0 ? (
+        <SettingsGroup title={securityCopy.totp.title}>
+          {credentialRows("totp", <Smartphone aria-hidden="true" />)}
+          {addTotp}
+        </SettingsGroup>
       ) : null}
 
-      <SettingsGroup title={securityCopy.password.title}>
-        <div className="settings-row" data-has-trailing="">
-          <span className="settings-row__icon"><KeyRound aria-hidden="true" size={19} /></span>
-          <span className="settings-row__copy">
-            <strong>{securityCopy.password.title}</strong>
-          </span>
-          <div className="settings-row__trailing security-row-actions">
-            <StatusBadge tone={payload.password ? "positive" : "warning"}>
-              {payload.password ? "Tanımlı" : "Yok"}
-            </StatusBadge>
-            <button
-              className="security-action"
-              type="button"
-              disabled={busy}
-              onClick={(event) => void openFlow({ kind: "password" }, event.currentTarget)}
-            >
-              {payload.password ? securityCopy.password.change : securityCopy.password.set}
-            </button>
-          </div>
-        </div>
-        {flow?.kind === "password" ? (
-          <PasswordForm
-            csrfToken={payload.csrfToken}
-            hasPassword={payload.password}
-            ensureSudo={ensureSudo}
-            onDone={(message) => void finishFlow(message)}
-            onCancel={closeFlow}
-            onCsrfRenewed={csrfRenewed}
-            onAuthenticationRequired={onAuthenticationRequired}
-          />
-        ) : null}
-      </SettingsGroup>
+      {payload.passkeys.length > 0 ? (
+        <SettingsGroup title={securityCopy.passkeys.title}>
+          {credentialRows("passkeys", <Fingerprint aria-hidden="true" />)}
+          {addPasskey}
+        </SettingsGroup>
+      ) : null}
 
-      <SettingsGroup title={securityCopy.totp.title}>
-        {payload.totp.length === 0 ? (
-          <div className="settings-row security-empty">
-            <span className="settings-row__icon"><Smartphone aria-hidden="true" size={19} /></span>
-            <span className="settings-row__copy">
-              <strong>{securityCopy.totp.empty}</strong>
-            </span>
-          </div>
-        ) : payload.totp.map((row) => (
-          <CredentialRow
-            key={row.reference}
-            row={row}
-            icon={<Smartphone aria-hidden="true" size={19} />}
-            fallbackLabel={securityCopy.totp.kind}
-            pending={busy}
-            onRemove={(credential, element) => void openFlow({ kind: "remove", section: "totp", credential }, element)}
-          />
-        ))}
-        <div className="security-group-actions">
-          <button
-            className="security-action"
-            type="button"
-            disabled={busy}
-            onClick={(event) => void openFlow({ kind: "totp" }, event.currentTarget)}
-          >
-            <Plus aria-hidden="true" size={15} />
-            {securityCopy.totp.add}
-          </button>
-        </div>
-        {flow?.kind === "totp" ? (
-          <TotpSetupWizard
-            csrfToken={payload.csrfToken}
-            ensureSudo={ensureSudo}
-            existingLabels={totpLabels}
-            onDone={(message) => void finishFlow(message)}
-            onCancel={closeFlow}
-            onCsrfRenewed={csrfRenewed}
-            onAuthenticationRequired={onAuthenticationRequired}
-          />
-        ) : null}
-      </SettingsGroup>
-
-      <SettingsGroup title={securityCopy.passkeys.title}>
-        {payload.passkeys.length === 0 ? (
-          <div className="settings-row security-empty">
-            <span className="settings-row__icon"><Fingerprint aria-hidden="true" size={19} /></span>
-            <span className="settings-row__copy">
-              <strong>{securityCopy.passkeys.empty}</strong>
-              <small>{securityCopy.passkeys.emptyHint}</small>
-            </span>
-          </div>
-        ) : payload.passkeys.map((row) => (
-          <CredentialRow
-            key={row.reference}
-            row={row}
-            icon={<Fingerprint aria-hidden="true" size={19} />}
-            fallbackLabel={securityCopy.passkeys.kind}
-            pending={busy}
-            onRemove={(credential, element) => void openFlow({ kind: "remove", section: "passkeys", credential }, element)}
-          />
-        ))}
-        <div className="security-group-actions">
-          <button
-            className="security-action"
-            type="button"
-            disabled={busy || !createSupported}
-            aria-describedby={!createSupported ? "passkey-unsupported" : undefined}
-            onClick={(event) => void openFlow({ kind: "passkey" }, event.currentTarget)}
-          >
-            <Plus aria-hidden="true" size={15} />
-            {securityCopy.passkeys.add}
-          </button>
-          {!createSupported ? (
-            <small id="passkey-unsupported" className="security-group-actions__hint">{securityCopy.passkeys.unsupported}</small>
-          ) : null}
-        </div>
-      </SettingsGroup>
-
+      {flow?.kind === "password" ? (
+        <PasswordForm
+          csrfToken={payload.csrfToken}
+          hasPassword={payload.password}
+          ensureSudo={ensureSudo}
+          onDone={(message) => void finishFlow(message)}
+          onCancel={closeFlow}
+          onCsrfRenewed={csrfRenewed}
+          onAuthenticationRequired={onAuthenticationRequired}
+        />
+      ) : null}
+      {flow?.kind === "totp" ? (
+        <TotpSetupWizard
+          csrfToken={payload.csrfToken}
+          ensureSudo={ensureSudo}
+          existingLabels={totpLabels}
+          onDone={(message) => void finishFlow(message)}
+          onCancel={closeFlow}
+          onCsrfRenewed={csrfRenewed}
+          onAuthenticationRequired={onAuthenticationRequired}
+        />
+      ) : null}
       {flow?.kind === "passkey" ? (
         <PasskeyAddDialog
           csrfToken={payload.csrfToken}
@@ -495,9 +420,18 @@ export function SecurityManager() {
           onAuthenticationRequired={onAuthenticationRequired}
         />
       ) : null}
+      {flow?.kind === "credential" ? (
+        <CredentialDialog
+          credential={flow.credential}
+          onDismiss={closeFlow}
+          onRemove={() => setFlow({ ...flow, kind: "remove" })}
+          section={flow.section}
+        />
+      ) : null}
       {flow?.kind === "remove" ? (
         <RemoveDialog
-          flow={flow}
+          credential={flow.credential}
+          section={flow.section}
           payload={payload}
           pending={removePending}
           feedback={removeFeedback}

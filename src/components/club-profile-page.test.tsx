@@ -81,12 +81,10 @@ describe("Kulüp profili page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Kulüp profili" })).toBeInTheDocument();
     expect(screen.getByText("SKY-0000042")).toBeInTheDocument();
-    expect(screen.getByText("Bağlı")).toBeInTheDocument();
-    expect(screen.getByText(/SkyPass ekranından bağla/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Öğrenci kartı" })).toHaveAccessibleDescription("Bağlı");
     expect(screen.getByText("Okul e-postası")).toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabından gelir")).toBeInTheDocument();
     expect(screen.getByText(/\+905551112233/)).toBeInTheDocument();
-    expect(screen.getByText("Yönetim ekibi günceller")).toBeInTheDocument();
+    expect(screen.getByText("Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller.")).toBeInTheDocument();
     const editor = screen.getByTestId("club-profile-editor");
     expect(editor).toHaveAttribute("data-csrf", "session-bound-csrf");
     expect(editor).toHaveTextContent("Elektrik-Elektronik Fakültesi");
@@ -126,9 +124,9 @@ describe("Kulüp profili page", () => {
     }));
     render(await ClubProfilePage());
 
-    expect(screen.getByText("Bağlı değil")).toBeInTheDocument();
+    expect(screen.getByText(/^Bağlı değil\. Kartı SkyApp’teki SkyPass ekranından bağla/)).toBeInTheDocument();
     expect(screen.getAllByText("Kayıtlı değil").length).toBeGreaterThan(0);
-    expect(screen.getByText("Yönetim ekibi günceller")).toBeInTheDocument();
+    expect(screen.getByText(/telefonu yönetim ekibi günceller/)).toBeInTheDocument();
     expect(screen.getByText("Henüz verilmedi")).toBeInTheDocument();
     expect(document.querySelector('input[name="phone"], input[name="skyNumber"], input[name="firstName"]')).toBeNull();
   });

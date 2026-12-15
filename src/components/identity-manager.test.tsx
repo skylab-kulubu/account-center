@@ -68,12 +68,12 @@ async function findNotice(text: string) {
 }
 
 async function openNameForm() {
-  fireEvent.click(await screen.findByRole("button", { name: "Düzenle" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ad soyad" }));
   return screen.findByRole("form", { name: "Adı düzenle" });
 }
 
 async function openUsernameForm() {
-  fireEvent.click(await screen.findByRole("button", { name: "Kullanıcı adını değiştir" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Kullanıcı adı" }));
   return screen.findByRole("form", { name: "Kullanıcı adını değiştir" });
 }
 
@@ -105,27 +105,22 @@ describe("IdentityManager", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload()));
     const { container } = render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Ad soyad" })).toBeInTheDocument();
+    // Locked: a row to read, with where the name comes from under the group
+    expect(await screen.findByText("Ad soyad")).toBeInTheDocument();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-    expect(screen.getByText("Yanlışsa yönetim ekibine yaz.")).toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabından")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Düzenle" })).not.toBeInTheDocument();
+    expect(screen.getByText("Adın YTÜ hesabından gelir. Yanlışsa yönetim ekibine yaz.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ad soyad" })).not.toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { level: 2, name: "Kullanıcı adı" })).toBeInTheDocument();
-    expect(screen.getByText("account-fixture")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Kullanıcı adını değiştir" })).toBeEnabled();
+    const username = screen.getByRole("button", { name: "Kullanıcı adı" });
+    expect(username).toBeEnabled();
+    expect(username).toHaveAccessibleDescription("account-fixture");
 
-    expect(screen.getByRole("heading", { level: 2, name: "YTÜ hesabı" })).toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabın bağlı")).toBeInTheDocument();
-    expect(screen.getAllByText("ada@std.yildiz.edu.tr").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Doğrulandı", { selector: ".status-badge" })).toHaveLength(2);
+    expect(screen.getByText("Bağlı · ada@std.yildiz.edu.tr")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "YTÜ hesabını bağla" })).not.toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { level: 2, name: "E-posta" })).toBeInTheDocument();
-    expect(screen.getByText("Birincil e-posta")).toBeInTheDocument();
-    expect(screen.getByText("Okul e-postası")).toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabından gelir")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
+    expect(screen.getByRole("link", { name: "E-posta" })).toHaveAttribute("href", "/email");
+    // A state that is fine is not said
+    expect(screen.queryByText(/Doğrulan/)).not.toBeInTheDocument();
     expect(screen.queryByText("Yakında")).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/account/identity", { cache: "no-store", credentials: "same-origin" });
     expect(container.innerHTML).not.toContain(csrfToken);
@@ -134,13 +129,11 @@ describe("IdentityManager", () => {
   it("offers the name form and the YTÜ link for an unverified account", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload(unlocked)));
     render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
-    expect(await screen.findByRole("button", { name: "Düzenle" })).toBeEnabled();
-    expect(screen.queryByText("YTÜ hesabından")).not.toBeInTheDocument();
-    expect(screen.getByText("YTÜ hesabın bağlı değil")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ad soyad" })).toBeEnabled();
+    expect(screen.queryByText(/Adın YTÜ hesabından gelir/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
     expect(screen.queryByText("Yakında")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "E-posta ayarları" })).toHaveAttribute("href", "/email");
-    expect(screen.getByText("Kayıtlı değil · Buradan değiştirilemez.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "E-posta" })).toHaveAttribute("href", "/email");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -243,8 +236,8 @@ describe("IdentityManager", () => {
       fireEvent.click(within(form).getByRole("button", { name: "Kaydet" }));
       const notice = await findNotice("Doğrulanmış YTÜ hesabının adı YTÜ kaydından gelir ve değiştirilemez.");
       expect(notice).toHaveTextContent("Ad değiştirilemedi");
-      expect(await screen.findByText("YTÜ hesabından")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Düzenle" })).not.toBeInTheDocument();
+      expect(await screen.findByText(/Adın YTÜ hesabından gelir/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Ad soyad" })).not.toBeInTheDocument();
     });
 
     it("reloads the CSRF proof after a plain 403 and maps a rate limit to a countdown", async () => {
@@ -282,7 +275,8 @@ describe("IdentityManager", () => {
       expect(input).toHaveValue("ada.lovelace");
       fireEvent.click(within(form).getByRole("button", { name: "Devam et" }));
 
-      const dialog = await screen.findByRole("dialog", { name: "Kullanıcı adın değişsin mi?" });
+      const question = { name: "Kullanıcı adın değişsin mi?" };
+      const dialog = await screen.findByRole("dialog", question);
       expect(dialog).toHaveTextContent("Yeni kullanıcı adın: ada.lovelace");
       expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
         "Eski adın boşa çıkar ve başkası alabilir.",
@@ -292,12 +286,12 @@ describe("IdentityManager", () => {
       expect(sudo.ensureSudo).not.toHaveBeenCalled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(input).toHaveFocus();
+      await waitFor(() => expect(screen.queryByRole("dialog", question)).not.toBeInTheDocument());
+      await waitFor(() => expect(input).toHaveFocus());
       expect(request).toHaveBeenCalledTimes(1);
 
       fireEvent.click(within(form).getByRole("button", { name: "Devam et" }));
-      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Değiştir" }));
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "Kullanıcı adın değişsin mi?" })).getByRole("button", { name: "Değiştir" }));
       const notice = await findNotice("Kullanıcı adın artık ada.lovelace.");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(sudo.ensureSudo).toHaveBeenCalledWith({ challenged: true });
@@ -323,7 +317,7 @@ describe("IdentityManager", () => {
       fireEvent.change(input, { target: { value: "ab" } });
       fireEvent.click(within(form).getByRole("button", { name: "Devam et" }));
       expect(await within(form).findByRole("alert")).toHaveTextContent("Kullanıcı adı en az 3 karakter olmalı.");
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Kullanıcı adın değişsin mi?" })).not.toBeInTheDocument();
 
       fireEvent.change(input, { target: { value: "ada lovelace" } });
       fireEvent.click(within(form).getByRole("button", { name: "Devam et" }));
@@ -336,7 +330,7 @@ describe("IdentityManager", () => {
 
       fireEvent.change(input, { target: { value: "ada.byron" } });
       fireEvent.click(within(form).getByRole("button", { name: "Devam et" }));
-      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Değiştir" }));
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "Kullanıcı adın değişsin mi?" })).getByRole("button", { name: "Değiştir" }));
       expect(await within(form).findByRole("alert")).toHaveTextContent("Bu kullanıcı adı kullanılıyor.");
       expect(input).toHaveAttribute("aria-invalid", "true");
       await waitFor(() => expect(input).toHaveFocus());
@@ -361,17 +355,16 @@ describe("IdentityManager", () => {
 
       sudo.ensureSudo.mockResolvedValueOnce(false);
       fireEvent.click(within(form).getByRole("button", { name: "Devam et" }));
-      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Değiştir" }));
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "Kullanıcı adın değişsin mi?" })).getByRole("button", { name: "Değiştir" }));
       expect(await within(form).findByRole("alert")).toHaveTextContent("Kimliğin doğrulanmadığı için değişiklik yapılmadı.");
     });
 
-    it("disables the change while the server reports a running cooldown", async () => {
+    it("offers no change while the server reports a running cooldown", async () => {
       const availableAt = new Date(Date.now() + 3 * 24 * 60 * 60_000).toISOString();
       vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload({ usernameChangeAvailableAt: availableAt })));
       render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
-      const button = await screen.findByRole("button", { name: "Kullanıcı adını değiştir" });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(/Kullanıcı adını en erken .* tarihinde değiştirebilirsin \(3 gün sonra\)\./);
+      expect(await screen.findByText(/Kullanıcı adını en erken .* tarihinde değiştirebilirsin \(3 gün sonra\)\./)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Kullanıcı adı" })).not.toBeInTheDocument();
     });
   });
 
@@ -412,7 +405,6 @@ describe("IdentityManager", () => {
       expect(dialog).toHaveTextContent("Bağlantı kalıcıdır; kaldırılamaz.");
       expect(request).toHaveBeenCalledTimes(1);
       // `hidden`: the modal hides the page behind it from the accessibility tree.
-      expect(screen.getByRole("button", { name: "Düzenle", hidden: true })).toBeDisabled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Devam et" }));
       await waitFor(() => expect(assign).toHaveBeenCalledWith(authorizationUrl));
@@ -498,9 +490,9 @@ describe("IdentityManager", () => {
       const notice = await findNotice("YTÜ hesabın zaten bağlı");
       await waitFor(() => expect(notice).toHaveFocus());
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(await screen.findByText("YTÜ hesabın bağlı")).toBeInTheDocument();
+      expect(await screen.findByText("Bağlı · ada@std.yildiz.edu.tr")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "YTÜ hesabını bağla" })).not.toBeInTheDocument();
-      expect(screen.getByText("YTÜ hesabından")).toBeInTheDocument();
+      expect(screen.getByText(/Adın YTÜ hesabından gelir/)).toBeInTheDocument();
     });
 
     it("keeps the dialog open with the outage, reloads the proof after a 403 and counts a rate limit down", async () => {
@@ -549,13 +541,13 @@ describe("IdentityManager", () => {
       render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
       const notice = await findNotice("Adın ve okul e-postan artık YTÜ hesabından gelir.");
       expect(notice).toHaveTextContent("YTÜ hesabın bağlandı");
-      expect(notice.querySelector("[data-tone='positive']")).not.toBeNull();
+      expect(notice.querySelector("[data-slot='notice']")).not.toBeNull();
       await waitFor(() => expect(notice).toHaveFocus());
       expect(replaceState).toHaveBeenCalledWith(null, "", "/identity?tab=x");
-      expect(screen.getByText("YTÜ hesabın bağlı")).toBeInTheDocument();
-      expect(screen.getByText("YTÜ hesabından")).toBeInTheDocument();
+      expect(screen.getByText("Bağlı · ada@std.yildiz.edu.tr")).toBeInTheDocument();
+      expect(screen.getByText(/Adın YTÜ hesabından gelir/)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "YTÜ hesabını bağla" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Düzenle" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Ad soyad" })).not.toBeInTheDocument();
     });
 
     it("says nothing when a crafted address claims a link the identity does not show", async () => {
@@ -564,7 +556,6 @@ describe("IdentityManager", () => {
       vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload(unlocked)));
       render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
       expect(await screen.findByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
-      expect(screen.getByText("YTÜ hesabın bağlı değil")).toBeInTheDocument();
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(screen.queryByText("YTÜ hesabın bağlandı")).not.toBeInTheDocument();
       // The address is still cleaned up so a reload cannot replay the claim.

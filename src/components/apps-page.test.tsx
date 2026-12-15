@@ -38,17 +38,18 @@ describe("Uygulamalar page", () => {
     const card = screen.getByRole("region", { name: "Uygulamaları aç" });
     const links = within(card).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["YönetimÜyeler ve etkinlikler", "https://admin.yildizskylab.com"],
-      ["MailKulüp e-postası", "https://mail.yildizskylab.com"],
+      ["Yönetim", "https://admin.yildizskylab.com"],
+      ["Mail", "https://mail.yildizskylab.com"],
     ]);
+    expect(links[0]).toHaveAccessibleDescription("Üyeler ve etkinlikler");
     expect(links[0]).toHaveAttribute("target", "_blank");
     expect(links[0]).toHaveAttribute("rel", "noreferrer");
     // The card comes first, the permissions and settings after it as before
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
       "Uygulamaları aç",
       "Yetkiler",
-      "Uygulama ayarları",
     ]);
+    expect(screen.getByRole("link", { name: "Uygulama ayarları" })).toHaveAttribute("href", "/app-preferences");
   });
 
   it("leaves the card out without core's list or with Account Center alone", async () => {

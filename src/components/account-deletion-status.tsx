@@ -240,7 +240,7 @@ export function AccountDeletionStatus() {
   // One TaskPage for every state, so its heading (a polite live region) reads each new state once.
   const { body, ...task } = page;
   return (
-    <TaskPage {...task} align="center" className="relative z-1 bg-transparent">
+    <TaskPage {...task} align="center">
       {body}
     </TaskPage>
   );

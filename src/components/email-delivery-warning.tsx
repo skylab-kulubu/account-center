@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@skylab-kulubu/skylcn-ui";
 import { MailX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -35,9 +36,8 @@ export function HomeEmailDeliveryWarning() {
 
   if (!shown) return null;
   return (
-    <p className="email-delivery-notice">
-      <MailX aria-hidden="true" size={17} />
-      <Link href="/email">{emailDeliveryCopy.overview}</Link>
-    </p>
+    <Notice icon={MailX} role={undefined} tone="warning">
+      <p><Link className="underline underline-offset-2" href="/email">{emailDeliveryCopy.overview}</Link></p>
+    </Notice>
   );
 }

@@ -163,6 +163,12 @@ async function mockInventory(page: Page, inventory: Inventory) {
   });
 }
 
+/** A credential's row opens its details; the removal in them asks again. */
+async function openRemoval(page: Page, label: string) {
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await page.getByRole("dialog", { name: label }).getByRole("button", { name: "Kaldır" }).click();
+}
+
 async function completeSudoDialog(page: Page, method: "password" | "totp" = "password") {
   const dialog = page.getByRole("dialog", { name: "Kimliğini doğrula" });
   await expect(dialog).toBeVisible();
@@ -207,7 +213,7 @@ test("password change stays on my.: sudo dialog, 428 retry, policy rejection, th
   });
 
   await gotoSecurity(page);
-  await expect(page.getByText("Tanımlı", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Parolayı değiştir" })).toBeVisible();
   // The dialog only opens when a change is requested; the page itself never asks.
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -310,7 +316,6 @@ test("verification app setup draws the QR on the page and accepts an RFC 6238 co
   });
 
   await gotoSecurity(page);
-  await expect(page.getByText("Doğrulama uygulaması yok", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Doğrulama uygulaması ekle" }).click();
   await completeSudoDialog(page);
 
@@ -324,7 +329,7 @@ test("verification app setup draws the QR on the page and accepts an RFC 6238 co
   expect(base32Decode(shownSecret)).toEqual(secretBytes);
   expect(await page.content()).not.toContain(otpauthUri);
 
-  const wizard = page.getByRole("region", { name: "Doğrulama uygulaması ekle" });
+  const wizard = page.getByRole("dialog", { name: "Doğrulama uygulaması ekle" });
   await page.getByLabel("Uygulama adı").fill("Telefon");
   const code = page.getByLabel("Uygulamadaki kod");
   await code.fill("000000");
@@ -550,10 +555,10 @@ test("removing credentials confirms first, warns about the last passkey without 
 
   await gotoSecurity(page);
   expect(await page.locator("body").textContent()).not.toContain(reference("mac"));
-  await expect(page.getByText(/Eklendi: 1 Eylül 2026 · Bu cihaz · Telefon \/ QR/)).toBeVisible();
+  await expect(page.getByText("Eklendi: 1 Eylül 2026", { exact: true })).toBeVisible();
 
-  const removeTotp = page.getByRole("button", { name: "Telefon — Kaldır" });
-  await removeTotp.click();
+  const totpRow = page.getByRole("button", { name: "Telefon", exact: true });
+  await openRemoval(page, "Telefon");
   const totpDialog = page.getByRole("dialog", { name: "Doğrulama uygulaması kaldırılsın mı?" });
   await expect(totpDialog).toBeVisible();
   await expect(totpDialog.getByRole("note")).toHaveCount(0);
@@ -563,23 +568,26 @@ test("removing credentials confirms first, warns about the last passkey without 
   }
   await page.keyboard.press("Escape");
   await expect(totpDialog).toBeHidden();
-  await expect(removeTotp).toBeFocused();
+  await expect(totpRow).toBeFocused();
 
-  await removeTotp.click();
+  await openRemoval(page, "Telefon");
   await totpDialog.getByRole("button", { name: "Kaldır" }).click();
   // The first mutation needs a proof: the real dialog opens with the verification-code tab.
   await completeSudoDialog(page, "totp");
   await expect(page.getByRole("status").filter({ hasText: "Doğrulama uygulaması kaldırıldı." })).toBeVisible();
-  await expect(page.getByText("Doğrulama uygulaması yok", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Doğrulama uygulaması" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "MacBook — Kaldır" }).click();
+  await page.getByRole("button", { name: "MacBook", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "MacBook" });
+  await expect(details).toContainText("Bu cihaz · Telefon / QR");
+  await details.getByRole("button", { name: "Kaldır" }).click();
   const passkeyDialog = page.getByRole("dialog", { name: "Passkey kaldırılsın mı?" });
   await expect(passkeyDialog.getByRole("note")).toContainText("Bu son passkey’in ve parolan yok");
   await expect(passkeyDialog.getByRole("button", { name: "Kaldır" })).toBeEnabled();
   await passkeyDialog.getByRole("button", { name: "Kaldır" }).click();
   await expect(page.getByRole("dialog", { name: "Kimliğini doğrula" })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Passkey kaldırıldı." })).toBeVisible();
-  await expect(page.getByText("Passkey yok", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Passkey’ler" })).toHaveCount(0);
 
   expect(challenged).toBe(1);
   expect(deletions.map(({ path }) => path)).toEqual([
@@ -611,7 +619,7 @@ test("closing the Sudo dialog over a removal leaves focus in the removal dialog,
   }));
 
   await gotoSecurity(page);
-  await page.getByRole("button", { name: "Telefon — Kaldır" }).click();
+  await openRemoval(page, "Telefon");
   const removal = page.getByRole("dialog", { name: "Doğrulama uygulaması kaldırılsın mı?" });
   await removal.getByRole("button", { name: "Kaldır" }).click();
 

@@ -36,7 +36,8 @@ describe("Ekip sayfaları switch", () => {
     expect(box).toHaveAccessibleDescription(
       "Adın, soyadın, profil fotoğrafın, LinkedIn adresin, üniversiten, fakülten, bölümün ve ekip liderliğin ekibinin SKY LAB uygulamasındaki sayfasında yer alır.",
     );
-    expect(screen.getByRole("heading", { name: "Ekip sayfaları" })).toBeInTheDocument();
+    // The switch says it all; a heading would only repeat it
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     const notice = screen.getByRole("link", { name: "KVKK aydınlatma metni" });
     expect(notice).toHaveAttribute("href", "https://yildizskylab.com/kvkk-metni.pdf");
     expect(notice).toHaveAttribute("target", "_blank");

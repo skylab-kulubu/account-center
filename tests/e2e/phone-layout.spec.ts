@@ -46,7 +46,7 @@ test("the side menu and the phone layout split at 768 px, with narrower margins 
 
   await page.setViewportSize({ width: 768, height: 900 });
   await expect(page.locator(".shell-nav")).toBeHidden();
-  await expect(page.locator(".home-settings")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Hesap ayarları" })).toBeVisible();
 });
 
 test("a deep link on a phone climbs back with the arrow, and the focus starts at each new page", async ({ context, page }, testInfo) => {
@@ -70,5 +70,5 @@ test("a deep link on a phone climbs back with the arrow, and the focus starts at
   await toHome.click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#main-content")).toBeFocused();
-  await expect(page.locator(".home-settings")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Hesap ayarları" })).toBeVisible();
 });

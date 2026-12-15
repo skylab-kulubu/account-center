@@ -1,9 +1,11 @@
 "use client";
 
-import { ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
-import { SlidersHorizontal } from "lucide-react";
+import { Button, ConfirmDialog, Notice } from "@skylab-kulubu/skylcn-ui";
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { DangerTextButton, SettingsGroup, SettingsRow } from "@/components/settings";
+import { EmptyState } from "@/components/ui-states";
 import { appPreferenceLabel } from "@/lib/app-preferences";
 import type { AppPreferenceSummary } from "@/lib/app-preferences";
 
@@ -11,8 +13,7 @@ const ROUTE = "/api/account/app-preferences";
 const RETURN_TO = "/login?returnTo=%2Fapp-preferences";
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
-  dateStyle: "medium",
-  timeStyle: "short",
+  dateStyle: "long",
   timeZone: "Europe/Istanbul",
 });
 
@@ -69,7 +70,7 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
   /** The last question asked: its words stay on the dialog while it animates out. */
   const [shown, setShown] = useState<Target | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (feedback && !target) feedbackRef.current?.focus();
@@ -109,61 +110,47 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
     : "Bütün uygulama ayarları varsayılana dönsün mü?";
 
   return (
-    <section className="settings-section" aria-labelledby="app-preferences-heading">
-      <div className="settings-section__heading">
-        <h2 id="app-preferences-heading">Kayıtlı ayarlar</h2>
-      </div>
+    <>
       {feedback ? (
-        <p
+        <Notice
           ref={feedbackRef}
-          className="student-card-feedback"
-          data-tone={feedback.tone}
-          role={feedback.tone === "danger" ? "alert" : "status"}
+          action={feedback.login ? <Button render={<Link href={RETURN_TO} />} size="sm" variant="link">Yeniden giriş yap</Button> : undefined}
           tabIndex={-1}
+          tone={feedback.tone}
         >
           {feedback.message}
-          {feedback.login ? <> <Link href={RETURN_TO}>Yeniden giriş yap</Link></> : null}
-        </p>
+        </Notice>
       ) : null}
-      <div className="settings-group">
-        {items.length === 0 ? (
-          <div className="settings-row">
-            <span className="settings-row__copy"><small>Kayıtlı ayar yok.</small></span>
-          </div>
-        ) : items.map((item) => (
-          <div className="settings-row" data-has-trailing="" key={item.app}>
-            <span className="settings-row__icon"><SlidersHorizontal aria-hidden="true" size={19} /></span>
-            <span className="settings-row__copy">
-              <strong>{appPreferenceLabel(item.app)}</strong>
-              <small>
-                {item.keys} ayar · Son değişiklik{" "}
-                <time dateTime={item.updatedAt}>{dateFormatter.format(new Date(item.updatedAt))}</time>
-              </small>
-            </span>
-            <div className="settings-row__trailing">
-              <button
-                className="security-action"
-                data-tone="danger"
-                type="button"
-                aria-label={`${appPreferenceLabel(item.app)} ayarlarını sıfırla`}
-                onClick={() => open({ kind: "one", app: item.app })}
-              >
-                Sıfırla
-              </button>
-            </div>
-          </div>
-        ))}
-        {items.length > 1 ? (
-          <div className="settings-row" data-has-trailing="">
-            <span className="settings-row__copy" />
-            <div className="settings-row__trailing">
-              <button className="security-action" data-tone="danger" type="button" onClick={() => open({ kind: "all" })}>
-                Tümünü sıfırla
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </div>
+      {items.length === 0 ? <EmptyState icon={SlidersHorizontal} title="Kayıtlı ayar yok." /> : (
+        <SettingsGroup>
+          {items.map((item) => (
+            <SettingsRow
+              detail={(
+                <>
+                  {item.keys} ayar · <time dateTime={item.updatedAt}>{dateFormatter.format(new Date(item.updatedAt))}</time>
+                </>
+              )}
+              key={item.app}
+              title={appPreferenceLabel(item.app)}
+              trailing={(
+                <DangerTextButton
+                  aria-label={`${appPreferenceLabel(item.app)} ayarlarını sıfırla`}
+                  className="-mr-3.5"
+                  onClick={() => open({ kind: "one", app: item.app })}
+                  type="button"
+                >
+                  Sıfırla
+                </DangerTextButton>
+              )}
+            />
+          ))}
+        </SettingsGroup>
+      )}
+      {items.length > 1 ? (
+        <SettingsGroup>
+          <SettingsRow icon={<RotateCcw aria-hidden="true" />} onPress={() => open({ kind: "all" })} title="Tümünü sıfırla" tone="danger" />
+        </SettingsGroup>
+      ) : null}
       <ConfirmDialog
         open={target !== null}
         onOpenChange={(next) => { if (!next) setTarget(null); }}
@@ -175,6 +162,6 @@ export function AppPreferencesList({ initial, csrfToken }: { initial: AppPrefere
         failureMessage={failureText}
         onLateFailure={(error) => setFeedback({ tone: "danger", message: failureText(error) })}
       />
-    </section>
+    </>
   );
 }

@@ -1,6 +1,5 @@
-import { LogIn, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Button, ErrorScenePage, Notice, TaskPage } from "@skylab-kulubu/skylcn-ui";
-import { Background } from "@/components/background";
 import { normalizeReturnTo } from "@/server/auth/oidc-flow";
 
 export const metadata = { title: "Giriş yap" };
@@ -21,37 +20,27 @@ export default async function LoginPage({
 
   // The account gate ended the session: the session scene, its button signs in again.
   if (sessionEnded && !hasError) {
-    return (
-      <div className="account-root">
-        <Background />
-        <ErrorScenePage className="relative z-1 bg-transparent" href={loginUrl} kind="sessionExpired" />
-      </div>
-    );
+    return <ErrorScenePage href={loginUrl} kind="sessionExpired" />;
   }
 
   return (
-    <div className="account-root">
-      <Background />
-      <TaskPage
-        actions={(
-          <Button render={<a href={loginUrl} />} size="lg" variant="solid">
-            <LogIn aria-hidden="true" />
-            SKY LAB ile giriş yap
-          </Button>
-        )}
-        align="center"
-        className="relative z-1 bg-transparent"
-        icon={ShieldCheck}
-        title="Hesap Merkezi’ne giriş yap"
-        tone="brand"
-      >
-        {hasError ? (
-          <Notice tone="danger">Giriş tamamlanamadı. Yeniden dene.</Notice>
-        ) : null}
-        {loggedOut ? (
-          <Notice tone="success">Çıkış yapıldı.</Notice>
-        ) : null}
-      </TaskPage>
-    </div>
+    <TaskPage
+      actions={(
+        <Button render={<a href={loginUrl} />} size="lg" variant="solid">
+          SKY LAB ile giriş yap
+        </Button>
+      )}
+      align="center"
+      icon={ShieldCheck}
+      title="Hesap Merkezi’ne giriş yap"
+      tone="brand"
+    >
+      {hasError ? (
+        <Notice tone="danger">Giriş tamamlanamadı. Yeniden dene.</Notice>
+      ) : null}
+      {loggedOut ? (
+        <Notice tone="success">Çıkış yapıldı.</Notice>
+      ) : null}
+    </TaskPage>
   );
 }

@@ -1,13 +1,9 @@
+import { AtSign, Hash, Nfc, Phone } from "lucide-react";
+import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
-import {
-  AtSign,
-  Hash,
-  Nfc,
-  Phone,
-} from "lucide-react";
 import { AccountDataProblem } from "@/components/account-data-problem";
 import { ClubProfileEditor } from "@/components/club-profile-editor";
-import { AccountPageHeader, SettingsGroup, SettingsRow, StatusBadge } from "@/components/settings";
+import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
 import { SkyPassWalletCard } from "@/components/skypass-wallet-card";
 import { StudentCardRow } from "@/components/student-card-row";
 import { TeamPageConsentSection } from "@/components/team-page-consent";
@@ -21,24 +17,24 @@ const route = accountRoute("/club-profile");
 export const metadata = { title: route.documentTitle };
 
 function ClubProfileNotice({ state }: { state: Exclude<ClubProfileState, { status: "ready" }> }) {
-  if (state.status === "disabled") {
-    return (
-      <div className="club-profile-notice" data-tone="neutral" role="status">
-        <strong>Kulüp profili kullanılamıyor</strong>
-      </div>
-    );
-  }
+  if (state.status === "disabled") return <Notice title="Kulüp profili kullanılamıyor" />;
   const problem: ClubProfileProblem = state.problem;
   return (
-    <div className="club-profile-notice" role="status">
-      <strong>{problem.title}</strong>
-      <span>{problem.detail}</span>
-      <span>
-        {problem.status === 401
-          ? <Link href="/login?returnTo=%2Fclub-profile">Yeniden giriş yap</Link>
-          : <Link href="/club-profile">Yeniden dene</Link>}
-      </span>
-    </div>
+    <Notice
+      action={(
+        <Button
+          render={<Link href={problem.status === 401 ? "/login?returnTo=%2Fclub-profile" : "/club-profile"} />}
+          size="sm"
+          variant="link"
+        >
+          {problem.status === 401 ? "Yeniden giriş yap" : "Yeniden dene"}
+        </Button>
+      )}
+      title={problem.title}
+      tone="warning"
+    >
+      {problem.detail}
+    </Notice>
   );
 }
 
@@ -63,46 +59,33 @@ export default async function ClubProfilePage() {
 
       {!data.identity.ok ? <AccountDataProblem problem={data.identity.problem} retryHref="/club-profile" /> : null}
 
-      {clubNotice ? (
-        <div className="settings-section">
-          <ClubProfileNotice state={clubNotice} />
-        </div>
-      ) : null}
+      {clubNotice ? <ClubProfileNotice state={clubNotice} /> : null}
 
-      <SettingsGroup title="Üyelik">
+      {club ? <ClubProfileEditor initial={club} csrfToken={data.csrfToken} /> : null}
+
+      <SettingsGroup
+        footer="Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller."
+        title="Üyelik"
+      >
         <SettingsRow
-          icon={<Hash aria-hidden="true" size={19} />}
+          detail={skyNumber ?? (club ? "Henüz verilmedi" : coreCopy)}
+          icon={<Hash aria-hidden="true" />}
           title="SKY numarası"
-          description={skyNumber ?? (club ? "Henüz verilmedi" : coreCopy)}
         />
-        {club ? <StudentCardRow initialLinked={club.studentCardLinked} csrfToken={data.csrfToken} /> : (
-          <SettingsRow
-            icon={<Nfc aria-hidden="true" size={19} />}
-            title="Öğrenci kartı"
-            description={coreCopy}
-          />
-        )}
+        {club
+          ? <StudentCardRow initialLinked={club.studentCardLinked} csrfToken={data.csrfToken} />
+          : <SettingsRow detail={coreCopy} icon={<Nfc aria-hidden="true" />} title="Öğrenci kartı" />}
+        <SettingsRow detail={schoolEmail ?? "Kayıtlı değil"} icon={<AtSign aria-hidden="true" />} title="Okul e-postası" />
         <SettingsRow
-          icon={<AtSign aria-hidden="true" size={19} />}
-          title="Okul e-postası"
-          description={schoolEmail ?? "Kayıtlı değil"}
-          trailing={<StatusBadge>YTÜ hesabından gelir</StatusBadge>}
-        />
-        <SettingsRow
-          icon={<Phone aria-hidden="true" size={19} />}
+          detail={club ? club.phone ?? "Kayıtlı değil" : coreCopy}
+          icon={<Phone aria-hidden="true" />}
           title="Telefon"
-          description={club
-            ? club.phone ?? "Kayıtlı değil"
-            : coreCopy}
-          trailing={<StatusBadge>Yönetim ekibi günceller</StatusBadge>}
         />
       </SettingsGroup>
 
       {club && data.skyPassWallet.status === "ready" ? (
         <SkyPassWalletCard initialIssued={data.skyPassWallet.issued} csrfToken={data.csrfToken} />
       ) : null}
-
-      {club ? <ClubProfileEditor initial={club} csrfToken={data.csrfToken} /> : null}
 
       {data.teamPage.status === "shown" ? (
         <TeamPageConsentSection csrfToken={data.csrfToken} initial={data.teamPage.value} returnTo={route.href} />

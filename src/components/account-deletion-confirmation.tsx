@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { LockKeyhole, Trash2 } from "lucide-react";
-import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
+import { Button, ControlSizeProvider, Field, Input, Notice } from "@skylab-kulubu/skylcn-ui";
+import { SettingsGroup } from "@/components/settings";
 import { useSudo } from "@/components/sudo-provider";
 import { ACCOUNT_DELETION_BACKUP_RETENTION_DAYS } from "@/config/account-deletion";
 import { isObject, runWithSudo } from "@/lib/security-client";
@@ -50,12 +50,9 @@ const limits = [
 /** What the person must know before deleting: it cannot be undone, and what it cannot reach. */
 function Irreversible() {
   return (
-    <>
-      <strong>Bu işlem geri alınamaz.</strong>
-      <ul className="deletion-step__limits">
-        {limits.map((limit) => <li key={limit}>{limit}</li>)}
-      </ul>
-    </>
+    <SettingsGroup title="Bu işlem geri alınamaz.">
+      {limits.map((limit) => <li className="px-4 py-3.5 text-sm" key={limit}>{limit}</li>)}
+    </SettingsGroup>
   );
 }
 
@@ -151,9 +148,7 @@ export function AccountDeletionConfirmation({
     return (
       <>
         {feedbackNote}
-        <div className="deletion-step" data-tone="muted">
-          <strong>Hesap silme henüz açık değil</strong>
-        </div>
+        <Notice title="Hesap silme henüz açık değil" />
       </>
     );
   }
@@ -162,25 +157,18 @@ export function AccountDeletionConfirmation({
     return (
       <>
         {feedbackNote}
-        <div className="deletion-step">
-          <span className="deletion-step__icon" aria-hidden="true">
-            <LockKeyhole size={18} />
-          </span>
-          <div>
-            <Irreversible />
-            <Button
-              aria-busy={pending}
-              className="mt-4"
-              disabled={pending}
-              onClick={() => void start()}
-              type="button"
-              size="lg"
-              variant="solid"
-            >
-              Devam et
-            </Button>
-          </div>
-        </div>
+        <Irreversible />
+        <Button
+          aria-busy={pending}
+          className="w-full sm:w-auto sm:self-end sm:px-6"
+          disabled={pending}
+          onClick={() => void start()}
+          type="button"
+          size="lg"
+          variant="solid"
+        >
+          Devam et
+        </Button>
       </>
     );
   }
@@ -188,37 +176,31 @@ export function AccountDeletionConfirmation({
   return (
     <>
       {feedbackNote}
-      <div className="deletion-step" data-tone="danger">
-        <span className="deletion-step__icon" aria-hidden="true">
-          <Trash2 size={18} />
-        </span>
-        <div>
-          <Irreversible />
-          <form action="/api/account/deletion" className="deletion-confirmation" method="post">
-            <input type="hidden" name="csrfToken" value={csrfToken} />
-            <label htmlFor="account-deletion-confirmation">
-              Onaylamak için <b>{CONFIRMATION}</b> yaz
-            </label>
-            <input
+      <Irreversible />
+      <form action="/api/account/deletion" className="flex flex-col gap-4" method="post">
+        <input type="hidden" name="csrfToken" value={csrfToken} />
+        <ControlSizeProvider size="lg">
+          <Field label={<>Onaylamak için <b className="text-foreground">{CONFIRMATION}</b> yaz</>}>
+            <Input
               autoComplete="off"
-              id="account-deletion-confirmation"
+              className="bg-popover"
               name="confirmation"
               onChange={(event) => setConfirmation(event.currentTarget.value)}
               spellCheck={false}
               value={confirmation}
             />
-            <Button
-              className="mt-4 w-full"
-              disabled={confirmation !== CONFIRMATION}
-              type="submit"
-              size="lg"
-              variant="destructive"
-            >
-              Hesabı sil
-            </Button>
-          </form>
-        </div>
-      </div>
+          </Field>
+        </ControlSizeProvider>
+        <Button
+          className="w-full sm:w-auto sm:self-end sm:px-6"
+          disabled={confirmation !== CONFIRMATION}
+          type="submit"
+          size="lg"
+          variant="destructive"
+        >
+          Hesabı sil
+        </Button>
+      </form>
     </>
   );
 }

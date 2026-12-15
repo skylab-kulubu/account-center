@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Badge } from "@skylab-kulubu/skylcn-ui";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { useShellInbox } from "@/components/shell-inbox";
 import { ACCOUNT_CENTER_TITLE, accountSections } from "@/config/account-routes";
 
@@ -28,28 +28,25 @@ export function HomeSettingsList({ securityAdvice = 0 }: { securityAdvice?: numb
   const inbox = useShellInbox();
   const sections = accountSections.filter(({ href }) => href !== "/" && (href !== "/notifications" || inbox.enabled));
   return (
-    <nav className="home-settings" aria-labelledby="home-settings-title" data-phone-only="">
-      <h2 className="group-title" id="home-settings-title">Hesap ayarları</h2>
-      <ul className="cell-group">
+    <nav aria-label="Hesap ayarları" data-phone-only="">
+      <SettingsGroup title="Hesap ayarları">
         {sections.map(({ href, label, icon: Icon }) => (
-          <li key={href}>
-            <Link className="cell" href={href}>
-              <Icon className="cell__icon" aria-hidden="true" size={22} strokeWidth={1.8} />
-              <span className="cell__title">{label}</span>
-              {href === "/security" && securityAdvice > 0 ? (
-                <span className="pill" data-tone="warning">{securityAdvice} öneri</span>
-              ) : null}
-              {href === "/notifications" && inbox.unseen ? (
-                <span className="cell__badge">
-                  {inbox.unseen > 99 ? "99+" : inbox.unseen}
-                  <span className="sr-only"> yeni bildirim</span>
-                </span>
-              ) : null}
-              <ChevronRight className="cell__chevron" aria-hidden="true" size={18} />
-            </Link>
-          </li>
+          <SettingsRow
+            badge={href === "/security" && securityAdvice > 0 ? (
+              <Badge tone="warning">{securityAdvice} öneri</Badge>
+            ) : href === "/notifications" && inbox.unseen ? (
+              <Badge tone="brand">
+                {inbox.unseen > 99 ? "99+" : inbox.unseen}
+                <span className="sr-only"> yeni bildirim</span>
+              </Badge>
+            ) : undefined}
+            href={href}
+            icon={<Icon aria-hidden="true" strokeWidth={1.8} />}
+            key={href}
+            title={label}
+          />
         ))}
-      </ul>
+      </SettingsGroup>
     </nav>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
 import { Archive, BellOff, Check, Inbox, MailOpen } from "lucide-react";
-import { Button, ListItem, ListPanel, Notice, StatusDot } from "@skylab-kulubu/skylcn-ui";
+import { Button, IconButton, Notice, StatusDot } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
+import { EmptyState } from "@/components/ui-states";
 import { INBOX_RETENTION_DAYS, INBOX_SEEN_EVENT, inboxLinkHref } from "@/lib/inbox";
 import type { InboxItem, InboxItemAction, InboxPage } from "@/lib/inbox";
 import { refreshBrowserSession } from "@/lib/session-refresh";
@@ -139,82 +141,86 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
   const unread = items.some(({ readAt }) => readAt === null);
 
   return (
-    <section className="settings-section inbox" aria-labelledby="inbox-heading">
-      <div className="settings-section__heading inbox__heading">
-        <h2 id="inbox-heading" className="sr-only">Bildirimler</h2>
-        {items.length > 0 ? (
-          <Button aria-busy={pending === "read-all"} disabled={!unread || pending !== null} onClick={readAll} size="sm" type="button" variant="outline">
-            <Check aria-hidden="true" />
-            Hepsini okundu yap
-          </Button>
-        ) : null}
-      </div>
-
-      <div aria-live="polite">
+    <section className="flex flex-col" aria-labelledby="inbox-heading">
+      <h2 id="inbox-heading" className="sr-only">Bildirimler</h2>
+      <div aria-live="polite" className="*:mb-3">
         {failed ? (
           <Notice role={undefined} tone="warning">İşlem tamamlanamadı. Biraz sonra yeniden dene.</Notice>
         ) : null}
       </div>
 
-      <ListPanel
-        emptyIcon={Inbox}
-        framed
-        status={items.length === 0 ? { kind: "empty", message: "Bildirim yok." } : { kind: "ready" }}
-      >
-        {items.map((item) => {
-          const isUnread = item.readAt === null;
-          const href = inboxLinkHref(item.link) ?? undefined;
-          return (
-            <ListItem
-              className="inbox__item"
-              href={href}
-              key={item.id}
-              leading={isUnread ? <StatusDot label="Okunmadı" tone="brand" /> : undefined}
-              subtitle={
-                <>
-                  {item.summary ? <span className="inbox__summary">{item.summary}</span> : null}
-                  <time className="inbox__time" dateTime={item.createdAt}>{when(item.createdAt)}</time>
-                </>
-              }
-              title={isUnread ? <strong>{item.title}</strong> : item.title}
-              trailing={
-                <span className="inbox__actions">
-                  <Button
-                    aria-label={isUnread ? `${item.title}: okundu yap` : `${item.title}: okunmadı yap`}
-                    disabled={pending !== null}
-                    onClick={() => void mark(item, isUnread ? "read" : "unread")}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                  >
-                    {isUnread ? <Check aria-hidden="true" /> : <MailOpen aria-hidden="true" />}
-                    {isUnread ? "Okundu" : "Okunmadı"}
-                  </Button>
-                  <Button
-                    aria-label={`${item.title}: arşivle`}
-                    disabled={pending !== null}
-                    onClick={() => void mark(item, "archive")}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Archive aria-hidden="true" />
-                    Arşivle
-                  </Button>
-                </span>
-              }
-            />
-          );
-        })}
-      </ListPanel>
+      {items.length === 0 ? <EmptyState icon={Inbox} title="Bildirim yok." /> : (
+        <>
+          <Button
+            aria-busy={pending === "read-all"}
+            className="self-end"
+            disabled={!unread || pending !== null}
+            onClick={readAll}
+            size="lg"
+            type="button"
+            variant="link"
+          >
+            Hepsini okundu yap
+          </Button>
+          <SettingsGroup>
+            {items.map((item) => {
+              const isUnread = item.readAt === null;
+              return (
+                <SettingsRow
+                  detail={(
+                    <>
+                      {item.summary ? <><span className="block">{item.summary}</span>{" "}</> : null}
+                      <time className="block" dateTime={item.createdAt}>{when(item.createdAt)}</time>
+                    </>
+                  )}
+                  href={inboxLinkHref(item.link) ?? undefined}
+                  icon={isUnread ? <StatusDot glow={false} label="Okunmadı" tone="brand" /> : <span aria-hidden="true" className="size-1.5 shrink-0" />}
+                  key={item.id}
+                  title={item.title}
+                  trailing={(
+                    <>
+                      <IconButton
+                        disabled={pending !== null}
+                        icon={isUnread ? Check : MailOpen}
+                        label={isUnread ? `${item.title}: okundu yap` : `${item.title}: okunmadı yap`}
+                        onClick={() => void mark(item, isUnread ? "read" : "unread")}
+                        title={isUnread ? "Okundu yap" : "Okunmadı yap"}
+                        type="button"
+                        variant="ghost"
+                      />
+                      <IconButton
+                        disabled={pending !== null}
+                        icon={Archive}
+                        label={`${item.title}: arşivle`}
+                        onClick={() => void mark(item, "archive")}
+                        title="Arşivle"
+                        type="button"
+                        variant="ghost"
+                      />
+                    </>
+                  )}
+                />
+              );
+            })}
+          </SettingsGroup>
+        </>
+      )}
 
       {nextCursor ? (
-        <Button aria-busy={pending === "more"} disabled={pending !== null} onClick={() => void more()} size="sm" type="button" variant="outline">
+        <Button
+          aria-busy={pending === "more"}
+          className="self-center"
+          disabled={pending !== null}
+          onClick={() => void more()}
+          size="lg"
+          type="button"
+          variant="link"
+        >
           Daha eski bildirimler
         </Button>
       ) : null}
 
-      <p className="inbox__retention">Bildirimler {INBOX_RETENTION_DAYS} gün tutulur.</p>
+      <p className="mt-2 px-4 text-xs text-muted-foreground">Bildirimler {INBOX_RETENTION_DAYS} gün tutulur.</p>
     </section>
   );
 }

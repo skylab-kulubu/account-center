@@ -1,6 +1,6 @@
-import { SectionCard, SectionRow } from "@/components/section-card";
+import { GraduationCap, MonitorSmartphone } from "lucide-react";
 import { SecurityManager } from "@/components/security-manager";
-import { AccountPageHeader } from "@/components/settings";
+import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
 import { accountRoute } from "@/config/account-routes";
 import { loadOverview } from "@/server/keycloak-account/page-data";
 
@@ -10,8 +10,8 @@ export const metadata = { title: route.documentTitle };
 
 /**
  * Güvenlik, as on Google Account's Security page: the sign-in methods, the devices and the
- * linked accounts (the status card sits on Ana sayfa). The credential inventory and every change run in the browser against
- * `/api/account/security/*` behind Sudo mode, so the person never leaves `my.` for a password,
+ * linked accounts (the security status sits on Ana sayfa). The credential inventory and every
+ * change run in the browser against `/api/account/security/*` behind Sudo mode, so the person never leaves `my.` for a password,
  * passkey or verification-app change. When the profile cannot be read, the linked account's state
  * is left out and the rest still shows.
  */
@@ -22,12 +22,15 @@ export default async function SecurityPage() {
     <div className="page-stack">
       <AccountPageHeader route={route} />
       <SecurityManager />
-      <SectionCard id="security-devices" title="Cihazlar">
-        <SectionRow href="/sessions" label="Oturum açık cihazlar" />
-      </SectionCard>
-      <SectionCard id="security-linked" title="Bağlı hesaplar">
-        <SectionRow href="/identity" label="YTÜ hesabı" value={overview.ok ? (school ? "Bağlı" : "Bağlı değil") : undefined} />
-      </SectionCard>
+      <SettingsGroup>
+        <SettingsRow href="/sessions" icon={<MonitorSmartphone aria-hidden="true" />} title="Oturum açık cihazlar" />
+        <SettingsRow
+          detail={overview.ok ? (school ? "Bağlı" : "Bağlı değil") : undefined}
+          href="/identity"
+          icon={<GraduationCap aria-hidden="true" />}
+          title="YTÜ hesabı"
+        />
+      </SettingsGroup>
     </div>
   );
 }

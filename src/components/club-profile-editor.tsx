@@ -1,24 +1,14 @@
 "use client";
 
-import {
-  BookOpen,
-  Camera,
-  CircleUserRound,
-  GraduationCap,
-  Landmark,
-  Link2,
-  Save,
-  ShieldCheck,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
-import { Button, ConfirmDialog, Notice } from "@skylab-kulubu/skylcn-ui";
+import { BookOpen, CircleUserRound, GraduationCap, Landmark, Link2, Trash2 } from "lucide-react";
+import { Button, ConfirmDialog, DialogFooter, Field, Input, Notice } from "@skylab-kulubu/skylcn-ui";
 import Image from "next/image";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { SettingsRow, StatusBadge } from "@/components/settings";
+import { fieldError } from "@/components/security-shared";
+import { SettingsGroup, SettingsRow } from "@/components/settings";
+import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
 import {
   CLUB_PROFILE_LINKEDIN_MAX_LENGTH,
@@ -53,7 +43,8 @@ type Feedback =
 /** Where focus goes once the pending action has settled and the DOM reflects it. */
 type FocusTarget =
   | { kind: "feedback" }
-  | { kind: "remove-trigger" }
+  /** The row a dialog was opened from. */
+  | { kind: "trigger" }
   | { kind: "field"; field: ClubProfileEditableField };
 
 const LOGIN_HREF = "/login?returnTo=%2Fclub-profile";
@@ -208,13 +199,9 @@ function localPictureError(file: File): string | null {
   return null;
 }
 
-function FeedbackBanner({ feedback, focusRef }: { feedback: Feedback; focusRef: React.RefObject<HTMLDivElement | null> }) {
+function FeedbackBanner({ feedback, focusRef }: { feedback: Feedback; focusRef?: React.RefObject<HTMLDivElement | null> }) {
   if (feedback.tone === "success") {
-    return (
-      <Notice ref={focusRef} tabIndex={-1} className="mb-4" icon={ShieldCheck} tone="success">
-        {feedback.message}
-      </Notice>
-    );
+    return <Notice ref={focusRef} tabIndex={-1} title={feedback.message} tone="success" />;
   }
   const { problem } = feedback;
   return (
@@ -222,7 +209,6 @@ function FeedbackBanner({ feedback, focusRef }: { feedback: Feedback; focusRef: 
       action={problem.status === 401 ? (
         <Button render={<Link href={LOGIN_HREF} />} size="sm" variant="link">Yeniden giriş yap</Button>
       ) : undefined}
-      className="mb-4"
       title={problem.title}
       tone="danger"
     >
@@ -240,16 +226,16 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
   const [selection, setSelection] = useState<{ file: File; previewUrl: string } | null>(null);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
+  /** The field whose row was pressed: the dialog holds every field the person may change and starts on it. */
+  const [editing, setEditing] = useState<ClubProfileEditableField | null>(null);
   /** The address the browser could not load (404, CSP): the card shows the empty state instead of a broken image. */
   const [failedPicture, setFailedPicture] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const removeTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const successFeedback = useRef<HTMLDivElement>(null);
   const fieldRefs = useRef<Partial<Record<ClubProfileEditableField, HTMLInputElement | null>>>({});
   const focusAfterUpdate = useRef<FocusTarget | null>(null);
-  const idPrefix = useId();
-  const pictureHeadingId = `${idPrefix}-picture`;
-  const formHeadingId = `${idPrefix}-form`;
+  const formTitleId = useId();
 
   useEffect(() => () => {
     if (selection) URL.revokeObjectURL(selection.previewUrl);
@@ -261,11 +247,11 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
     focusAfterUpdate.current = null;
     const element = target.kind === "feedback"
       ? successFeedback.current
-      : target.kind === "remove-trigger"
-        ? removeTrigger.current
+      : target.kind === "trigger"
+        ? trigger.current
         : fieldRefs.current[target.field];
     if (element?.isConnected) element.focus();
-  }, [confirmRemoval, feedback, fieldErrors, pending]);
+  }, [confirmRemoval, editing, feedback, fieldErrors, pending, selection]);
 
   const editableFields = clubProfileEditableFields(profile.ytuLinked);
   const changes = dirtyFields(profile, values);
@@ -339,10 +325,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       if (first) fieldRefs.current[first]?.focus();
       return;
     }
-    if (!dirty) {
-      setFeedback({ tone: "success", message: "Değişiklik yok." });
-      return;
-    }
+    if (!dirty) return;
     setPending("save");
     setFeedback(null);
     setFieldErrors({});
@@ -358,6 +341,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       });
       if (!result) return;
       applyProfile(result.profile);
+      setEditing(null);
       focusAfterUpdate.current = { kind: "feedback" };
       setFeedback({
         tone: "success",
@@ -368,9 +352,18 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
     }
   };
 
-  const resetForm = () => {
+  const edit = (field: ClubProfileEditableField, row: HTMLElement) => {
+    trigger.current = row;
+    setFeedback(null);
     setValues(formValuesOf(profile));
     setFieldErrors({});
+    setEditing(field);
+  };
+
+  const closeForm = () => {
+    setEditing(null);
+    setFeedback(null);
+    focusAfterUpdate.current = { kind: "trigger" };
   };
 
   const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -384,12 +377,14 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       return;
     }
     setSelectionError(null);
+    setFeedback(null);
     setSelection({ file, previewUrl: URL.createObjectURL(file) });
   };
 
   const clearSelection = () => {
     setSelection(null);
-    setSelectionError(null);
+    setFeedback(null);
+    focusAfterUpdate.current = { kind: "trigger" };
   };
 
   const upload = async () => {
@@ -426,7 +421,7 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
       });
       setConfirmRemoval(false);
       if (!result) {
-        focusAfterUpdate.current = { kind: "remove-trigger" };
+        focusAfterUpdate.current = { kind: "trigger" };
         return;
       }
       applyProfile(result.profile);
@@ -438,186 +433,178 @@ export function ClubProfileEditor({ initial, csrfToken }: { initial: ClubProfile
   };
 
   const hasPicture = profile.profilePictureUrl !== null;
-  const candidatePicture = selection?.previewUrl ?? profile.profilePictureUrl;
-  const shownPicture = candidatePicture === failedPicture ? null : candidatePicture;
+  const shownPicture = profile.profilePictureUrl === failedPicture ? null : profile.profilePictureUrl;
+  const formTitle = profile.ytuLinked ? fieldCopy.linkedin.label : "Kulüp bilgileri";
+  const inDialog = selection !== null || editing !== null;
 
   return (
     <>
-      {feedback ? <FeedbackBanner feedback={feedback} focusRef={successFeedback} /> : null}
+      {feedback && !inDialog ? <FeedbackBanner feedback={feedback} focusRef={successFeedback} /> : null}
+      {selectionError ? <Notice tone="danger">{selectionError}</Notice> : null}
 
-      <section className="settings-section" aria-labelledby={pictureHeadingId}>
-        <div className="settings-section__heading">
-          <h2 id={pictureHeadingId}>Profil fotoğrafı</h2>
-          <p>PNG, JPEG ya da WebP, en fazla 5 MB.</p>
-        </div>
-        <div className="profile-picture-card" data-preview={selection ? "" : undefined}>
-          <span className="profile-picture-card__avatar" data-empty={shownPicture ? undefined : ""}>
-            {shownPicture ? (
-              <Image
-                alt={selection ? "Yeni fotoğraf önizlemesi" : "Profil fotoğrafı"}
-                height={96}
-                onError={() => setFailedPicture(shownPicture)}
-                src={shownPicture}
-                unoptimized
-                width={96}
-              />
-            ) : (
-              <CircleUserRound aria-hidden="true" size={34} strokeWidth={1.5} />
-            )}
-          </span>
-          <span className="profile-picture-card__copy">
-            <strong>
-              {selection ? "Yeni fotoğraf" : hasPicture ? "Fotoğraf yüklü" : "Fotoğraf yok"}
-            </strong>
-            <small>
-              {selection
-                ? `${selection.file.name} · ${Math.max(1, Math.round(selection.file.size / 1_024))} KB`
-                : "Kulüp uygulamalarında kullanılır."}
-            </small>
-            {selection ? <StatusBadge tone="warning">Yüklenmedi</StatusBadge> : null}
-            {selectionError ? (
-              <span className="field__error" role="alert">{selectionError}</span>
-            ) : null}
-          </span>
-          <span className="profile-picture-card__actions">
-            <input
-              ref={fileInput}
-              accept={PICTURE_ACCEPT}
-              aria-label="Profil fotoğrafı dosyası"
-              className="sr-only"
-              disabled={pending !== null}
-              onChange={selectFile}
-              tabIndex={-1}
-              type="file"
-            />
-            {selection ? (
-              <>
-                <Button type="button" disabled={pending !== null} onClick={() => void upload()} size="lg" variant="solid">
-                  {pending === "upload" ? <ActionProgress label="Yükleniyor" /> : (
-                    <><Upload aria-hidden="true" size={16} />Fotoğrafı yükle</>
-                  )}
-                </Button>
-                <Button type="button" disabled={pending !== null} onClick={clearSelection} size="lg" variant="outline">
-                  <X aria-hidden="true" size={16} />
-                  Vazgeç
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  disabled={pending !== null}
-                  onClick={() => fileInput.current?.click()}
-                  size="lg"
-                  variant="primary"
-                >
-                  <Camera aria-hidden="true" size={16} />
-                  {hasPicture ? "Fotoğrafı değiştir" : "Fotoğraf seç"}
-                </Button>
-                {hasPicture ? (
-                  <Button
-                    ref={removeTrigger}
-                    type="button"
-                    disabled={pending !== null}
-                    onClick={() => setConfirmRemoval(true)}
-                    size="lg"
-                    variant="destructive"
-                  >
-                    <Trash2 aria-hidden="true" size={16} />
-                    Fotoğrafı kaldır
-                  </Button>
-                ) : null}
-              </>
-            )}
-          </span>
-        </div>
-      </section>
-
-      <section className="settings-section" aria-labelledby={formHeadingId}>
-        <div className="settings-section__heading">
-          <h2 id={formHeadingId}>Kulüp bilgileri</h2>
-        </div>
-        {profile.ytuLinked ? (
-          <div className="settings-group" role="group" aria-label="YTÜ hesabından gelen bilgiler">
-            {CLUB_PROFILE_YTU_FIELDS.map((field) => {
-              const Icon = fieldIcons[field];
-              return (
-                <SettingsRow
-                  key={field}
-                  icon={<Icon aria-hidden="true" size={19} />}
-                  title={fieldCopy[field].label}
-                  description={profile[field] ?? "YTÜ hesabında kayıtlı değil"}
-                  trailing={<StatusBadge>YTÜ hesabından gelir</StatusBadge>}
+      <SettingsGroup>
+        <SettingsRow
+          detail="PNG, JPEG ya da WebP, en fazla 5 MB."
+          disabled={pending !== null}
+          icon={(
+            <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
+              {shownPicture ? (
+                <Image
+                  alt="Profil fotoğrafı"
+                  className="size-full object-cover"
+                  height={96}
+                  onError={() => setFailedPicture(shownPicture)}
+                  src={shownPicture}
+                  unoptimized
+                  width={96}
                 />
-              );
-            })}
-          </div>
-        ) : null}
-        <form className="profile-form" noValidate onSubmit={(event) => void submit(event)}>
-          {editableFields.map((field) => {
-            const Icon = fieldIcons[field];
-            const inputId = `${idPrefix}-${field}`;
-            const errorId = `${inputId}-error`;
-            const error = fieldErrors[field];
-            return (
-              <div className="field" key={field} data-invalid={error ? "" : undefined}>
-                <label htmlFor={inputId}>
-                  <Icon aria-hidden="true" size={16} />
-                  {fieldCopy[field].label}
-                </label>
-                <input
-                  ref={(element) => { fieldRefs.current[field] = element; }}
-                  id={inputId}
-                  aria-describedby={error ? errorId : undefined}
-                  aria-invalid={error ? true : undefined}
-                  autoComplete={field === "linkedin" ? "url" : "off"}
-                  disabled={pending !== null}
-                  inputMode={field === "linkedin" ? "url" : "text"}
-                  maxLength={field === "linkedin" ? CLUB_PROFILE_LINKEDIN_MAX_LENGTH : CLUB_PROFILE_TEXT_MAX_LENGTH}
-                  name={field}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setValues((previous) => ({ ...previous, [field]: next }));
-                    if (error) setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
-                  }}
-                  placeholder={fieldCopy[field].placeholder}
-                  spellCheck={false}
-                  type={field === "linkedin" ? "url" : "text"}
-                  value={values[field]}
-                />
-                {error ? <span className="field__error" id={errorId} role="alert">{error}</span> : null}
-              </div>
-            );
-          })}
-          <div className="form-actions">
-            {dirty && pending === null ? (
-              <Button type="button" onClick={resetForm} size="lg" variant="outline">
-                <X aria-hidden="true" size={16} />
-                Değişiklikleri geri al
-              </Button>
-            ) : null}
-            <Button
-              type="submit"
-              aria-disabled={!dirty || pending !== null}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-              disabled={pending !== null}
-              size="lg"
-              variant="solid"
-            >
-              {pending === "save" ? <ActionProgress label="Kaydediliyor" /> : (
-                <><Save aria-hidden="true" size={16} />Kaydet</>
+              ) : (
+                <CircleUserRound aria-hidden="true" className="size-6" strokeWidth={1.5} />
               )}
+            </span>
+          )}
+          onPress={(event) => {
+            trigger.current = event.currentTarget;
+            fileInput.current?.click();
+          }}
+          title={hasPicture ? "Fotoğrafı değiştir" : "Fotoğraf seç"}
+        />
+        {hasPicture ? (
+          <SettingsRow
+            disabled={pending !== null}
+            icon={<span className="grid w-11 shrink-0 place-items-center text-destructive"><Trash2 aria-hidden="true" className="size-5" /></span>}
+            onPress={(event) => {
+              trigger.current = event.currentTarget;
+              setConfirmRemoval(true);
+            }}
+            title="Fotoğrafı kaldır"
+            tone="danger"
+          />
+        ) : null}
+      </SettingsGroup>
+      <input
+        ref={fileInput}
+        accept={PICTURE_ACCEPT}
+        aria-label="Profil fotoğrafı dosyası"
+        className="hidden"
+        disabled={pending !== null}
+        onChange={selectFile}
+        tabIndex={-1}
+        type="file"
+      />
+
+      <SettingsGroup
+        footer={profile.ytuLinked ? "Üniversite, fakülte ve bölüm YTÜ hesabından gelir." : undefined}
+        title="Kulüp bilgileri"
+      >
+        {profile.ytuLinked ? CLUB_PROFILE_YTU_FIELDS.map((field) => {
+          const Icon = fieldIcons[field];
+          return (
+            <SettingsRow
+              detail={profile[field] ?? "YTÜ hesabında kayıtlı değil"}
+              icon={<Icon aria-hidden="true" />}
+              key={field}
+              title={fieldCopy[field].label}
+            />
+          );
+        }) : null}
+        {editableFields.map((field) => {
+          const Icon = fieldIcons[field];
+          return (
+            <SettingsRow
+              detail={profile[field] ?? "Eklenmedi"}
+              disabled={pending !== null}
+              icon={<Icon aria-hidden="true" />}
+              key={field}
+              onPress={(event) => edit(field, event.currentTarget)}
+              title={fieldCopy[field].label}
+            />
+          );
+        })}
+      </SettingsGroup>
+
+      {selection ? (
+        <TaskDialog
+          description={`${selection.file.name} · ${Math.max(1, Math.round(selection.file.size / 1_024))} KB`}
+          onDismiss={clearSelection}
+          pending={pending === "upload"}
+          title="Yeni fotoğraf"
+        >
+          <TaskBody>
+            {feedback ? <FeedbackBanner feedback={feedback} /> : null}
+            <Image
+              alt="Yeni fotoğraf önizlemesi"
+              className="mx-auto size-40 rounded-full object-cover"
+              height={160}
+              src={selection.previewUrl}
+              unoptimized
+              width={160}
+            />
+          </TaskBody>
+          <DialogFooter>
+            <Button type="button" disabled={pending !== null} onClick={clearSelection} size="lg" variant="ghost">
+              Vazgeç
             </Button>
-          </div>
-        </form>
-      </section>
+            <Button type="button" disabled={pending !== null} onClick={() => void upload()} size="lg" variant="solid">
+              {pending === "upload" ? <ActionProgress label="Yükleniyor" /> : "Fotoğrafı yükle"}
+            </Button>
+          </DialogFooter>
+        </TaskDialog>
+      ) : null}
+
+      {editing ? (
+        <TaskDialog onDismiss={closeForm} pending={pending === "save"} title={formTitle} titleId={formTitleId}>
+          <form aria-labelledby={formTitleId} className={taskFormClass} noValidate onSubmit={(event) => void submit(event)}>
+            <TaskBody>
+              {feedback ? <FeedbackBanner feedback={feedback} /> : null}
+              {editableFields.map((field) => {
+                const error = fieldErrors[field];
+                return (
+                  <Field
+                    error={fieldError(error)}
+                    key={field}
+                    label={fieldCopy[field].label}
+                  >
+                    <Input
+                      ref={(element) => { fieldRefs.current[field] = element; }}
+                      autoComplete={field === "linkedin" ? "url" : "off"}
+                      autoFocus={field === editing}
+                      disabled={pending !== null}
+                      inputMode={field === "linkedin" ? "url" : "text"}
+                      maxLength={field === "linkedin" ? CLUB_PROFILE_LINKEDIN_MAX_LENGTH : CLUB_PROFILE_TEXT_MAX_LENGTH}
+                      name={field}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setValues((previous) => ({ ...previous, [field]: next }));
+                        if (error) setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+                      }}
+                      placeholder={fieldCopy[field].placeholder}
+                      spellCheck={false}
+                      type={field === "linkedin" ? "url" : "text"}
+                      value={values[field]}
+                    />
+                  </Field>
+                );
+              })}
+            </TaskBody>
+            <DialogFooter>
+              <Button type="button" disabled={pending !== null} onClick={closeForm} size="lg" variant="ghost">
+                Vazgeç
+              </Button>
+              <Button type="submit" disabled={!dirty || pending !== null} size="lg" variant="solid">
+                {pending === "save" ? <ActionProgress label="Kaydediliyor" /> : "Kaydet"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </TaskDialog>
+      ) : null}
 
       <ConfirmDialog
         open={confirmRemoval}
         onOpenChange={(open) => {
           if (open) return;
           setConfirmRemoval(false);
-          focusAfterUpdate.current = { kind: "remove-trigger" };
+          focusAfterUpdate.current = { kind: "trigger" };
         }}
         title="Fotoğraf kaldırılsın mı?"
         actionLabel="Fotoğrafı kaldır"

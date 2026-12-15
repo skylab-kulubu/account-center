@@ -1,6 +1,5 @@
 import { AccountDataProblem } from "@/components/account-data-problem";
-import { SectionCard, SectionRow } from "@/components/section-card";
-import { AccountPageHeader } from "@/components/settings";
+import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
 import { accountRoute } from "@/config/account-routes";
 import { loadOverview } from "@/server/keycloak-account/page-data";
 
@@ -19,28 +18,35 @@ export default async function PersonalInfoPage() {
   const name = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Yok" : undefined;
   const school = profile?.attributes.schoolEmail ?? null;
   const value = (text: string | null | undefined, empty: string) => (profile ? text ?? empty : undefined);
+  const primary = profile?.email ?? null;
+  const held = [school, profile?.attributes.personalEmail, profile?.attributes.clubEmail];
+  /** The Primary e-mail is said on its own row, not as the same address again. */
+  const address = (text: string | null | undefined, empty: string) =>
+    (text && text === primary ? `${text} · birincil` : value(text, empty));
   return (
     <div className="page-stack">
       <AccountPageHeader route={route} />
       {!data.ok ? <AccountDataProblem problem={data.problem} retryHref={route.href} /> : null}
-      <SectionCard id="personal-identity" title="Kimlik">
-        <SectionRow href="/identity" label="Ad" value={name} />
-        <SectionRow href="/identity" label="Kullanıcı adı" value={value(profile?.username ? `@${profile.username}` : null, "Yok")} />
-        <SectionRow href="/identity" label="YTÜ hesabı" value={profile ? (school ? "Bağlı" : "Bağlı değil") : undefined} />
-      </SectionCard>
-      <SectionCard id="personal-email" title="E-posta">
-        <SectionRow href="/email" label="Okul e-postası" value={value(school, "Yok")} />
-        <SectionRow href="/email" label="Kişisel e-posta" value={value(profile?.attributes.personalEmail, "Eklenmedi")} />
+      <SettingsGroup title="Kimlik">
+        <SettingsRow detail={name} href="/identity" title="Ad" />
+        <SettingsRow detail={value(profile?.username ? `@${profile.username}` : null, "Yok")} href="/identity" title="Kullanıcı adı" />
+        <SettingsRow detail={profile ? (school ? "Bağlı" : "Bağlı değil") : undefined} href="/identity" title="YTÜ hesabı" />
+      </SettingsGroup>
+      <SettingsGroup title="E-posta">
+        <SettingsRow detail={address(school, "Yok")} href="/email" title="Okul e-postası" />
+        <SettingsRow detail={address(profile?.attributes.personalEmail, "Eklenmedi")} href="/email" title="Kişisel e-posta" />
         {profile?.attributes.clubEmail ? (
-          <SectionRow href="/email" label="Kulüp e-postası" value={profile.attributes.clubEmail} />
+          <SettingsRow detail={address(profile.attributes.clubEmail, "Yok")} href="/email" title="Kulüp e-postası" />
         ) : null}
-        <SectionRow href="/email" label="Birincil e-posta" value={value(profile?.email, "Yok")} />
-      </SectionCard>
-      <SectionCard id="personal-club" title="Kulüp profili">
-        <SectionRow href="/club-profile" label="SKY numarası" value={value(profile?.attributes.skyNumber, "Yok")} />
-        <SectionRow href="/club-profile" label="Bölüm" value={value(profile?.attributes.department, "Yok")} />
-        <SectionRow href="/club-profile" label="Öğrenci kartı, fotoğraf, LinkedIn" />
-      </SectionCard>
+        {profile && !held.includes(primary) ? (
+          <SettingsRow detail={primary ?? "Yok"} href="/email" title="Birincil e-posta" />
+        ) : null}
+      </SettingsGroup>
+      <SettingsGroup title="Kulüp profili">
+        <SettingsRow detail={value(profile?.attributes.skyNumber, "Yok")} href="/club-profile" title="SKY numarası" />
+        <SettingsRow detail={value(profile?.attributes.department, "Yok")} href="/club-profile" title="Bölüm" />
+        <SettingsRow href="/club-profile" title="Öğrenci kartı, fotoğraf, LinkedIn" />
+      </SettingsGroup>
     </div>
   );
 }
