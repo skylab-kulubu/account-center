@@ -25,7 +25,7 @@ function failOnPageErrors(page: Page) {
  * page once, which discards a navigation started from the old document, so
  * the submit is repeated on the new one (every mocked answer is idempotent).
  */
-async function submitInjectedForm(page: Page, action: string, expectedUrl: RegExp) {
+async function submitInjectedForm(page: Page, action: string, expectedUrl: string | RegExp) {
   await expect(async () => {
     await page.evaluate((target) => {
       const form = document.createElement("form");
@@ -350,11 +350,19 @@ test("uncertain native deletion submit navigates to sessionless recovery without
     },
     body: "",
   }));
+  // The page's own first read says it runs; the network need not go idle in `next dev`
+  const firstRead = page.waitForResponse((response) => response.url().endsWith("/api/account/deletion/status"));
   await page.goto("/account-deletion");
-  await page.waitForLoadState("networkidle");
-  await submitInjectedForm(page, "/api/account/deletion", new RegExp(
-    `^${baseUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/account-deletion(?:\\?recovery=1)?$`,
-  ));
+  expect((await firstRead).status()).toBe(503);
+  // The first 503 already shows the recovery UI. Prove the form actually navigated.
+  const [redirect] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.url() === `${baseUrl}/api/account/deletion` &&
+      response.request().method() === "POST" && response.request().isNavigationRequest(),
+    ),
+    submitInjectedForm(page, "/api/account/deletion", `${baseUrl}/account-deletion?recovery=1`),
+  ]);
+  expect(redirect.status()).toBe(303);
   await expect(page.getByRole("heading", { name: "Durum yüklenemedi" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Yeniden kontrol et" })).toBeVisible();
   expect(await page.content()).not.toContain(localReceipt);
