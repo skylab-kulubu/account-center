@@ -50,6 +50,17 @@ const pushOff = { category: "all", channel: "push", enabled: false } as const;
 describe("Event notification preferences", () => {
   const client = new CoreCommunicationPreferencesHttpClient(baseUrl);
 
+  it("keeps push and organizers' e-mail on when News e-mail is off, on GET and News PUT", async () => {
+    const body = {
+      ...fixture, master: { email: off, push: on },
+      events: { updates: { push: on }, reminders: { push: off }, messages: { email: on, push: on } },
+    };
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => json(body)));
+    const expected = { master: off, eventPreferences: { pushMaster: on, ...body.events } };
+    expect(await client.read(accessToken)).toMatchObject(expected);
+    expect(await client.update(accessToken, [{ category: "all", enabled: false }])).toMatchObject(expected);
+  });
+
   it("keeps the previous News switches and teams when only the Event switches were read", async () => {
     const fetch = vi.fn().mockResolvedValue(json(partial));
     vi.stubGlobal("fetch", fetch);
@@ -148,6 +159,7 @@ describe("Core communication preferences HTTP client", () => {
     expect(view.followable.map(({ code }) => code)).toEqual(["ROBOLAB", "SKYSEC"]);
     // Core still serves the open and click tracking member; the screen no longer shows it.
     expect(view).not.toHaveProperty("tracking");
+    expect(view).not.toHaveProperty("eventPreferences");
   });
 
   it("reads a core without the tracking member as well", () => {
@@ -177,6 +189,9 @@ describe("Core communication preferences HTTP client", () => {
     ["no e-mail channel", { ...fixture, channels: ["push"] }],
     ["partial GET", { ...fixture, partial: true }],
     ["invalid partial flag", { ...fixture, partial: "false" }],
+    ["missing push master for Event switches", { ...fixture, events }],
+    ["missing organizers' e-mail", { ...full, events: { ...events, messages: { push: muted } } }],
+    ["push still effective under a muted master", { ...full, events: { ...events, updates: { push: on } } }],
     ["a cell without e-mail", { ...fixture, master: { push: {} } }],
     ["teams that are not a list", { ...fixture, teams: {} }],
     ["no followable list", { ...fixture, followable: undefined }],
