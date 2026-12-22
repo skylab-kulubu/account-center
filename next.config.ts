@@ -58,8 +58,14 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   async redirects() {
-    // The v1 "Kişisel bilgiler" page became "Kimlik"; old links keep working.
-    return [{ source: "/personal-information", destination: "/identity", permanent: true }];
+    return [
+      // The v1 "Kişisel bilgiler" page became "Kimlik"; old links keep working.
+      { source: "/personal-information", destination: "/identity", permanent: true },
+      // Mails already sent link to these two pages by a Turkish address. Next.js answers a
+      // redirect before the proxy runs, so a sign-in on the way returns to the page itself.
+      { source: "/izinler", destination: "/permissions", permanent: true },
+      { source: "/guvenlik", destination: "/security", permanent: true },
+    ];
   },
   async headers() {
     return [
