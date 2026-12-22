@@ -12,6 +12,11 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener("hashchange", onChange);
 }
 
+const failedCopy = {
+  failed: "Davet reddedilemedi. Biraz sonra yeniden dene.",
+  limited: "Çok fazla deneme oldu. Bir dakika sonra yeniden dene.",
+};
+
 /**
  * Declines the invitation of the mail's link. Nothing is sent until the
  * button is pressed: mail scanners and link previews open every address, and
@@ -23,7 +28,7 @@ function subscribe(onChange: () => void) {
 export function TeamInvitationDecline() {
   // The server never sees the hash: `null` until the browser reads it.
   const hash = useSyncExternalStore<string | null>(subscribe, () => window.location.hash, () => null);
-  const [state, setState] = useState<"idle" | "sending" | "failed" | "done">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "limited" | "failed" | "done">("idle");
   const sending = useRef(false);
 
   async function decline() {
@@ -41,7 +46,10 @@ export function TeamInvitationDecline() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token }),
       });
-      if (!response.ok) throw new Error();
+      if (response.status !== 204) {
+        setState(response.status === 429 ? "limited" : "failed");
+        return;
+      }
       setState("done");
       window.history.replaceState(null, "", TEAM_INVITATION_DECLINE_PATH);
     } catch {
@@ -62,7 +70,7 @@ export function TeamInvitationDecline() {
       tone: "brand",
       title: "Ekip davetini reddet",
       description: "Davet kapanır, adresin silinir.",
-      children: state === "failed" ? <Notice tone="danger">Davet reddedilemedi. Biraz sonra yeniden dene.</Notice> : undefined,
+      children: state === "failed" || state === "limited" ? <Notice tone="danger">{failedCopy[state]}</Notice> : undefined,
       actions: (
         <Button
           aria-disabled={state === "sending" || undefined}

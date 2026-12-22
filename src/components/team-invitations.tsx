@@ -127,11 +127,11 @@ export function TeamInvitations({ initial, csrfToken }: { initial: TeamInvitatio
   // Kept from the first render: the refresh after a join brings a list without the row that says so.
   const [items] = useState(initial);
   if (items.length === 0) {
-    // Core matches the Primary and the School e-mail alone (core docs/team-invitations.md, "Proven addresses").
+    // Core matches the addresses on /email alone (core docs/team-invitations.md, "Proven addresses").
     return (
       <EmptyState
         action={<Button render={<Link href="/email" />} size="lg" variant="outline">E-posta adreslerin</Button>}
-        detail="Davet başka bir adresine geldiyse onu birincil adresin yap."
+        detail="Davet başka bir adresine geldiyse onu kişisel e-postan olarak ekle."
         icon={MailOpen}
         title="Bekleyen davetin yok"
       />

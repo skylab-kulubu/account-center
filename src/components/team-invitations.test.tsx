@@ -108,7 +108,7 @@ describe("Ekip davetleri", () => {
   it("without one says why an invitation may be missing and links the addresses", () => {
     show([]);
     expect(screen.getByText("Bekleyen davetin yok")).toBeInTheDocument();
-    expect(screen.getByText("Davet başka bir adresine geldiyse onu birincil adresin yap.")).toBeInTheDocument();
+    expect(screen.getByText("Davet başka bir adresine geldiyse onu kişisel e-postan olarak ekle.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "E-posta adreslerin" })).toHaveAttribute("href", "/email");
   });
 });
@@ -165,11 +165,20 @@ describe("the mail's decline page", () => {
     expect(window.location.href).not.toContain(key);
   });
 
-  it("keeps the key and the button after a failure", async () => {
-    fetch.mockResolvedValueOnce(problem(503, "temporarily_unavailable")).mockResolvedValueOnce(done());
+  it("keeps the key and the button after a failure, and says declined on a 204 alone", async () => {
+    fetch
+      .mockResolvedValueOnce(problem(503, "temporarily_unavailable"))
+      .mockResolvedValueOnce(problem(429, "too_many_requests"))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(done());
     open(`#t=${key}`);
     fireEvent.click(screen.getByRole("button", { name: "Daveti reddet" }));
     expect(await screen.findByText("Davet reddedilemedi. Biraz sonra yeniden dene.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Daveti reddet" }));
+    expect(await screen.findByText("Çok fazla deneme oldu. Bir dakika sonra yeniden dene.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Daveti reddet" }));
+    expect(await screen.findByText("Davet reddedilemedi. Biraz sonra yeniden dene.")).toBeInTheDocument();
+    expect(screen.queryByText("Davet reddedildi")).toBeNull();
     expect(window.location.hash).toBe(`#t=${key}`);
     fireEvent.click(screen.getByRole("button", { name: "Daveti reddet" }));
     expect(await screen.findByRole("heading", { name: "Davet reddedildi" })).toBeInTheDocument();
