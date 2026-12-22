@@ -51,6 +51,14 @@
             "origin": "default",
             "effective": true
           }
+        },
+        "calisma": {
+          "email": {
+            "explicit": null,
+            "enabled": true,
+            "origin": "default",
+            "effective": true
+          }
         }
       },
       "children": [

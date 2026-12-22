@@ -28,7 +28,9 @@ import { join } from "node:path";
  * follow core's rules (`internal/commpref`) on a fixed team tree the
  * person is in through WEBLAB/FRONT: explicit choices per subject, the most
  * specific choice up the tree wins, own teams and the teams below them are
- * on by default, a hidden team is off and shown masked. The tree and the
+ * on by default, a hidden team is off and shown masked. The Team work switch
+ * (`calisma`) is on the person's own top teams alone, on until turned off,
+ * and the master switch leaves it as it is. The tree and the
  * first screen match `tests/fixtures/core-communication-preferences.json`.
  * `PUT /__e2e/communication-preferences/{sub}` sets `off` (core without its
  * key: every call `503 communication_preferences_unavailable`);
@@ -225,7 +227,7 @@ const initialPreferenceChoices = [
   ["team:0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d04:haber", true],
   ["team:0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d06:duyuru", true],
 ];
-const PREFERENCE_CATEGORY = /^(?:all|club:(?:duyuru|haber)|team:([A-Za-z0-9][A-Za-z0-9._-]{0,63}):(?:duyuru|haber))$/;
+const PREFERENCE_CATEGORY = /^(?:all|club:(?:duyuru|haber)|team:([A-Za-z0-9][A-Za-z0-9._-]{0,63}):(?:duyuru|haber|calisma))$/;
 
 function preferenceChain(id) {
   const chain = [];
@@ -247,6 +249,11 @@ function preferenceSeen(id) {
     preferenceTeamById.get(id).listed !== false;
 }
 
+/** Whether the person has the Team work switch of a team: one of their own top teams. */
+function preferenceTeamWork(id) {
+  return preferenceMember(id) && !preferenceTeamById.get(id).parent;
+}
+
 function preferenceScreen(choices) {
   const master = choices.has("all") ? choices.get("all") : true;
   const cell = (category, enabled, origin, from) => {
@@ -266,13 +273,22 @@ function preferenceScreen(choices) {
     const nearest = chain.findIndex((teamId) => preferenceMember(teamId));
     return nearest === -1 ? cell(category, false, "default") : cell(category, true, "default", nearest === 0 ? undefined : chain[nearest]);
   };
+  const workCell = (id) => {
+    const category = `team:${id}:calisma`;
+    const enabled = choices.get(category) ?? true;
+    return { email: { explicit: choices.get(category) ?? null, enabled, origin: choices.has(category) ? "explicit" : "default", effective: enabled } };
+  };
   const shown = new Set();
   const row = (id) => {
     const team = preferenceTeamById.get(id);
     shown.add(id);
     return {
       groupId: id, code: team.code, displayName: team.displayName, path: team.path, member: preferenceMember(id),
-      kinds: { duyuru: teamCell(id, "duyuru"), haber: teamCell(id, "haber") },
+      kinds: {
+        duyuru: teamCell(id, "duyuru"),
+        haber: teamCell(id, "haber"),
+        ...(preferenceTeamWork(id) ? { calisma: workCell(id) } : {}),
+      },
       children: preferenceTeams.filter((child) => child.parent === id && preferenceSeen(child.id)).map((child) => row(child.id)),
     };
   };
@@ -567,6 +583,9 @@ export function startMockCore({
       }
       seen.add(item.category);
       if (match[1] && item.enabled !== null && (!preferenceTeamById.has(match[1]) || !preferenceSeen(match[1]))) {
+        return preferenceProblem(response, 400, "communication_preference_team_unknown");
+      }
+      if (item.category.endsWith(":calisma") && item.enabled !== null && !preferenceTeamWork(match[1])) {
         return preferenceProblem(response, 400, "communication_preference_team_unknown");
       }
     }

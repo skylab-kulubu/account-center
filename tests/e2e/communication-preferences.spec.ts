@@ -9,6 +9,7 @@ const sessionCookieName = "__Host-sky-account";
 
 /** The mock core's team tree (`scripts/e2e-mock-core.mjs`, `tests/fixtures/core-communication-preferences.json`). */
 const teams = {
+  weblab: "0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d01",
   back: "0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d03",
   airlab: "0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d04",
   robolab: "0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d07",
@@ -114,13 +115,25 @@ test("the preferences screen writes each switch to core under its own category",
     await test.step("the master switch closes everything and gives every choice back", async () => {
       const master = page.getByRole("switch", { name: "Duyuru ve haber e-postaları" });
       await savePreference(page, () => master.click());
-      await expect(page.getByText(/Tümü kapalı/)).toBeVisible();
+      await expect(page.getByText(/Duyurular ve haberler kapalı/)).toBeVisible();
       await expect(page.getByRole("status").filter({ hasText: "Duyuru ve haber e-postaları kapatıldı." })).toBeVisible();
       await savePreference(page, () => master.click());
-      await expect(page.getByText(/Tümü kapalı/)).toHaveCount(0);
+      await expect(page.getByText(/Duyurular ve haberler kapalı/)).toHaveCount(0);
       await page.reload();
       await expect(page.getByRole("switch", { name: "BACK · Duyurular" })).not.toBeChecked();
       await expect(page.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();
+    });
+
+    await test.step("a team's work e-mail, which the master switch leaves alone", async () => {
+      const work = page.getByRole("switch", { name: "WEBLAB · Ekip çalışması" });
+      await expect(work).toBeChecked();
+      await savePreference(page, () => work.click());
+      await expect(page.getByText("WEBLAB · Ekip çalışması kapatıldı.")).toBeVisible();
+      const state = await preferenceState(inspector, fixture.subject);
+      expect(state.puts.at(-1)).toEqual({ items: [{ category: `team:${teams.weblab}:calisma`, channel: "email", enabled: false }] });
+      await page.reload();
+      await expect(work).not.toBeChecked();
+      await expect(page.getByRole("switch", { name: "WEBLAB · Duyurular" })).toBeChecked();
     });
 
     await test.step("unfollow a team and follow another", async () => {

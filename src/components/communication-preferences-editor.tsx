@@ -12,6 +12,7 @@ import {
   NEWS_KINDS,
   parseCommunicationPreferencesView,
   preferencesLoginHref,
+  TEAM_WORK_KIND,
   teamCategory,
 } from "@/lib/communication-preferences";
 import type {
@@ -32,6 +33,7 @@ type Feedback =
 const ROUTE = "/api/account/communication-preferences";
 
 const kindLabels: Readonly<Record<NewsKind, string>> = { duyuru: "Duyurular", haber: "Haberler" };
+const TEAM_WORK_LABEL = "Ekip çalışması";
 
 const networkProblem: SafeProblem = {
   title: "Bağlantı kurulamadı",
@@ -77,6 +79,14 @@ function flatten(rows: readonly PreferenceTeamRow[]): FlatRow[] {
   return out;
 }
 
+/** The teams core gives a work switch for. */
+function teamWorkRows(view: CommunicationPreferencesView) {
+  return flatten(view.teams).flatMap(({ row }) => {
+    const cell = row.kinds[TEAM_WORK_KIND];
+    return cell ? [{ row, cell }] : [];
+  });
+}
+
 function teamNames(view: CommunicationPreferencesView) {
   const names = new Map<string, string>();
   for (const { row } of flatten([...view.teams, ...view.following])) {
@@ -103,18 +113,27 @@ function rowLabel(row: PreferenceTeamRow) {
   return row.hidden ? row.displayName : row.code || row.displayName;
 }
 
-/** The row the mail's link names: `master`, `club` or a Group id. */
+function isTeamWork(category: string) {
+  return category.endsWith(`:${TEAM_WORK_KIND}`);
+}
+
+/** The row the mail's link names: `master`, `club`, a Group id or, for a team's work, its category. */
 function focusKey(category: string | null) {
   if (!category) return null;
   if (category === MASTER_CATEGORY) return "master";
+  if (isTeamWork(category)) return category;
   if (category.startsWith("club:")) return "club";
   return categoryGroupId(category);
 }
 
 function focusLabel(category: string, view: CommunicationPreferencesView, names: Map<string, string>) {
   if (category === MASTER_CATEGORY) return "Duyuru ve haber e-postaları";
-  const kind = category.endsWith(":haber") ? "haber" : "duyuru";
   const groupId = categoryGroupId(category);
+  if (isTeamWork(category)) {
+    const team = teamWorkRows(view).find(({ row }) => row.groupId === groupId);
+    return team ? `${rowLabel(team.row)} · ${TEAM_WORK_LABEL}` : null;
+  }
+  const kind = category.endsWith(":haber") ? "haber" : "duyuru";
   const source = groupId === null ? "Kulüp geneli" : names.get(groupId);
   if (groupId !== null && !source) {
     const hidden = flatten(view.following).some(({ row }) => row.groupId === groupId && row.hidden);
@@ -243,7 +262,7 @@ function TeamRows({ rows, followed, focusKey: key, focusRef, names, disabled, on
         hidden={row.hidden}
         hint={row.hidden
           ? "Artık görünmüyor; yalnız kaldırılabilir."
-          : row.code && row.code !== row.displayName ? row.displayName : undefined}
+          : rowHint(row)}
         key={row.groupId}
         kinds={row.kinds}
         label={label}
@@ -253,6 +272,11 @@ function TeamRows({ rows, followed, focusKey: key, focusRef, names, disabled, on
       />
     );
   });
+}
+
+/** The full name under a team's code, when it says more. */
+function rowHint(row: PreferenceTeamRow) {
+  return row.code && row.code !== row.displayName ? row.displayName : undefined;
 }
 
 /** Kaynak, Duyurular, Haberler and the row's action. */
@@ -278,7 +302,9 @@ function EmptyRow({ children }: { children: React.ReactNode }) {
  * The "İletişim tercihleri" editor (bilet 09, core
  * `docs/communication-preferences.md`): the master switch, the club-wide
  * row, the person's teams as a tree and the teams they follow, each with a
- * Duyurular and a Haberler switch on the e-mail channel. Every change is
+ * Duyurular and a Haberler switch on the e-mail channel, and the work
+ * e-mails of the person's own teams, which stand apart because the master
+ * switch leaves them alone. Every change is
  * written at once and the screen core answers replaces the local one, so
  * inherited values ("üst ekipten") and the master switch's dimming always
  * show what core will send.
@@ -299,16 +325,18 @@ export function CommunicationPreferencesEditor({
   const feedbackRef = useRef<HTMLDivElement>(null);
   const focusedRow = useRef<HTMLTableRowElement>(null);
   const focusedMaster = useRef<HTMLDivElement>(null);
+  const focusedWork = useRef<HTMLLIElement>(null);
   const moveFocusToFeedback = useRef(false);
 
   const names = useMemo(() => teamNames(view), [view]);
   const key = focusKey(focusCategory);
   const focusText = focusCategory ? focusLabel(focusCategory, view, names) : null;
   const masterOn = view.master.enabled;
+  const teamWork = teamWorkRows(view);
 
   useEffect(() => {
     if (!key) return;
-    const target = key === "master" ? focusedMaster.current : focusedRow.current;
+    const target = key === "master" ? focusedMaster.current : focusedRow.current ?? focusedWork.current;
     target?.scrollIntoView({ block: "center" });
   }, [key]);
 
@@ -432,7 +460,7 @@ export function CommunicationPreferencesEditor({
       <SettingsGroup bare>
         {!masterOn ? (
           <Notice className="mb-3" icon={BellOff} tone="warning">
-            Tümü kapalı; seçimlerin korunur.
+            Duyurular ve haberler kapalı; seçimlerin korunur.
           </Notice>
         ) : null}
         <div className="overflow-hidden rounded-xl border border-border bg-popover" data-dimmed={!masterOn || undefined}>
@@ -497,6 +525,28 @@ export function CommunicationPreferencesEditor({
           </table>
         </div>
       </SettingsGroup>
+
+      {teamWork.length ? (
+        <SettingsGroup footer="Görev e-postaları" title={TEAM_WORK_LABEL}>
+          {teamWork.map(({ row, cell }) => {
+            const category = teamCategory(row.groupId, TEAM_WORK_KIND);
+            const label = `${rowLabel(row)} · ${TEAM_WORK_LABEL}`;
+            return (
+              <li key={row.groupId} ref={key === category ? focusedWork : undefined}>
+                <SettingsToggle
+                  aria-label={label}
+                  checked={cell.enabled}
+                  className={cn("rounded-none border-0", key === category && "bg-primary/10")}
+                  description={rowHint(row)}
+                  disabled={busy}
+                  onCheckedChange={(checked) => toggle(category, label, checked)}
+                  title={rowLabel(row)}
+                />
+              </li>
+            );
+          })}
+        </SettingsGroup>
+      ) : null}
 
       <SettingsGroup
         bare
