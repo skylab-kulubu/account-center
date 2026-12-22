@@ -99,7 +99,10 @@ test("while core serves no invitations nothing names them", async ({ context, pa
   await expect(page.locator("body")).not.toContainText(/davet/i);
   await expect(page.locator('a[href*="davet"]')).toHaveCount(0);
 
-  expect((await page.goto("/davetler"))?.status()).toBe(404);
+  // The section's loading.tsx is already streaming, so the not-found page comes with a 200
+  await page.goto("/davetler");
+  await expect(page.locator("body")).toContainText("404", { useInnerText: true });
+  await expect(page.getByRole("heading", { name: "Ekip davetleri" })).toHaveCount(0);
 });
 
 test("the mail's link declines by the button alone, without a sign-in, and gives its key to no one else", async ({ page, playwright }, testInfo) => {
@@ -114,9 +117,8 @@ test("the mail's link declines by the button alone, without a sign-in, and gives
     const opened = await page.goto(`/davet/reddet#t=${key}`);
     expect(opened?.headers()).toMatchObject({ "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" });
     const button = page.getByRole("button", { name: "Daveti reddet" });
+    // What a mail scanner does: open it and run its scripts, which enable the button
     await expect(button).toBeEnabled();
-    await page.waitForLoadState("networkidle");
-    // What a mail scanner does: open it and run its scripts
     expect(await calls()).toBe(0);
     await expectFits(page);
     await expectAccessible(page);

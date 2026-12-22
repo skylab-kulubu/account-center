@@ -55,7 +55,7 @@ export type AnonymousAuthRateLimitScope =
 const policies: Record<AnonymousAuthRateLimitScope, { limit: number; windowSeconds: number }> = {
   login: { limit: 120, windowSeconds: 60 },
   callback: { limit: 120, windowSeconds: 60 },
-  // The mail's decline link, by client address like the two above; core allows one address the same.
+  // The mail's decline link, by client address like the two above. This is the only per-visitor limit: core sees one address, ours.
   invitation_decline: { limit: 10, windowSeconds: 60 },
   sudo: { limit: 10, windowSeconds: 15 * 60 },
   sudo_passkey: { limit: 10, windowSeconds: 15 * 60 },
