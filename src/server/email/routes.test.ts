@@ -402,6 +402,7 @@ describe("e-mail BFF routes", () => {
       expect(response.status).toBe(428);
       await expect(response.json()).resolves.toEqual({
         error: "sudo_required",
+        code: "sudo_required",
         reason: "missing",
         methods: ["password", "passkey", "totp"],
         fallback: null,
@@ -457,6 +458,7 @@ describe("e-mail BFF routes", () => {
         expect(response.status).toBe(400);
         await expect(response.json()).resolves.toEqual({
           error: "invalid_address",
+          code: "invalid_address",
           detail: "Geçerli bir e-posta adresi gir.",
           field: "address",
         });
@@ -471,6 +473,7 @@ describe("e-mail BFF routes", () => {
       expect(school.status).toBe(400);
       await expect(school.json()).resolves.toEqual({
         error: "email_school_domain",
+        code: "email_school_domain",
         detail: "Okul adresi kişisel e-posta olamaz.",
         field: "address",
       });
@@ -487,6 +490,7 @@ describe("e-mail BFF routes", () => {
       expect(club.status).toBe(400);
       await expect(club.json()).resolves.toEqual({
         error: "email_club_domain",
+        code: "email_club_domain",
         detail: "Kulüp adresi kişisel e-posta olamaz.",
         field: "address",
       });
@@ -503,6 +507,7 @@ describe("e-mail BFF routes", () => {
       expect(taken.status).toBe(409);
       await expect(taken.json()).resolves.toEqual({
         error: "email_taken",
+        code: "email_taken",
         detail: "Bu e-posta adresi başka bir hesapta kayıtlı. Başka bir adres dene.",
         field: "address",
       });
@@ -513,6 +518,7 @@ describe("e-mail BFF routes", () => {
       expect(refused.status).toBe(400);
       await expect(refused.json()).resolves.toEqual({
         error: "invalid_address",
+        code: "invalid_address",
         detail: "Bu adres kullanılamıyor; geçersiz ya da zaten kayıtlı.",
         field: "address",
       });
@@ -523,6 +529,7 @@ describe("e-mail BFF routes", () => {
       expect(unsent.headers.get("retry-after")).toBe("60");
       await expect(unsent.json()).resolves.toEqual({
         error: "email_not_sent",
+        code: "email_not_sent",
         detail: "Doğrulama e-postası gönderilemedi. Lütfen daha sonra tekrar dene.",
       });
       expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({ reason: "email_not_sent" }));
@@ -535,6 +542,7 @@ describe("e-mail BFF routes", () => {
       expect(limited.headers.get("retry-after")).toBe("540");
       await expect(limited.json()).resolves.toEqual({
         error: "code_limit",
+        code: "code_limit",
         detail: "Saatte en fazla üç kod gönderilir.",
         retryAfter: 540,
       });
@@ -620,6 +628,7 @@ describe("e-mail BFF routes", () => {
         expect(response.status).toBe(400);
         await expect(response.json()).resolves.toEqual({
           error: "invalid_request",
+          code: "request_malformed",
           detail: "Kod 6 haneli olmalı.",
           field: "code",
         });
@@ -641,6 +650,7 @@ describe("e-mail BFF routes", () => {
       expect(wrong.status).toBe(400);
       await expect(wrong.json()).resolves.toEqual({
         error: "invalid_code",
+        code: "invalid_code",
         detail: "Doğrulama kodu yanlış. 4 deneme hakkın kaldı.",
         attemptsLeft: 4,
       });
@@ -662,6 +672,7 @@ describe("e-mail BFF routes", () => {
       expect(missing.status).toBe(404);
       await expect(missing.json()).resolves.toEqual({
         error: "no_pending_change",
+        code: "no_pending_change",
         detail: "Bekleyen bir doğrulama kodu yok: süresi dolmuş ya da zaten kullanılmış olabilir. Yeni bir kod iste.",
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "no_pending_change" }));
@@ -671,6 +682,7 @@ describe("e-mail BFF routes", () => {
       expect(club.status).toBe(400);
       await expect(club.json()).resolves.toEqual({
         error: "email_club_domain",
+        code: "email_club_domain",
         detail: "Kulüp adresi kişisel e-posta olamaz.",
         field: "address",
       });
@@ -723,6 +735,7 @@ describe("e-mail BFF routes", () => {
       expect(school.status).toBe(409);
       await expect(school.json()).resolves.toEqual({
         error: "email_not_verified",
+        code: "email_not_verified",
         detail: "Bu adres henüz kanıtlanmadı. Kişisel adres için adrese gönderilen kodu gir; okul adresi için YTÜ hesabını bağla.",
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "email_not_verified", addressAction: "primary" }));
@@ -738,6 +751,7 @@ describe("e-mail BFF routes", () => {
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toEqual({
         error: "email_club_domain",
+        code: "email_club_domain",
         detail: "Kulüp adresleri birincil e-posta olamaz.",
         field: "which",
       });
@@ -764,6 +778,7 @@ describe("e-mail BFF routes", () => {
       expect(kept.status).toBe(409);
       await expect(kept.json()).resolves.toEqual({
         error: "no_fallback_email",
+        code: "no_fallback_email",
         detail: "Kişisel e-posta şu anda birincil adresin ve yerine geçebilecek, YTÜ hesabıyla kanıtlanmış bir okul e-postan yok; kaldırılırsa giriş yapabileceğin bir adres kalmaz. Önce YTÜ hesabını bağla ya da başka bir kişisel adres ekle.",
       });
       expect(logAuthEvent).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "no_fallback_email", addressAction: "remove" }));

@@ -18,7 +18,7 @@ const baseUrl = "https://127.0.0.1:3100";
 const sessionCookieName = "__Host-sky-account";
 
 /** What the identity fixture's credentials allow, in the dialog's tab order. */
-const challenge = { error: "sudo_required", reason: "missing", methods: ["password", "passkey", "totp"], fallback: null };
+const challenge = { error: "sudo_required", code: "sudo_required", reason: "missing", methods: ["password", "passkey", "totp"], fallback: null };
 
 const sudoRoutes: Array<{ method: "POST" | "DELETE"; path: string; data?: Record<string, unknown> }> = [
   { method: "POST", path: "/api/account/identity/username", data: { username: "ada.yeni" } },

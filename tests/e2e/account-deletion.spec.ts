@@ -39,7 +39,7 @@ test("keeps every deletion endpoint inert while account erasure is off", async (
         maxRedirects: 0,
       });
       expect(response.status(), path).toBe(503);
-      expect(await response.json(), path).toEqual({ error: "unavailable" });
+      expect(await response.json(), path).toEqual({ error: "unavailable", code: "unavailable" });
     }
 
     // The Keycloak re-authentication hop is retired: Sudo mode is the only proof.

@@ -280,7 +280,7 @@ test("without a proof both deletion steps answer the server's own 428 and nothin
     extraHTTPHeaders: { cookie: `${sessionCookieName}=${fixture.handle}`, origin: baseUrl, "sec-fetch-site": "same-origin" },
   });
   const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
-  const challenge = { error: "sudo_required", reason: "missing", methods: ["password", "passkey", "totp"], fallback: null };
+  const challenge = { error: "sudo_required", code: "sudo_required", reason: "missing", methods: ["password", "passkey", "totp"], fallback: null };
 
   try {
     // The page first: the shared services are then built by another bundle than the routes' (A9).

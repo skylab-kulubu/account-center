@@ -281,6 +281,7 @@ describe("identity BFF routes", () => {
       expect(response.status).toBe(403);
       await expect(response.json()).resolves.toEqual({
         error: "name_locked",
+        code: "name_locked",
         detail: "Doğrulanmış YTÜ hesabının adı YTÜ kaydından gelir ve değiştirilemez.",
       });
       expect(routeMocks.patchMe).not.toHaveBeenCalled();
@@ -376,6 +377,7 @@ describe("identity BFF routes", () => {
       expect(response.headers.get("cache-control")).toBe("no-store");
       await expect(response.json()).resolves.toEqual({
         error: "sudo_required",
+        code: "sudo_required",
         reason: "missing",
         methods: ["password", "passkey", "totp"],
         fallback: null,
@@ -397,6 +399,7 @@ describe("identity BFF routes", () => {
       expect(response.status).toBe(428);
       await expect(response.json()).resolves.toEqual({
         error: "sudo_required",
+        code: "sudo_required",
         reason: "spi_token_required",
         methods: [],
         fallback: "microsoft",
@@ -410,6 +413,7 @@ describe("identity BFF routes", () => {
       expect(response.status).toBe(428);
       await expect(response.json()).resolves.toEqual({
         error: "sudo_required",
+        code: "sudo_required",
         reason: "expired",
         methods: ["password", "passkey", "totp"],
         fallback: null,
@@ -439,6 +443,7 @@ describe("identity BFF routes", () => {
       expect(taken.status).toBe(409);
       await expect(taken.json()).resolves.toEqual({
         error: "username_taken",
+        code: "username_taken",
         detail: "Bu kullanıcı adı kullanılıyor.",
         field: "username",
       });
@@ -450,6 +455,7 @@ describe("identity BFF routes", () => {
       expect(cooldown.headers.get("retry-after")).toBe("604800");
       await expect(cooldown.json()).resolves.toEqual({
         error: "username_cooldown",
+        code: "username_cooldown",
         detail: "Kullanıcı adını 14 günde bir değiştirebilirsin.",
         retryAfter: 604800,
         availableAt: "2026-09-28T13:10:41.000Z",

@@ -121,6 +121,7 @@ describe("POST /api/account/identity/ytu-link", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "missing",
       methods: ["password", "passkey", "totp"],
       fallback: null,
@@ -142,6 +143,7 @@ describe("POST /api/account/identity/ytu-link", () => {
     expect(response.status).toBe(428);
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "spi_token_required",
       methods: [],
       fallback: null,
