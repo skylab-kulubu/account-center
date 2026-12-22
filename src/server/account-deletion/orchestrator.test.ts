@@ -479,7 +479,7 @@ describe("account deletion orchestration", () => {
       proofReference: fresh.proofReference,
       localReceipt: fresh.localReceipt,
       confirmation: "hesabımı sil",
-    })).rejects.toBeInstanceOf(AccountDeletionProofError);
+    })).rejects.toBeInstanceOf(AccountDeletionConfirmationMismatchError);
     expect(forget).not.toHaveBeenCalled();
 
     const result = await orchestrator.submit({
