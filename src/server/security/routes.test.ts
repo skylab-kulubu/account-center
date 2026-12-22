@@ -357,7 +357,10 @@ describe("security BFF routes", () => {
       for (const [answer, status] of cases) {
         const response = await answer;
         expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toMatchObject({ error: "invalid_request" });
+        await expect(response.json()).resolves.toMatchObject({
+          error: "invalid_request",
+          code: status === 413 ? "request_too_large" : "request_malformed",
+        });
       }
       expect(routeMocks.changePassword).not.toHaveBeenCalled();
     });
@@ -587,7 +590,7 @@ describe("security BFF routes", () => {
       routeMocks.deleteCredential.mockRejectedValue(problem("credential_not_found"));
       const response = await deletion(totpReference);
       expect(response.status).toBe(404);
-      await expect(response.json()).resolves.toEqual({ error: "credential_not_found", detail: "Kimlik bilgisi bulunamadı." });
+      await expect(response.json()).resolves.toEqual({ error: "credential_not_found", detail: "Kimlik bilgisi bulunamadı.", code: "credential_not_found" });
     });
   });
 

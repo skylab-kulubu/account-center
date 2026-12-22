@@ -327,7 +327,7 @@ function NameForm({ payload, onDone, onCancel, onLocked, onCsrfRenewed, onAuthen
       }
       const outcome: MutationOutcome = { kind: "error", response, status: response.status, body: answer };
       const next = feedbackFor(outcome, (code, detail) => {
-        if (code === "invalid_name" || code === "invalid_request") return { tone: "danger", detail };
+        if (code === "invalid_name") return { tone: "danger", detail };
         return null;
       }, onAuthenticationRequired);
       if (next === "reload-csrf") {
@@ -501,10 +501,7 @@ function UsernameForm({
           return;
         }
       }
-      const next = feedbackFor(outcome, (code, detail) => {
-        if (code === "invalid_request") return { tone: "danger", detail };
-        return null;
-      }, onAuthenticationRequired);
+      const next = feedbackFor(outcome, () => null, onAuthenticationRequired);
       if (next === "reload-csrf") {
         setFeedback({ tone: "warning", detail: sharedCopy.csrfRenewed });
         await onCsrfRenewed();
@@ -652,10 +649,7 @@ function YtuLinkDialog({
         onAlreadyLinked();
         return;
       }
-      const next = feedbackFor(outcome, (code, detail) => {
-        if (code === "invalid_request") return { tone: "danger", detail };
-        return null;
-      }, onAuthenticationRequired);
+      const next = feedbackFor(outcome, () => null, onAuthenticationRequired);
       if (next === "reload-csrf") {
         setFeedback({ tone: "warning", detail: sharedCopy.csrfRenewed });
         await onCsrfRenewed();

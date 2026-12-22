@@ -1,11 +1,11 @@
 import "server-only";
 
-import { NextResponse } from "next/server";
-import { noStore } from "@/server/auth/http";
+import type { NextResponse } from "next/server";
 import { resolveSudoMethods } from "@/server/auth/sudo-methods";
 import type { SudoMethodAvailability, SudoMethodsSource } from "@/server/auth/sudo-methods";
 import { SudoRequiredError } from "@/server/auth/sudo";
 import type { SudoProof, SudoRequirementReason, SudoVault } from "@/server/auth/sudo";
+import { errorResponse } from "@/server/error-response";
 
 /** `428 Precondition Required`: the mutation needs a fresh Sudo mode proof first. */
 export const SUDO_REQUIRED_STATUS = 428;
@@ -55,7 +55,7 @@ export function sudoRequiredResponse(challenge: Omit<SudoChallenge, "error">) {
     methods: [...challenge.methods],
     fallback: challenge.fallback,
   };
-  return noStore(NextResponse.json(body, { status: SUDO_REQUIRED_STATUS }));
+  return errorResponse(body, { status: SUDO_REQUIRED_STATUS });
 }
 
 /**

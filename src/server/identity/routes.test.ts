@@ -312,7 +312,7 @@ describe("identity BFF routes", () => {
       routeMocks.patchName.mockRejectedValue(problem("invalid_name"));
       const response = await name({ firstName: "Ada", lastName: "Byron" });
       expect(response.status).toBe(400);
-      await expect(response.json()).resolves.toEqual({ error: "invalid_name", detail: "Ad boş olamaz.", field: "firstName" });
+      await expect(response.json()).resolves.toEqual({ error: "invalid_name", detail: "Ad boş olamaz.", field: "firstName", code: "invalid_name" });
     });
 
     it("rejects malformed bodies, wrong origins and missing CSRF before contacting the SPI", async () => {
@@ -329,7 +329,10 @@ describe("identity BFF routes", () => {
       for (const [answer, status, error] of cases) {
         const response = await answer;
         expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toMatchObject({ error });
+        await expect(response.json()).resolves.toMatchObject({
+          error,
+          code: error !== "invalid_request" ? error : status === 413 ? "request_too_large" : "request_malformed",
+        });
       }
       expect(routeMocks.patchName).not.toHaveBeenCalled();
     });

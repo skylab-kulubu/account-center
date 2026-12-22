@@ -15,22 +15,8 @@ import {
 } from "@/server/auth/http";
 import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 import { toAccountProblem } from "@/server/keycloak-account/problem";
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
-}
-
-function problemResponse(request: NextRequest, error: unknown) {
-  const problem = toAccountProblem(error, request.method === "GET" ? "Cihazlar yüklenemedi" : "Çıkış yapılamadı");
-  return noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    {
-      status: problem.status,
-      headers: { "content-type": "application/problem+json" },
-    },
-  ));
-}
 
 async function accountProblemResponse(
   request: NextRequest,
@@ -41,7 +27,10 @@ async function accountProblemResponse(
   error: unknown,
 ) {
   const services = getAuthServices();
-  const response = problemResponse(request, error);
+  const response = problemResponse(
+    request,
+    toAccountProblem(error, request.method === "GET" ? "Cihazlar yüklenemedi" : "Çıkış yapılamadı"),
+  );
   if (response.status === 401) {
     try {
       await services.sessions.revokeSession(sessionUse.session.id);

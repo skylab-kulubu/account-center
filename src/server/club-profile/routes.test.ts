@@ -187,6 +187,7 @@ describe("club-profile BFF routes", () => {
       expect(response.headers.get("content-type")).toBe("application/problem+json");
       await expect(response.json()).resolves.toMatchObject({
         type: "https://my.yildizskylab.com/problems/club-profile-disabled",
+        code: "club_profile_disabled",
         title: "Kulüp profili kullanılamıyor",
         instance: "/api/account/club-profile",
       });
@@ -332,6 +333,7 @@ describe("club-profile BFF routes", () => {
         const body = await response.json();
         expect(body).toMatchObject({
           type: "https://my.yildizskylab.com/problems/club-profile-request-too-large",
+          code: "club_profile_request_too_large",
           title: "Kaydedilemedi",
           status: 413,
         });
@@ -457,7 +459,7 @@ describe("club-profile BFF routes", () => {
         { name: "file", value: svg, fileName: "me.png", type: "image/png" },
       ]));
       expect(disguisedSvg.status).toBe(415);
-      await expect(disguisedSvg.json()).resolves.toMatchObject({ title: "Dosya türü desteklenmiyor" });
+      await expect(disguisedSvg.json()).resolves.toMatchObject({ title: "Dosya türü desteklenmiyor", code: "club_profile_picture" });
 
       const empty = await POST(await multipartRequest([
         { name: "file", value: new Uint8Array(0), fileName: "empty.png", type: "image/png" },

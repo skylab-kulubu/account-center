@@ -350,7 +350,7 @@ describe("e-mail BFF routes", () => {
       routeMocks.dismiss.mockRejectedValue(new Error("connection refused"));
       const response = await dismiss({ nudge: "make-personal-primary" });
       expect(response.status).toBe(500);
-      expect(await response.json()).toEqual({ error: "unexpected", detail: "Bir sorun oluştu. Değişiklik yapılmadı." });
+      expect(await response.json()).toEqual({ error: "unexpected", detail: "Bir sorun oluştu. Değişiklik yapılmadı.", code: "unexpected" });
     });
   });
 
@@ -564,7 +564,10 @@ describe("e-mail BFF routes", () => {
       for (const [answer, status, error] of cases) {
         const response = await answer;
         expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toMatchObject({ error });
+        await expect(response.json()).resolves.toMatchObject({
+          error,
+          code: error !== "invalid_request" ? error : status === 413 ? "request_too_large" : "request_malformed",
+        });
       }
       expect(routeMocks.requestEmailChange).not.toHaveBeenCalled();
     });

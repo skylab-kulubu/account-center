@@ -20,13 +20,13 @@ import {
   communicationPreferencesDisabledProblem,
   toCommunicationPreferencesProblem,
 } from "@/server/communication-preferences/problem";
-import type { CommunicationPreferencesProblem } from "@/server/communication-preferences/problem";
 import {
   communicationPreferencesServiceFor,
   CommunicationPreferencesInputError,
 } from "@/server/communication-preferences/service";
 import type { CommunicationPreferencesService } from "@/server/communication-preferences/service";
 import { CoreCommunicationPreferencesError } from "@/server/core/communication-preferences-client";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 
 /**
  * Browser BFF routes for the communication preferences ("İletişim
@@ -43,19 +43,6 @@ const PUT_BODY_MAX_BYTES = 32 * 1_024;
 
 type Services = ReturnType<typeof getAuthServices>;
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };
-
-function problemResponse(request: NextRequest, problem: CommunicationPreferencesProblem) {
-  const response = noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    { status: problem.status, headers: { "content-type": "application/problem+json" } },
-  ));
-  if (problem.retryAfterSeconds !== undefined) response.headers.set("Retry-After", String(problem.retryAfterSeconds));
-  return response;
-}
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
-}
 
 function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
   if (sessionUse.rotatedHandle) {

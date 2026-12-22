@@ -7,6 +7,7 @@ import {
   setAccountDeletionReceiptCookie,
 } from "@/server/auth/http";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse, forbiddenResponse } from "@/server/error-response";
 import { accountDeletionErrorKind } from "@/server/account-deletion/orchestrator";
 
 export const dynamic = "force-dynamic";
@@ -14,20 +15,17 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const services = getAuthServices();
   if (!sessionMutationHasExactOrigin(request, services.config)) {
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   if (!services.accountDeletion) {
-    return noStore(NextResponse.json({ error: "unavailable" }, {
-      status: 503,
-      headers: { "Retry-After": "60" },
-    }));
+    return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "60" } });
   }
   const receipt = request.cookies.get(ACCOUNT_DELETION_RECEIPT_COOKIE)?.value ?? "";
   if (!services.accountDeletion.verifyReceiptCsrf(
     receipt,
     request.headers.get("x-csrf-token") ?? undefined,
   )) {
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   try {
     const result = await services.accountDeletion.retry(receipt);
@@ -45,11 +43,8 @@ export async function POST(request: NextRequest) {
     return noStore(response);
   } catch (error) {
     if (accountDeletionErrorKind(error) === "proof") {
-      return noStore(NextResponse.json({ error: "invalid_request" }, { status: 400 }));
+      return errorResponse({ error: "invalid_request" }, { status: 400 });
     }
-    return noStore(NextResponse.json({ error: "unavailable" }, {
-      status: 503,
-      headers: { "Retry-After": "3" },
-    }));
+    return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
   }
 }

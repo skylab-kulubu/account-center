@@ -59,9 +59,10 @@ export function detailOf(body: unknown, fallback: string) {
     : fallback;
 }
 
-/** The stable `error` key of a BFF problem body, or an empty string. */
+/** The stable `code` of a BFF problem body, or an empty string; `error` is the older name of the same key. */
 export function errorOf(body: unknown) {
-  return isObject(body) && typeof body.error === "string" && body.error.length <= 64 ? body.error : "";
+  const code = isObject(body) ? body.code ?? body.error : undefined;
+  return typeof code === "string" && code.length <= 64 ? code : "";
 }
 
 /** Seconds to wait before the next attempt (body first, `Retry-After` second), bounded to a day. */

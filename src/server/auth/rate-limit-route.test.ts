@@ -121,7 +121,7 @@ describe("anonymous login rate limiting through the route", () => {
 
     const script = await login(visitor, "application/json");
     expect(script.status).toBe(429);
-    expect(await script.json()).toEqual({ error: "too_many_requests" });
+    expect(await script.json()).toEqual({ error: "too_many_requests", code: "too_many_requests" });
   });
 
   it("shares one global budget across every visitor when no client address is readable", async () => {

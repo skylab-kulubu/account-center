@@ -156,7 +156,7 @@ describe("POST /api/account/identity/ytu-link", () => {
     routeMocks.identity.mockResolvedValue(identityFixture);
     const response = await startYtuLink(fetchRequest());
     expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual({ error: "already_linked", detail: "YTÜ hesabın zaten bağlı." });
+    await expect(response.json()).resolves.toEqual({ error: "already_linked", detail: "YTÜ hesabın zaten bağlı.", code: "already_linked" });
     expect(response.cookies.get(OIDC_TRANSACTION_COOKIE)).toBeUndefined();
     expect(routeMocks.beginYtuLink).not.toHaveBeenCalled();
     expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({ event: "ytu_link_started", reason: "already_linked" }));
@@ -204,7 +204,10 @@ describe("POST /api/account/identity/ytu-link", () => {
     for (const request of cases) {
       const response = await startYtuLink(request);
       expect([400, 413]).toContain(response.status);
-      await expect(response.json()).resolves.toMatchObject({ error: "invalid_request" });
+      await expect(response.json()).resolves.toMatchObject({
+        error: "invalid_request",
+        code: response.status === 413 ? "request_too_large" : "request_malformed",
+      });
     }
     expect(routeMocks.authenticateMutation).not.toHaveBeenCalled();
 

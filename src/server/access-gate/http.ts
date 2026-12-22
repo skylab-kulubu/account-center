@@ -1,24 +1,19 @@
 import "server-only";
 
-import { NextResponse } from "next/server";
-import { clearSessionCookie, noStore } from "@/server/auth/http";
+import { clearSessionCookie } from "@/server/auth/http";
+import { errorResponse } from "@/server/error-response";
 
 export const ACCOUNT_ACCESS_RETRY_AFTER_SECONDS = 3;
 
 export function accountAccessUnavailableResponse() {
-  const response = NextResponse.json(
+  return errorResponse(
     { error: "temporarily_unavailable" },
-    { status: 503 },
+    { status: 503, headers: { "Retry-After": String(ACCOUNT_ACCESS_RETRY_AFTER_SECONDS) } },
   );
-  response.headers.set("Retry-After", String(ACCOUNT_ACCESS_RETRY_AFTER_SECONDS));
-  return noStore(response);
 }
 
 export function authenticationRequiredResponse(clearCookie = false) {
-  const response = NextResponse.json(
-    { error: "authentication_required" },
-    { status: 401 },
-  );
+  const response = errorResponse({ error: "authentication_required" }, { status: 401 });
   if (clearCookie) clearSessionCookie(response);
-  return noStore(response);
+  return response;
 }
