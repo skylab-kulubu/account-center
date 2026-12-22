@@ -18,6 +18,7 @@ import { getAuthServices } from "@/server/auth/services";
 import { isAppPreferenceApp } from "@/lib/app-preferences";
 import { appPreferencesServiceFor } from "@/server/app-preferences/service";
 import { CoreAppPreferencesError } from "@/server/core/app-preferences-client";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 import type { AccountProblem } from "@/server/keycloak-account/problem";
 import { toAccountProblem } from "@/server/keycloak-account/problem";
 
@@ -89,17 +90,6 @@ export function toAppPreferencesProblem(error: unknown, failedTitle = "Uygulama 
 }
 
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };
-
-function problemResponse(request: NextRequest, problem: AccountProblem) {
-  return noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    { status: problem.status, headers: { "content-type": "application/problem+json" } },
-  ));
-}
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
-}
 
 function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
   if (sessionUse.rotatedHandle) setSessionCookie(response, sessionUse.rotatedHandle, sessionUse.session.absoluteExpiresAt);

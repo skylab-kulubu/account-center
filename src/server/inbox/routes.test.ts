@@ -106,7 +106,9 @@ describe("inbox BFF routes", () => {
   });
 
   it("refuses a cursor it does not take without calling SkyNotify", async () => {
-    expect((await LIST(get("/api/account/inbox?cursor=a%20b"))).status).toBe(400);
+    const response = await LIST(get("/api/account/inbox?cursor=a%20b"));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: "inbox_invalid" });
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
@@ -130,7 +132,9 @@ describe("inbox BFF routes", () => {
   it("refuses another origin, a wrong CSRF proof and an unknown action before SkyNotify", async () => {
     expect((await READ_ALL(post("/api/account/inbox/read-all", { origin: "https://attacker.invalid" }))).status).toBe(403);
     mocks.authenticateMutation.mockResolvedValueOnce({ status: "forbidden" });
-    expect((await READ_ALL(post("/api/account/inbox/read-all", { csrf: "wrong" }))).status).toBe(403);
+    const forged = await READ_ALL(post("/api/account/inbox/read-all", { csrf: "wrong" }));
+    expect(forged.status).toBe(403);
+    await expect(forged.json()).resolves.toEqual({ error: "forbidden", code: "forbidden" });
     expect((await MARK(post(`/api/account/inbox/items/${ITEM_ID}/delete`), params(ITEM_ID, "delete"))).status).toBe(400);
     expect((await MARK(post("/api/account/inbox/items/x/read"), params("../x", "read"))).status).toBe(400);
     expect(mocks.markAll).not.toHaveBeenCalled();
@@ -165,11 +169,13 @@ describe("inbox BFF routes", () => {
     mocks.list.mockRejectedValue(new SkyNotifyInboxError("unauthorized"));
     const skynotify = await LIST(get("/api/account/inbox"));
     expect(skynotify.status).toBe(401);
+    await expect(skynotify.json()).resolves.toMatchObject({ code: "inbox_reauthentication" });
     expect(mocks.revokeLocalSession).not.toHaveBeenCalled();
 
     mocks.accessToken.mockRejectedValue(new AccountReauthenticationRequiredError());
     const keycloak = await LIST(get("/api/account/inbox"));
     expect(keycloak.status).toBe(401);
+    await expect(keycloak.json()).resolves.toMatchObject({ code: "reauthentication_required" });
     expect(mocks.revokeLocalSession).toHaveBeenCalledWith(activeSession.id);
   });
 

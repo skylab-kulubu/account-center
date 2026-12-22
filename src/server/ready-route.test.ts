@@ -80,7 +80,7 @@ describe("readiness route", () => {
     const response = await GET(probe());
 
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ status: "not_ready", service: "account-center" });
+    expect(await response.json()).toEqual({ status: "not_ready", service: "account-center", code: "not_ready" });
   });
 
   it("reports not ready when PostgreSQL validation fails", async () => {
@@ -178,6 +178,6 @@ describe("readiness route", () => {
     const response = await GET(probe());
 
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ status: "not_ready", service: "account-center" });
+    expect(await response.json()).toEqual({ status: "not_ready", service: "account-center", code: "not_ready" });
   });
 });

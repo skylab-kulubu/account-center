@@ -22,6 +22,7 @@ import { requireAccountSpiSudo, sudoRequiredResponse } from "@/server/auth/sudo-
 import type { SudoSpiProof } from "@/server/auth/sudo-gate";
 import { resolveSudoMethods } from "@/server/auth/sudo-methods";
 import type { BrowserSession } from "@/server/auth/types";
+import { errorResponse, forbiddenResponse } from "@/server/error-response";
 import {
   AccountAccessTokenContractError,
   AccountAccessTokenExpiredError,
@@ -127,11 +128,7 @@ function problemResponse(
   problem: SecurityRouteProblem,
   headers: Record<string, string> = {},
 ) {
-  return noStore(NextResponse.json(problem, { status, headers }));
-}
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+  return errorResponse(problem, { status, headers });
 }
 
 function retryAfterHeaders(seconds: number | null | undefined): Record<string, string> {

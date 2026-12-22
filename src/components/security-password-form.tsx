@@ -7,7 +7,7 @@ import { FeedbackAlert, feedbackFor, sharedCopy, useWaitSeconds } from "@/compon
 import type { Feedback } from "@/components/security-shared";
 import { TaskBody, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
-import { isObject, runWithSudo, securityRequest } from "@/lib/security-client";
+import { errorOf, runWithSudo, securityRequest } from "@/lib/security-client";
 import type { EnsureSudo } from "@/lib/security-client";
 
 const MAX_PASSWORD_LENGTH = 1_024;
@@ -88,7 +88,7 @@ export function PasswordForm({
           setPolicyRejected(true);
           return { tone: "danger", detail };
         }
-        if (error === "password_rejected" || error === "invalid_request") return { tone: "danger", detail };
+        if (error === "password_rejected") return { tone: "danger", detail };
         return null;
       }, onAuthenticationRequired);
       if (next === "reload-csrf") {
@@ -97,7 +97,7 @@ export function PasswordForm({
         return;
       }
       setFeedback(next);
-      if (outcome.kind === "error" && isObject(outcome.body) && outcome.body.error === "password_policy") {
+      if (outcome.kind === "error" && errorOf(outcome.body) === "password_policy") {
         setConfirmation("");
       }
     } catch {

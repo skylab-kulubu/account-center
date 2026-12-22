@@ -98,6 +98,15 @@ Yazma uçları sırayla exact `Origin`, CSRF, erişim kapısı ve oturum doğrul
 
 `/personal-information` kalıcı olarak (308) `/identity`'ye yönlenir (`next.config.ts`; proxy'den önce çalışır). `/login` ve `/account-deletion` oturumsuz erişilebilen tek sayfalardır. `/login` yalnız söyleyecek bir şeyi olduğunda (`error`, `loggedOut=1`, `sessionEnded=1`) sayfa olarak açılır; aksi hâlde proxy aynı izinli `returnTo` ile doğrudan `/api/auth/login`'e yönlendirir (307) ve 30 sn'lik `__Host-sky-account-login-hop` çerezini koyar. Bu çerez yaşarken `/login` yeniden yönlendirmez, sayfayı gösterir; böylece `/login`'e hızla geri dönen bir tur (döngü) tek otomatik denemede durur. İstemci tarafı geçişte (RSC isteği) proxy boş 204 döner ve Next sayfayı belge olarak yeniden yükler (`src/lib/login-redirect.ts`, `src/proxy.ts`). Sayfalar sunucuda yalnız kabuğu üretir; `/identity`, `/email` ve `/security` verisini tarayıcıda ilgili uçlardan okur ve her değişiklikten sonra yeniden okur (liste sunucunun envanteridir, mutation yanıtı değil).
 
+### Hata yanıtları
+
+`/api` altındaki her JSON hata yanıtında `code` vardır; istemci nedeni buna bakarak ayırır, metne bakmaz. Yanıtlar `src/server/error-response.ts` ile kurulur; `code` taşımayan yeni bir hata yanıtı testi düşürür (`error-response.test.ts`). İki biçim vardır:
+
+- `{ error, detail?, …, code }`: `code`, `error` ile aynıdır. `invalid_request` ayrışır: gövde okunamıyor ya da geçersizse `request_malformed` (`400`), sınırı aşıyorsa `request_too_large` (`413`). Silmede doğrulama düştüyse `proof_expired`, onay metni eşleşmediyse `confirmation_mismatch`, istek yeniden denenebilir durumda değilse `deletion_not_retryable`; Keycloak'ın çıkış bildirimi o an denetlenemediyse `unavailable` (`503`).
+- `application/problem+json` (`type`, `title`, `status`, `detail`, `instance`, `code`): `code` verilmemişse `type` adresinin son parçasıdır (`…/problems/inbox-invalid` → `inbox_invalid`).
+
+`POST /api/auth/session/refresh`: başka origin `403 session_origin_forbidden`, geçersiz CSRF kanıtı `403 session_csrf_forbidden`, oturum yok `401 session_missing`, erişim engeli oturumu bitirdi `401 session_refresh_failed` (çerez silinir). `/api` dışındaki `404`'ler ve HTML hata sayfaları kod taşımaz.
+
 ### İç sayfaların düzeni
 
 Sayfalar `skylcn-ui` bileşenlerinden kurulur; Hesap Merkezi'nin kendi kutu, düğme ya da rozet sınıfı yoktur. `src/components/settings.tsx` (grup ve satır) ile `src/components/task-dialog.tsx` (diyalog) `skylcn-ui` parçalarını birleştiren ince sarmalayıcılardır; karşılıkları `skylcn-ui`'ye gelince kalkar.

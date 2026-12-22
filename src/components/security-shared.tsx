@@ -131,7 +131,7 @@ export function loginPath(returnTo: string) {
 /**
  * Maps a mutation outcome that is not a success to feedback, or `null` when
  * the caller handles the case itself (`handled` returns feedback for the
- * route-specific `error` keys). A `401` ends in the login page.
+ * route-specific codes). A `401` ends in the login page.
  */
 export function feedbackFor(
   outcome: Exclude<MutationOutcome, { kind: "ok" }>,

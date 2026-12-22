@@ -46,6 +46,14 @@ describe("backchannel logout route", () => {
     routeMocks.consume.mockRejectedValue(new BackchannelLogoutReplayError());
     const replay = await POST(request("logout_token=signed.jwt.value"));
     expect(replay.status).toBe(400);
+    await expect(replay.json()).resolves.toEqual({ error: "invalid_request", code: "request_malformed" });
+  });
+
+  it("does not blame the request when the token could not be checked", async () => {
+    routeMocks.consume.mockRejectedValue(new Error("database unavailable"));
+    const response = await POST(request("logout_token=signed.jwt.value"));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({ error: "invalid_request", code: "unavailable" });
   });
 
   it("caps a chunked or missing-length request body by streamed bytes", async () => {
@@ -54,6 +62,7 @@ describe("backchannel logout route", () => {
     const response = await POST(oversized);
 
     expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toMatchObject({ code: "request_too_large" });
     expect(routeMocks.consume).not.toHaveBeenCalled();
   });
 });

@@ -116,6 +116,7 @@ describe("promotional consent BFF routes", () => {
   ])("refuses %s without calling core", async (_, body) => {
     const response = await POST(mutation("POST", { body }));
     expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: "promotional_consent_invalid" });
     expect(mocks.grant).not.toHaveBeenCalled();
   });
 

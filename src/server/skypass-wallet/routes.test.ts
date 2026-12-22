@@ -109,6 +109,7 @@ describe("SkyPass Google Wallet BFF routes", () => {
     expect(response.status).toBe(428);
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "missing",
       methods: ["password", "passkey"],
       fallback: null,
@@ -161,6 +162,7 @@ describe("SkyPass Google Wallet BFF routes", () => {
     const response = await POST(request("POST", { csrf: "wrong" }));
 
     expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ code: "forbidden" });
     expect(routeMocks.googleSaveUrl).not.toHaveBeenCalled();
   });
 

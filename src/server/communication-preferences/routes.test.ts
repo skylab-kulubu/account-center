@@ -196,12 +196,14 @@ describe("communication preference BFF routes", () => {
     routeMocks.read.mockRejectedValue(new CoreCommunicationPreferencesError("unauthorized"));
     const core = await GET(request("GET"));
     expect(core.status).toBe(401);
+    await expect(core.json()).resolves.toMatchObject({ code: "communication_preferences_reauthentication" });
     expect(routeMocks.revokeLocalSession).not.toHaveBeenCalled();
     expect(core.headers.get("set-cookie")).toBeNull();
 
     routeMocks.accessToken.mockRejectedValue(new AccountReauthenticationRequiredError());
     const keycloak = await GET(request("GET"));
     expect(keycloak.status).toBe(401);
+    await expect(keycloak.json()).resolves.toMatchObject({ code: "reauthentication_required" });
     expect(routeMocks.revokeLocalSession).toHaveBeenCalledWith(activeSession.id);
     expect(keycloak.headers.get("set-cookie")).toMatch(/__Host-sky-account=;/);
   });

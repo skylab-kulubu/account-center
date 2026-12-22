@@ -117,7 +117,9 @@ describe("local logout route", () => {
     const oversized = await POST(oversizedRequest);
 
     expect(parameterized.status).toBe(400);
+    await expect(parameterized.json()).resolves.toMatchObject({ code: "request_malformed" });
     expect(oversized.status).toBe(413);
+    await expect(oversized.json()).resolves.toMatchObject({ code: "request_too_large" });
     expect(logoutMocks.authenticateMutation).not.toHaveBeenCalled();
   });
 });

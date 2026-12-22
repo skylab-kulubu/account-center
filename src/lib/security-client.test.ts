@@ -117,6 +117,7 @@ describe("security request helpers", () => {
     expect(detailOf({ detail: "x".repeat(513) }, "fallback")).toBe("fallback");
     expect(detailOf(null, "fallback")).toBe("fallback");
     expect(errorOf({ error: "duplicate_label" })).toBe("duplicate_label");
+    expect(errorOf({ error: "invalid_request", code: "request_too_large" })).toBe("request_too_large");
     expect(errorOf({ error: 42 })).toBe("");
     expect(retryAfterOf({ retryAfter: 12.2 }, new Response(null))).toBe(13);
     expect(retryAfterOf({ retryAfter: 10 ** 9 }, new Response(null))).toBe(24 * 60 * 60);

@@ -190,7 +190,7 @@ export function TotpSetupWizard({
           setLabelError(detail);
           return { tone: "danger", detail };
         }
-        if (error === "invalid_code" || error === "invalid_request") return { tone: "danger", detail };
+        if (error === "invalid_code") return { tone: "danger", detail };
         return null;
       }, onAuthenticationRequired);
       if (next === "reload-csrf") {

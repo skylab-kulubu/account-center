@@ -15,6 +15,7 @@ import {
 import { readUrlEncodedBody, RequestBodyError } from "@/server/auth/request-body";
 import { requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse, forbiddenResponse } from "@/server/error-response";
 import { requireAccountSpiSudo, sudoRequiredResponse } from "@/server/auth/sudo-gate";
 import { resolveSudoMethods } from "@/server/auth/sudo-methods";
 import {
@@ -54,10 +55,7 @@ async function sudoRejectedResponse(
   const availability = await resolveSudoMethods(services, session).catch(() => null);
   const response = availability
     ? sudoRequiredResponse({ reason: "expired", ...availability })
-    : noStore(NextResponse.json({ error: "unavailable" }, {
-        status: 503,
-        headers: { "Retry-After": "3" },
-      }));
+    : errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
   clearAccountDeletionProofCookie(response);
   return response;
 }
@@ -67,14 +65,14 @@ export async function POST(request: NextRequest) {
   const requestId = requestCorrelationId(request);
   const htmlNavigation = requestWantsHtmlNavigation(request);
   if (!mutationHasExactOrigin(request, services.config)) {
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   let form: URLSearchParams;
   try {
     form = await readUrlEncodedBody(request, { maxBytes: 1_024, exactContentType: true });
   } catch (error) {
     const status = error instanceof RequestBodyError ? error.status : 400;
-    return noStore(NextResponse.json({ error: "invalid_request" }, { status }));
+    return errorResponse({ error: "invalid_request" }, { status });
   }
   if (!services.accountDeletion) {
     if (htmlNavigation) {
@@ -86,10 +84,7 @@ export async function POST(request: NextRequest) {
       response.headers.set("Retry-After", "60");
       return noStore(response);
     }
-    return noStore(NextResponse.json({ error: "unavailable" }, {
-      status: 503,
-      headers: { "Retry-After": "60" },
-    }));
+    return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "60" } });
   }
   const authorization = await services.sessionAccess.authenticateMutation(
     request.cookies.get(SESSION_COOKIE)?.value,
@@ -97,7 +92,7 @@ export async function POST(request: NextRequest) {
     { allowRotation: false },
   );
   if (authorization.status === "forbidden") {
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   if (authorization.status === "missing") return authenticationRequiredResponse();
   if (authorization.status === "unavailable") {
@@ -128,10 +123,7 @@ export async function POST(request: NextRequest) {
     }
   } catch {
     if (!htmlNavigation) {
-      return noStore(NextResponse.json({ error: "unavailable" }, {
-        status: 503,
-        headers: { "Retry-After": "3" },
-      }));
+      return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
     }
     const response = NextResponse.redirect(
       new URL("/delete-account?deletionError=deletion_unavailable", services.config.appUrl),
@@ -168,10 +160,11 @@ export async function POST(request: NextRequest) {
     if (kind === "sudo_rejected") {
       return sudoRejectedResponse(services, authorization.value.session, htmlNavigation);
     }
-    if (kind === "proof") {
+    if (kind === "proof" || kind === "confirmation_mismatch") {
+      const reason = kind === "proof" ? "proof_expired" : "confirmation_mismatch";
       if (htmlNavigation) {
         const response = NextResponse.redirect(
-          new URL("/delete-account?deletionError=proof_expired", services.config.appUrl),
+          new URL(`/delete-account?deletionError=${reason}`, services.config.appUrl),
           303,
         );
         clearAccountDeletionProofCookie(response);
@@ -179,14 +172,11 @@ export async function POST(request: NextRequest) {
         response.headers.set("Referrer-Policy", "no-referrer");
         return noStore(response);
       }
-      return noStore(NextResponse.json({ error: "invalid_request" }, { status: 400 }));
+      return errorResponse({ error: "invalid_request", code: reason }, { status: 400 });
     }
     if (kind === "unavailable") {
       if (!htmlNavigation) {
-        return noStore(NextResponse.json({ error: "unavailable" }, {
-          status: 503,
-          headers: { "Retry-After": "3" },
-        }));
+        return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
       }
       const response = NextResponse.redirect(
         new URL("/account-deletion?recovery=1", services.config.appUrl),
@@ -205,9 +195,6 @@ export async function POST(request: NextRequest) {
       response.headers.set("Retry-After", "3");
       return noStore(response);
     }
-    return noStore(NextResponse.json({ error: "unavailable" }, {
-      status: 503,
-      headers: { "Retry-After": "3" },
-    }));
+    return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
   }
 }

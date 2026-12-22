@@ -73,7 +73,9 @@ describe("app preferences reset BFF route", () => {
   });
 
   it("refuses an app name outside core's rule before core", async () => {
-    expect((await reset("Forms")).status).toBe(400);
+    const unknown = await reset("Forms");
+    expect(unknown.status).toBe(400);
+    await expect(unknown.json()).resolves.toMatchObject({ code: "app_preferences_invalid" });
     expect((await reset("forms%2Fkey")).status).toBe(400);
     expect(mocks.reset).not.toHaveBeenCalled();
   });
@@ -106,7 +108,9 @@ describe("app preferences reset BFF route", () => {
 
   it("passes core's rate limit on", async () => {
     mocks.reset.mockRejectedValue(new CoreAppPreferencesError("rate_limited"));
-    expect((await reset("forms")).status).toBe(429);
+    const response = await reset("forms");
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toMatchObject({ code: "app_preferences_rate_limited" });
   });
 
   it("keeps the local session on a core 401 but ends it on a Keycloak one", async () => {

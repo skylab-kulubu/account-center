@@ -343,6 +343,7 @@ describe("sudo BFF routes", () => {
       expect(response.headers.get("retry-after")).toBe("540");
       await expect(response.json()).resolves.toEqual({
         error: "rate_limited",
+        code: "rate_limited",
         detail: problemsFixture.rate_limited.detail,
         retryAfter: 540,
       });
@@ -401,7 +402,7 @@ describe("sudo BFF routes", () => {
       routeMocks.sudoPassword.mockRejectedValue(problem("unauthorized"));
       const rejected = await password(jsonRequest("/api/account/sudo/password", { password: secretPassword }));
       expect(rejected.status).toBe(401);
-      await expect(rejected.json()).resolves.toEqual({ error: "authentication_required" });
+      await expect(rejected.json()).resolves.toEqual({ error: "authentication_required", code: "authentication_required" });
       expect(rejected.cookies.get(SESSION_COOKIE)?.value).toBe("");
       expect(routeMocks.revokeSession).toHaveBeenCalledWith(activeSession.id);
 
@@ -455,7 +456,7 @@ describe("sudo BFF routes", () => {
       for (const [pending, status] of cases) {
         const response = await pending;
         expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toMatchObject({ error: "invalid_request" });
+        await expect(response.json()).resolves.toMatchObject({ error: "invalid_request", code: status === 413 ? "request_too_large" : "request_malformed" });
       }
       expect(routeMocks.sudoPassword).not.toHaveBeenCalled();
       expect(routeMocks.sudoTotp).not.toHaveBeenCalled();
@@ -573,7 +574,7 @@ describe("sudo BFF routes", () => {
       expect(html.headers.get("retry-after")).toBe("3");
       const json = await reauthenticate(formRequest("csrfToken=session-bound-csrf&returnTo=%2Fsecurity"));
       expect(json.status).toBe(503);
-      await expect(json.json()).resolves.toEqual({ error: "unavailable" });
+      await expect(json.json()).resolves.toEqual({ error: "unavailable", code: "unavailable" });
     });
 
     it("rejects a missing or wrong CSRF proof without starting a transaction", async () => {

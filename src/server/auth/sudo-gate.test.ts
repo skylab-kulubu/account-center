@@ -56,6 +56,7 @@ describe("requireFreshSudoOrChallenge", () => {
     expect(outcome.response.headers.get("cache-control")).toBe("no-store");
     await expect(outcome.response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "missing",
       methods: ["password", "totp"],
       fallback: null,
@@ -68,6 +69,7 @@ describe("requireFreshSudoOrChallenge", () => {
     if (outcome.ok) throw new Error("unreachable");
     await expect(outcome.response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "expired",
       methods: [],
       fallback: "microsoft",
@@ -90,6 +92,7 @@ describe("requireFreshSudoOrChallenge", () => {
     expect(outcome.response.headers.get("cache-control")).toBe("no-store");
     await expect(outcome.response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "spi_token_required",
       methods: [],
       fallback: "microsoft",
@@ -129,6 +132,7 @@ describe("requireFreshSudoOrChallenge", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "missing",
       methods: ["passkey"],
       fallback: null,
