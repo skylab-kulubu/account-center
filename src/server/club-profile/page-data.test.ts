@@ -25,7 +25,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "opaque-handle" }) }) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => ({ value: "opaque-handle" }) }),
+  headers: async () => new Headers({ "x-sky-return-to": "/club-profile" }),
+}));
 vi.mock("@/server/auth/services", () => ({ getAuthServices: () => mocks.services }));
 
 const session = { id: "session-id", subject: "user-id" };
@@ -201,7 +204,7 @@ describe("loadClubProfilePage", () => {
 
   it("redirects sessions that are not active before reading anything", async () => {
     mocks.authenticate.mockResolvedValue({ status: "missing" });
-    await expect(loadClubProfilePage()).rejects.toThrow("redirect:/login");
+    await expect(loadClubProfilePage()).rejects.toThrow("redirect:/login?returnTo=%2Fclub-profile");
     mocks.authenticate.mockResolvedValue({ status: "blocked" });
     await expect(loadClubProfilePage()).rejects.toThrow("redirect:/api/auth/session/end");
     mocks.authenticate.mockResolvedValue({ status: "unavailable" });

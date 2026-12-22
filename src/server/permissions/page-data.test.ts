@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "opaque-handle" }) }) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => ({ value: "opaque-handle" }) }),
+  headers: async () => new Headers({ "x-sky-return-to": "/permissions" }),
+}));
 vi.mock("@/server/auth/services", () => ({
   getAuthServices: () => ({
     sessionAccess: { authenticate: mocks.authenticate },
@@ -77,7 +80,7 @@ describe("loadPermissions", () => {
 
   it("redirects sessions that are not active before reading anything", async () => {
     mocks.authenticate.mockResolvedValue({ status: "missing" });
-    await expect(loadPermissions()).rejects.toThrow("redirect:/login");
+    await expect(loadPermissions()).rejects.toThrow("redirect:/login?returnTo=%2Fpermissions");
     mocks.authenticate.mockResolvedValue({ status: "blocked" });
     await expect(loadPermissions()).rejects.toThrow("redirect:/api/auth/session/end");
     mocks.authenticate.mockResolvedValue({ status: "unavailable" });

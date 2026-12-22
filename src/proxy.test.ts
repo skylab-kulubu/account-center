@@ -94,6 +94,13 @@ describe("security proxy", () => {
     }
   });
 
+  it("tells the page its own address, whatever the browser says it is", () => {
+    const response = proxy(new NextRequest("https://my.yildizskylab.com/email?intent=add-personal&x=1", {
+      headers: { cookie: "__Host-sky-account=opaque-session", "x-sky-return-to": "https://attacker.invalid/" },
+    }));
+    expect(response.headers.get("x-middleware-request-x-sky-return-to")).toBe("/email?intent=add-personal");
+  });
+
   it("optimistically redirects a protected page without a session cookie", () => {
     const response = proxy(new NextRequest("https://my.yildizskylab.com/security"));
 

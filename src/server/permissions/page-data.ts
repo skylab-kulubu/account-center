@@ -2,6 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 import { getAuthServices } from "@/server/auth/services";
 import type { AccountProblem } from "@/server/keycloak-account/problem";
 import { toAccountProblem } from "@/server/keycloak-account/problem";
@@ -30,7 +31,7 @@ export async function loadPermissions(): Promise<PermissionsPageData> {
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   const session = authorization.value.session;
 
   let skyAuthorization;

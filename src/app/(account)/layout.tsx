@@ -12,13 +12,14 @@ import { getAuthConfig } from "@/server/auth/config";
 import { EMBEDDED_APP_COOKIE } from "@/server/auth/http";
 import { getAuthServices } from "@/server/auth/services";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 
 export default async function AccountLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const services = getAuthServices();
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   const session = authorization.value;
   const embedded = (await cookies()).get(EMBEDDED_APP_COOKIE)?.value === "skyapp";
   const config = getAuthConfig();

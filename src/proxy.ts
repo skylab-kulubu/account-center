@@ -9,7 +9,7 @@ import {
   LOGIN_REDIRECT_COOKIE_SECONDS,
 } from "@/lib/login-redirect";
 import { REQUEST_ID_HEADER, requestIdFor } from "@/lib/request-id";
-import { allowedReturnQuery } from "@/lib/return-query";
+import { allowedReturnQuery, RETURN_TO_HEADER } from "@/lib/return-query";
 
 const sessionCookie = "__Host-sky-account";
 /** Read once per process; an invalid value fails the proxy at startup instead of shipping a broken policy. */
@@ -174,6 +174,8 @@ function routeRequest(request: NextRequest, requestId: string) {
     !request.cookies.has(sessionCookie);
   // Only an allow-listed query (`return-query.ts`) survives the login round trip.
   const returnTo = pathname + allowedReturnQuery(pathname, searchParams);
+  // A cookie does not prove a session: the page checks it, and needs the way back when it is over.
+  requestHeaders.set(RETURN_TO_HEADER, returnTo);
   const response = needsLogin
     ? NextResponse.redirect(
         new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, request.url),
