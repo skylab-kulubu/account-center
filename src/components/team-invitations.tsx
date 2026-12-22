@@ -4,7 +4,7 @@ import { MailOpen, Users } from "lucide-react";
 import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loginPath } from "@/components/security-shared";
 import { SettingsList } from "@/components/settings";
 import { ActionProgress, EmptyState } from "@/components/ui-states";
@@ -50,7 +50,8 @@ function InvitationRow({ invitation, csrfToken }: { invitation: TeamInvitation; 
   const sending = useRef(false);
   const outcomeRef = useRef<HTMLParagraphElement>(null);
 
-  useEffect(() => {
+  // In the commit that removes the focused button, so the focus is never on the page's body.
+  useLayoutEffect(() => {
     if (outcome) outcomeRef.current?.focus();
   }, [outcome]);
 
