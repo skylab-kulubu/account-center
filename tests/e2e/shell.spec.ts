@@ -231,7 +231,7 @@ test("the Turkish addresses in mails already sent reach their page, signed in or
       for (const request of [signedOut, signedIn]) {
         const moved = await request.get(oldPath, { maxRedirects: 0 });
         expect(moved.status(), oldPath).toBe(308);
-        expect(new URL(moved.headers().location, baseUrl).href, oldPath).toBe(`${baseUrl}${page}`);
+        expect(new URL(moved.headers().location ?? "", baseUrl).href, oldPath).toBe(`${baseUrl}${page}`);
       }
 
       expect((await signedIn.get(page, { maxRedirects: 0 })).status(), page).toBe(200);
@@ -240,11 +240,11 @@ test("the Turkish addresses in mails already sent reach their page, signed in or
       const hostile = await signedOut.get(`${oldPath}?returnTo=${encodeURIComponent("https://attacker.invalid/")}`, {
         maxRedirects: 0,
       });
-      const target = new URL(hostile.headers().location, baseUrl);
+      const target = new URL(hostile.headers().location ?? "", baseUrl);
       expect(target.origin + target.pathname, oldPath).toBe(`${baseUrl}${page}`);
       const login = await signedOut.get(target.href, { maxRedirects: 0 });
       expect(login.status(), page).toBe(307);
-      expect(new URL(login.headers().location, baseUrl).href, page)
+      expect(new URL(login.headers().location ?? "", baseUrl).href, page)
         .toBe(`${baseUrl}/login?returnTo=${encodeURIComponent(page)}`);
     }
   } finally {
