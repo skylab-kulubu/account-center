@@ -460,7 +460,7 @@ export function CommunicationPreferencesEditor({
       <SettingsGroup bare>
         {!masterOn ? (
           <Notice className="mb-3" icon={BellOff} tone="warning">
-            Tümü kapalı; seçimlerin korunur.
+            Duyurular ve haberler kapalı; seçimlerin korunur.
           </Notice>
         ) : null}
         <div className="overflow-hidden rounded-xl border border-border bg-popover" data-dimmed={!masterOn || undefined}>

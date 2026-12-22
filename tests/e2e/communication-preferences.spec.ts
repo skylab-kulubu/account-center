@@ -115,10 +115,10 @@ test("the preferences screen writes each switch to core under its own category",
     await test.step("the master switch closes everything and gives every choice back", async () => {
       const master = page.getByRole("switch", { name: "Duyuru ve haber e-postaları" });
       await savePreference(page, () => master.click());
-      await expect(page.getByText(/Tümü kapalı/)).toBeVisible();
+      await expect(page.getByText(/Duyurular ve haberler kapalı/)).toBeVisible();
       await expect(page.getByRole("status").filter({ hasText: "Duyuru ve haber e-postaları kapatıldı." })).toBeVisible();
       await savePreference(page, () => master.click());
-      await expect(page.getByText(/Tümü kapalı/)).toHaveCount(0);
+      await expect(page.getByText(/Duyurular ve haberler kapalı/)).toHaveCount(0);
       await page.reload();
       await expect(page.getByRole("switch", { name: "BACK · Duyurular" })).not.toBeChecked();
       await expect(page.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();

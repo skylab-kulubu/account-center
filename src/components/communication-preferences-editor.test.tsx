@@ -118,7 +118,7 @@ describe("CommunicationPreferencesEditor", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" }));
 
-    await screen.findByText(/Tümü kapalı/);
+    await screen.findByText(/Duyurular ve haberler kapalı/);
     expect(sentItems(fetch)).toEqual([{ category: "all", enabled: false }]);
     expect(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" })).not.toBeChecked();
     // The rows keep their own values; they are only dimmed.
