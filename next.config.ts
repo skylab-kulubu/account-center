@@ -81,6 +81,15 @@ const nextConfig: NextConfig = {
         source: "/((?!\\.well-known/|_next/static/).*)",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
+      // The page of an invitation mail's decline link, whose address carries the
+      // key after the `#`: no referrer to anyone, no search index.
+      {
+        source: "/davet/reddet",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
 };

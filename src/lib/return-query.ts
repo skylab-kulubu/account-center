@@ -56,6 +56,7 @@ export function allowedReturnQuery(pathname: string, searchParams: URLSearchPara
  */
 const allowedReturnPaths = new Set([
   "/",
+  "/davetler",
   "/personal-info",
   "/privacy",
   "/apps",
