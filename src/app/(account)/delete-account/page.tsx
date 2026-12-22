@@ -30,6 +30,7 @@ export default async function DeleteAccountPage({
   const parameters = await searchParams;
   const deletionErrors: readonly AccountDeletionError[] = [
     "proof_expired",
+    "confirmation_mismatch",
     "deletion_unavailable",
     "sudo_required",
     "sudo_rejected",

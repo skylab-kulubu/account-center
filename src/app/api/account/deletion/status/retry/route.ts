@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     return noStore(response);
   } catch (error) {
     if (accountDeletionErrorKind(error) === "proof") {
-      return errorResponse({ error: "invalid_request" }, { status: 400 });
+      return errorResponse({ error: "invalid_request", code: "deletion_not_retryable" }, { status: 400 });
     }
     return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
   }

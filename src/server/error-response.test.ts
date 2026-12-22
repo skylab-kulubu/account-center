@@ -95,6 +95,12 @@ function property(node: ts.Node | undefined, name: string) {
   return node.properties.find((item) => item.name && ts.isIdentifier(item.name) && item.name.text === name);
 }
 
+/** A number, or a choice between two (`created ? 201 : 200`), that is below 400; any other expression may be an error. */
+function succeeds(status: ts.Expression): boolean {
+  if (ts.isConditionalExpression(status)) return succeeds(status.whenTrue) && succeeds(status.whenFalse);
+  return ts.isNumericLiteral(status) && Number(status.text) < 400;
+}
+
 /** `Response.json(…)`, `NextResponse.json(…)` and `new (Next)Response(…)` that may answer 4xx or 5xx without a `code`. */
 function answersWithoutCode(path: string, text: string) {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
@@ -105,11 +111,8 @@ function answersWithoutCode(path: string, text: string) {
     if (built || json) {
       const [body, init] = node.arguments ?? [];
       const status = property(init, "status");
-      const literal = status && ts.isPropertyAssignment(status) && ts.isNumericLiteral(status.initializer)
-        ? Number(status.initializer.text)
-        : undefined;
-      const mayFail = init !== undefined &&
-        (!ts.isObjectLiteralExpression(init) || (status !== undefined && (literal === undefined || literal >= 400)));
+      const mayFail = init !== undefined && (!ts.isObjectLiteralExpression(init) ||
+        (status !== undefined && !(ts.isPropertyAssignment(status) && succeeds(status.initializer))));
       if (mayFail && !property(body, "code")) {
         found.push(`${path}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`);
       }

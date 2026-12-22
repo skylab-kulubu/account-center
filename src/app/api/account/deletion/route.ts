@@ -160,10 +160,11 @@ export async function POST(request: NextRequest) {
     if (kind === "sudo_rejected") {
       return sudoRejectedResponse(services, authorization.value.session, htmlNavigation);
     }
-    if (kind === "proof") {
+    if (kind === "proof" || kind === "confirmation_mismatch") {
+      const reason = kind === "proof" ? "proof_expired" : "confirmation_mismatch";
       if (htmlNavigation) {
         const response = NextResponse.redirect(
-          new URL("/delete-account?deletionError=proof_expired", services.config.appUrl),
+          new URL(`/delete-account?deletionError=${reason}`, services.config.appUrl),
           303,
         );
         clearAccountDeletionProofCookie(response);
@@ -171,7 +172,7 @@ export async function POST(request: NextRequest) {
         response.headers.set("Referrer-Policy", "no-referrer");
         return noStore(response);
       }
-      return errorResponse({ error: "invalid_request", code: "proof_expired" }, { status: 400 });
+      return errorResponse({ error: "invalid_request", code: reason }, { status: 400 });
     }
     if (kind === "unavailable") {
       if (!htmlNavigation) {

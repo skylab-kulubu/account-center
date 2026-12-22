@@ -102,7 +102,7 @@ Yazma uçları sırayla exact `Origin`, CSRF, erişim kapısı ve oturum doğrul
 
 `/api` altındaki her JSON hata yanıtında `code` vardır; istemci nedeni buna bakarak ayırır, metne bakmaz. Yanıtlar `src/server/error-response.ts` ile kurulur; `code` taşımayan yeni bir hata yanıtı testi düşürür (`error-response.test.ts`). İki biçim vardır:
 
-- `{ error, detail?, …, code }`: `code`, `error` ile aynıdır. `invalid_request` ayrışır: gövde okunamıyor ya da geçersizse `request_malformed` (`400`), sınırı aşıyorsa `request_too_large` (`413`). Silme onayı düştüyse `proof_expired`; Keycloak'ın çıkış bildirimi o an denetlenemediyse `unavailable` (`503`).
+- `{ error, detail?, …, code }`: `code`, `error` ile aynıdır. `invalid_request` ayrışır: gövde okunamıyor ya da geçersizse `request_malformed` (`400`), sınırı aşıyorsa `request_too_large` (`413`). Silmede doğrulama düştüyse `proof_expired`, onay metni eşleşmediyse `confirmation_mismatch`, istek yeniden denenebilir durumda değilse `deletion_not_retryable`; Keycloak'ın çıkış bildirimi o an denetlenemediyse `unavailable` (`503`).
 - `application/problem+json` (`type`, `title`, `status`, `detail`, `instance`, `code`): `code` verilmemişse `type` adresinin son parçasıdır (`…/problems/inbox-invalid` → `inbox_invalid`).
 
 `POST /api/auth/session/refresh`: başka origin `403 session_origin_forbidden`, geçersiz CSRF kanıtı `403 session_csrf_forbidden`, oturum yok `401 session_missing`, erişim engeli oturumu bitirdi `401 session_refresh_failed` (çerez silinir). `/api` dışındaki `404`'ler ve HTML hata sayfaları kod taşımaz.

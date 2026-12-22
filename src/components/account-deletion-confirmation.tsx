@@ -17,6 +17,7 @@ const CONFIRMATION = "HESABIMI SİL";
  */
 export type AccountDeletionError =
   | "proof_expired"
+  | "confirmation_mismatch"
   | "deletion_unavailable"
   | "sudo_required"
   | "sudo_rejected";
@@ -58,6 +59,7 @@ function Irreversible() {
 
 const errorFeedback: Record<AccountDeletionError, string> = {
   proof_expired: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
+  confirmation_mismatch: "Onay metni eşleşmedi. Yeniden dene.",
   deletion_unavailable: copy.unavailable,
   sudo_required: "Doğrulamanın süresi doldu. Kimliğini yeniden doğrula.",
   sudo_rejected: "Kimliğin doğrulanamadı; hesabında değişiklik yapılmadı. Yeniden dene.",
