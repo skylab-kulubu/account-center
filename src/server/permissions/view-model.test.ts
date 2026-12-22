@@ -331,8 +331,8 @@ describe("Permissions view model", () => {
           core: [
             "event:manage", "season:manage", "ticket:manage", "ticket:validate", "competitor:manage",
             "competition:manage", "media:manage", "media:private:read", "certificate:manage", "users:manage",
-            "groups:manage", "github:activity:read", "news:approve", "news:manage", "url:moderator",
-            "url:access", "audit:read",
+            "groups:manage", "github:activity:read", "news:approve", "news:manage", "subject-request:manage",
+            "workspace:manage", "url:moderator", "url:access", "audit:read",
           ],
           forms: ["skyforms:access", "skyforms:*", "skyforms:form:manage", "skyforms:response:manage", "skyforms:feedback:manage"],
           skynotify: [
