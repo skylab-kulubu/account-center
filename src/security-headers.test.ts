@@ -51,4 +51,12 @@ describe("configured response headers", () => {
       expect(headers.get("x-content-type-options")).toBe("nosniff");
     },
   );
+
+  it("sends no referrer from the invitation mail's decline page and keeps it out of indexes", async () => {
+    const headers = await configuredHeaders("/davet/reddet");
+    expect(headers.get("referrer-policy")).toBe("no-referrer");
+    expect(headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(headers.get("cache-control")).toBe("no-store");
+    expect((await configuredHeaders("/")).get("referrer-policy")).toBe("same-origin");
+  });
 });

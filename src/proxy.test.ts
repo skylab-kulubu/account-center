@@ -172,6 +172,16 @@ describe("security proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
+  it("keeps the invitation mail's decline page public and sends the invitations page through the login", () => {
+    for (const headers of [{}, { cookie: "__Host-sky-account=opaque-session" }] as Record<string, string>[]) {
+      const response = proxy(new NextRequest("https://my.yildizskylab.com/davet/reddet", { headers }));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("location")).toBeNull();
+    }
+    expect(proxy(new NextRequest("https://my.yildizskylab.com/davetler")).headers.get("location"))
+      .toBe("https://my.yildizskylab.com/login?returnTo=%2Fdavetler");
+  });
+
   it.each([
     ["GET", `/handoff?code=${"p".repeat(43)}`],
     ["POST", "/v1/native-handoff"],
