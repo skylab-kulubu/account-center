@@ -1,8 +1,9 @@
 /**
  * The person's in-app inbox ("Bildirimlerim"), as SkyNotify serves it
  * (skynotify-backend `docs/inbox.md`, iletişim-servisi 05 and 07). Shared by
- * the BFF, which parses SkyNotify's answers fail-closed, and the page, which
- * shows them. An item is plain text: nothing here is ever read as HTML.
+ * the BFF, which checks SkyNotify's answers, and the page, which shows them:
+ * an item that is not the documented shape is left out and counted, a page
+ * that is not is refused. An item is plain text: nothing here is ever read as HTML.
  */
 
 /** Said on window when the inbox was marked seen, so the shell's badge clears. */
@@ -30,7 +31,11 @@ export type InboxItem = {
   readAt: string | null;
 };
 
-export type InboxPage = { items: InboxItem[]; nextCursor: string | null };
+/** Items SkyNotify sent that could not be read: how many, and how many of them are not read yet. */
+export type InboxSkipped = { count: number; unread: number };
+
+/** `skipped` is left out when every item of the page could be read. */
+export type InboxPage = { items: InboxItem[]; nextCursor: string | null; skipped?: InboxSkipped };
 
 export type InboxCounts = { unseen: number; unread: number };
 
@@ -62,19 +67,26 @@ function nullableTimestamp(value: unknown): value is string | null {
   return value === null || value === undefined || timestamp(value);
 }
 
+/** SkyNotify answers `null` for an item without a link; a missing or empty one means the same. */
+function linkText(value: unknown): string | null {
+  if (value === null || value === undefined) return "";
+  return boundedText(value, 2048) ? value : null;
+}
+
 function boundedText(value: unknown, max: number): value is string {
   return typeof value === "string" && value.length <= max;
 }
 
 /** One item, or null when it is not SkyNotify's documented shape. Members it does not know are ignored. */
 export function parseInboxItem(value: unknown): InboxItem | null {
+  if (!isRecord(value)) return null;
+  const link = linkText(value.link);
   if (
-    !isRecord(value) ||
+    link === null ||
     !isInboxItemId(value.id) ||
     typeof value.type !== "string" || !TYPE_KEY.test(value.type) ||
     !boundedText(value.title, 200) || value.title.trim() === "" ||
     !boundedText(value.summary, 1000) ||
-    !boundedText(value.link, 2048) ||
     !timestamp(value.created_at) ||
     !nullableTimestamp(value.seen_at) ||
     !nullableTimestamp(value.read_at)
@@ -86,25 +98,33 @@ export function parseInboxItem(value: unknown): InboxItem | null {
     type: value.type,
     title: value.title,
     summary: value.summary,
-    link: value.link,
+    link,
     createdAt: value.created_at,
     seenAt: (value.seen_at as string | null | undefined) ?? null,
     readAt: (value.read_at as string | null | undefined) ?? null,
   };
 }
 
-/** `{"items": [...], "next_cursor": "…" | null}`, or null. */
+/**
+ * `{"items": [...], "next_cursor": "…" | null}`, or null. One unreadable item does not take the
+ * others down: it is counted in `skipped`, and the cursor, which is SkyNotify's own, still leads on.
+ */
 export function parseInboxPage(value: unknown): InboxPage | null {
   if (!isRecord(value) || !Array.isArray(value.items) || value.items.length > 100) return null;
   const nextCursor = value.next_cursor ?? null;
   if (nextCursor !== null && !isInboxCursor(nextCursor)) return null;
   const items: InboxItem[] = [];
+  const skipped: InboxSkipped = { count: 0, unread: 0 };
   for (const raw of value.items) {
     const item = parseInboxItem(raw);
-    if (!item) return null;
-    items.push(item);
+    if (item) {
+      items.push(item);
+      continue;
+    }
+    skipped.count += 1;
+    if (!isRecord(raw) || !timestamp(raw.read_at)) skipped.unread += 1;
   }
-  return { items, nextCursor };
+  return skipped.count > 0 ? { items, nextCursor, skipped } : { items, nextCursor };
 }
 
 function count(value: unknown): value is number {

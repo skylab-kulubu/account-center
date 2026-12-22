@@ -401,6 +401,30 @@ export function startMockCore({
             read_at: "2026-10-24T09:05:00Z",
             archived_at: null,
           },
+          // An item without a link: SkyNotify answers null.
+          {
+            id: "5d0c2f9e-0000-4000-8000-000000000003",
+            type: "event.guest-items-linked",
+            title: "Etkinlik kayıtların hesabına bağlandı",
+            summary: "",
+            link: null,
+            created_at: "2026-10-23T09:00:00Z",
+            seen_at: "2026-10-23T09:05:00Z",
+            read_at: "2026-10-23T09:05:00Z",
+            archived_at: null,
+          },
+          // One Account Center cannot read (no title): it is left out, the others show.
+          {
+            id: "5d0c2f9e-0000-4000-8000-000000000004",
+            type: "core.certificate",
+            title: "",
+            summary: "Okunamayan bildirim",
+            link: null,
+            created_at: "2026-10-22T09:00:00Z",
+            seen_at: "2026-10-22T09:05:00Z",
+            read_at: "2026-10-22T09:05:00Z",
+            archived_at: null,
+          },
         ],
         marks: [],
       };

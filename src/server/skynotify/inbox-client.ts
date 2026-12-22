@@ -11,6 +11,7 @@ import {
 } from "@/lib/inbox";
 import type { InboxCounts, InboxItem, InboxItemAction, InboxPage } from "@/lib/inbox";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
+import { log } from "@/server/observability/log";
 
 /**
  * Client for SkyNotify's person endpoints (`/v1/me/inbox…`, skynotify-backend
@@ -153,6 +154,8 @@ export class SkyNotifyInboxHttpClient implements SkyNotifyInboxClient, SkyNotify
     if (cursor !== undefined) query.set("cursor", cursor);
     const page = parseInboxPage(await this.#request("GET", `v1/me/inbox?${query}`, accessToken));
     if (!page) throw new SkyNotifyInboxError("contract");
+    // The numbers only: what an item says, whose it is and its ID stay out of the log.
+    if (page.skipped) log("warn", "inbox_items_skipped", { skipped: page.skipped.count, shown: page.items.length });
     return page;
   }
 
