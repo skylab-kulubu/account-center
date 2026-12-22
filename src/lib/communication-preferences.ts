@@ -13,14 +13,21 @@ export const COMMUNICATION_CHANNEL = "email";
 export const NEWS_KINDS = ["duyuru", "haber"] as const;
 export type NewsKind = (typeof NEWS_KINDS)[number];
 
+/**
+ * What a team's workspace tells its own people, its tasks today (core "Team
+ * work"). No News: the master switch leaves it alone and nobody follows a
+ * team by it.
+ */
+export const TEAM_WORK_KIND = "calisma";
+
 /** Most changes core takes in one PUT (`commpref.MaxChanges`). */
 export const MAX_PREFERENCE_CHANGES = 200;
 
 /** A Keycloak Group id as core accepts it in a category (`groupIDPattern`). */
 export const GROUP_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-/** `all`, `club:<kind>` or `team:<groupId>:<kind>`. */
-const CATEGORY_PATTERN = /^(?:all|club:(?:duyuru|haber)|team:[A-Za-z0-9][A-Za-z0-9._-]{0,63}:(?:duyuru|haber))$/;
+/** `all`, `club:<News kind>`, `team:<groupId>:<News kind>` or `team:<groupId>:calisma`. */
+const CATEGORY_PATTERN = /^(?:all|club:(?:duyuru|haber)|team:[A-Za-z0-9][A-Za-z0-9._-]{0,63}:(?:duyuru|haber|calisma))$/;
 
 export type PreferenceOrigin = "explicit" | "inherited" | "default";
 
@@ -39,6 +46,9 @@ export type PreferenceCell = {
 
 export type KindCells = Readonly<Record<NewsKind, PreferenceCell>>;
 
+/** A team's switches; `calisma` only where core gives one: the top teams the person is in. */
+export type TeamKindCells = KindCells & { readonly [TEAM_WORK_KIND]?: PreferenceCell };
+
 export type PreferenceTeamRow = {
   groupId: string;
   code: string;
@@ -47,7 +57,7 @@ export type PreferenceTeamRow = {
   member: boolean;
   /** A hidden team the person is not in but has a choice on: named "Gizli ekip", it can only be removed. */
   hidden: boolean;
-  kinds: KindCells;
+  kinds: TeamKindCells;
   children: PreferenceTeamRow[];
 };
 
@@ -73,7 +83,7 @@ export function clubCategory(kind: NewsKind) {
   return `club:${kind}`;
 }
 
-export function teamCategory(groupId: string, kind: NewsKind) {
+export function teamCategory(groupId: string, kind: NewsKind | typeof TEAM_WORK_KIND) {
   return `team:${groupId}:${kind}`;
 }
 
@@ -145,12 +155,20 @@ function parseKinds(value: unknown): KindCells | null {
   return duyuru && haber ? { duyuru, haber } : null;
 }
 
+function parseTeamKinds(value: unknown): TeamKindCells | null {
+  const news = parseKinds(value);
+  // Left out by a core without it, and on every team but the person's own top teams.
+  if (!news || !isRecord(value) || value[TEAM_WORK_KIND] === undefined) return news;
+  const work = parseCell(value[TEAM_WORK_KIND]);
+  return work ? { ...news, [TEAM_WORK_KIND]: work } : null;
+}
+
 type RowBudget = { rows: number };
 
 function parseRow(value: unknown, depth: number, budget: RowBudget): PreferenceTeamRow | null {
   if (!isRecord(value) || depth > MAX_TREE_DEPTH || ++budget.rows > MAX_ROWS) return null;
   const { groupId, code, displayName, path, member, hidden, children } = value;
-  const kinds = parseKinds(value.kinds);
+  const kinds = parseTeamKinds(value.kinds);
   if (
     typeof groupId !== "string" || !GROUP_ID_PATTERN.test(groupId) ||
     !text(code) || !text(displayName, false) || !text(path) ||

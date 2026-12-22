@@ -40,12 +40,14 @@ describe("communication preference categories", () => {
     "club:haber",
     `team:${groupId}:duyuru`,
     "team:a.b_c-d:haber",
+    `team:${groupId}:calisma`,
   ])("accepts %s", (category) => expect(isPreferenceCategory(category)).toBe(true));
 
   it.each([
     "",
     "club",
     "club:news",
+    "club:calisma",
     "all:duyuru",
     "team::duyuru",
     "team:-leading:duyuru",
@@ -104,6 +106,16 @@ describe("the browser's view parser", () => {
     const parsed = parseCommunicationPreferencesView(view());
     expect(parsed?.teams[0]?.kinds.haber).toEqual({ ...cell, origin: "inherited", from: groupId });
     expect(parsed?.followable).toHaveLength(1);
+    // A core without the Team work switch.
+    expect(parsed?.teams[0]?.kinds).not.toHaveProperty("calisma");
+  });
+
+  it("reads the Team work switch where there is one", () => {
+    const [team] = view().teams;
+    const work = { ...cell, explicit: false, enabled: false, origin: "explicit", effective: false };
+    const parsed = parseCommunicationPreferencesView(view({ teams: [{ ...team, kinds: { ...team!.kinds, calisma: work } }] }));
+    expect(parsed?.teams[0]?.kinds.calisma).toEqual(work);
+    expect(parseCommunicationPreferencesView(view({ teams: [{ ...team, kinds: { ...team!.kinds, calisma: true } }] }))).toBeNull();
   });
 
   it.each([
