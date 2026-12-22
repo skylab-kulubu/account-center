@@ -24,10 +24,22 @@ const outcomeCopy: Record<Outcome, string> = {
   gone: "Bu davet artık geçerli değil.",
 };
 
-const failedCopy: Record<TeamInvitationAction, string> = {
+/** Why an answer did not go through; the invitation still waits. */
+type Failure = TeamInvitationAction | "groupLimit" | "teamBlocked";
+
+const failedCopy: Record<Failure, string> = {
   accept: "Katılamadın. Biraz sonra yeniden dene.",
   decline: "Davet reddedilemedi. Biraz sonra yeniden dene.",
+  groupLimit: "Çok fazla grubun üyesisin. Önce birinden ayrılman gerekiyor.",
+  teamBlocked: "Bu ekibe şu an katılamıyorsun. Ekip liderine yaz.",
 };
+
+/** The refusals that trying again does not change; any other is the action's own sentence. */
+function failureOf(action: TeamInvitationAction, code: string): Failure {
+  if (code === "team_invitation_group_limit") return "groupLimit";
+  if (code === "team_invitation_team_blocked") return "teamBlocked";
+  return action;
+}
 
 /** What a refusal's `code` ends the invitation with; `null` leaves it waiting for another try. */
 function endedBy(code: string): Outcome | null {
@@ -44,7 +56,7 @@ function endedBy(code: string): Outcome | null {
 function InvitationRow({ invitation, csrfToken }: { invitation: TeamInvitation; csrfToken: string }) {
   const router = useRouter();
   const [pending, setPending] = useState<TeamInvitationAction | null>(null);
-  const [failed, setFailed] = useState<TeamInvitationAction | null>(null);
+  const [failed, setFailed] = useState<Failure | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // Two presses in one frame, before the buttons are drawn as busy, send one answer.
   const sending = useRef(false);
@@ -55,6 +67,12 @@ function InvitationRow({ invitation, csrfToken }: { invitation: TeamInvitation; 
     if (outcome) outcomeRef.current?.focus();
   }, [outcome]);
 
+  function end(as: Outcome) {
+    setOutcome(as);
+    // The pages the browser kept (this list, the overview, Yetkiler) were drawn before the answer.
+    router.refresh();
+  }
+
   async function answer(action: TeamInvitationAction) {
     if (sending.current) return;
     sending.current = true;
@@ -63,18 +81,17 @@ function InvitationRow({ invitation, csrfToken }: { invitation: TeamInvitation; 
     try {
       const response = await securityRequest({ method: "POST", path: `${ROUTE}/${invitation.id}/${action}`, csrfToken });
       if (response.ok) {
-        setOutcome(action === "accept" ? "accepted" : "declined");
-        // The pages the browser kept (Yetkiler, the overview) were drawn before the membership.
-        if (action === "accept") router.refresh();
+        end(action === "accept" ? "accepted" : "declined");
         return;
       }
       if (response.status === 401) {
         router.replace(loginPath(TEAM_INVITATIONS_PATH));
         return;
       }
-      const ended = endedBy(errorOf(await responseJson(response)));
-      if (ended) setOutcome(ended);
-      else setFailed(action);
+      const code = errorOf(await responseJson(response));
+      const ended = endedBy(code);
+      if (ended) end(ended);
+      else setFailed(failureOf(action, code));
     } catch {
       setFailed(action);
     } finally {
@@ -125,7 +142,7 @@ function InvitationRow({ invitation, csrfToken }: { invitation: TeamInvitation; 
 
 /** The person's waiting invitations. An ended one stays in the list with its answer until the page is left. */
 export function TeamInvitations({ initial, csrfToken }: { initial: TeamInvitation[]; csrfToken: string }) {
-  // Kept from the first render: the refresh after a join brings a list without the row that says so.
+  // Kept from the first render: the refresh after an answer brings a list without the row that says it.
   const [items] = useState(initial);
   if (items.length === 0) {
     // Core matches the addresses on /email alone (core docs/team-invitations.md, "Proven addresses").

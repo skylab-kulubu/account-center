@@ -36,7 +36,11 @@ export type CoreInvitationFailure =
   | "void"
   /** `410 invitation_expired`: the last day has passed. */
   | "expired"
-  /** `409` or `429`: the add cannot be made now; the invitation still waits. */
+  /** `409 group_limit`: the person is in as many Groups as an add may leave them in. */
+  | "group_limit"
+  /** `409 team_code_not_unique` or `group_tree_mismatch`: nobody can be added until the club's Group tree is put right. */
+  | "team_blocked"
+  /** Any other `409`, or `429`: the add cannot be made now; the invitation still waits. */
   | "busy"
   /** Core did not answer, or answered a 5xx. */
   | "unavailable"
@@ -104,17 +108,24 @@ async function readBoundedJson(response: Response, accepted: readonly string[], 
   }
 }
 
+async function codeOf(response: Response): Promise<unknown> {
+  const body = await readBoundedJson(response, ["application/problem+json", "application/json"], 16 * 1_024);
+  return isRecord(body) ? body.code : undefined;
+}
+
 /** Maps a non-2xx answer by status and core's `code`; the problem body is read for `code` only. */
 async function failureOf(response: Response): Promise<CoreInvitationError> {
   const { status } = response;
   if (status === 401) return new CoreInvitationError("unauthorized");
   if (status === 403) return new CoreInvitationError("forbidden");
   if (status === 404) return new CoreInvitationError("not_found");
-  if (status === 409 || status === 429) return new CoreInvitationError("busy", retryAfter(response.headers.get("retry-after")));
-  if (status === 410) {
-    const body = await readBoundedJson(response, ["application/problem+json", "application/json"], 16 * 1_024);
-    return new CoreInvitationError(isRecord(body) && body.code === "invitation_expired" ? "expired" : "void");
+  if (status === 409) {
+    const code = await codeOf(response);
+    if (code === "group_limit") return new CoreInvitationError("group_limit");
+    if (code === "team_code_not_unique" || code === "group_tree_mismatch") return new CoreInvitationError("team_blocked");
   }
+  if (status === 409 || status === 429) return new CoreInvitationError("busy", retryAfter(response.headers.get("retry-after")));
+  if (status === 410) return new CoreInvitationError(await codeOf(response) === "invitation_expired" ? "expired" : "void");
   if (status >= 500) return new CoreInvitationError("unavailable", retryAfter(response.headers.get("retry-after")));
   return new CoreInvitationError("contract");
 }

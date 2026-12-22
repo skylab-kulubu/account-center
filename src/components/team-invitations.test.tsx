@@ -65,13 +65,13 @@ describe("Ekip davetleri", () => {
     expect(navigation.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("declines without a refresh", async () => {
+  it("declines and refreshes the pages the browser kept", async () => {
     fetch.mockResolvedValue(done());
     show();
     fireEvent.click(screen.getByRole("button", { name: "Reddet: GAMELAB" }));
     expect(await screen.findByText("Davet reddedildi.")).toHaveFocus();
     expect(fetch.mock.calls[0]![0]).toBe(`/api/account/invitations/${game.id}/decline`);
-    expect(navigation.refresh).not.toHaveBeenCalled();
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -84,6 +84,19 @@ describe("Ekip davetleri", () => {
     fireEvent.click(screen.getByRole("button", { name: "Katıl: WEBLAB" }));
     expect(await screen.findByText(text)).toHaveFocus();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["team_invitation_group_limit", "Çok fazla grubun üyesisin. Önce birinden ayrılman gerekiyor."],
+    ["team_invitation_team_blocked", "Bu ekibe şu an katılamıyorsun. Ekip liderine yaz."],
+  ])("says what %s needs and keeps the buttons", async (code, text) => {
+    fetch.mockResolvedValue(problem(409, code));
+    show([web]);
+    fireEvent.click(screen.getByRole("button", { name: "Katıl: WEBLAB" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(navigation.refresh).not.toHaveBeenCalled();
   });
 
   it("keeps the buttons when the answer may come later, and tries again", async () => {

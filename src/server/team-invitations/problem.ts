@@ -26,6 +26,10 @@ export function toTeamInvitationProblem(error: unknown, failedTitle = LIST_FAILE
       return { type: `${PROBLEM_BASE}team-invitation-void`, title: "Bu davet artık geçerli değil", status: 410, detail: "Değişiklik yapılmadı." };
     case "expired":
       return { type: `${PROBLEM_BASE}team-invitation-expired`, title: "Bu davetin süresi doldu", status: 410, detail: "Değişiklik yapılmadı." };
+    case "group_limit":
+      return { type: `${PROBLEM_BASE}team-invitation-group-limit`, title: failedTitle, status: 409, detail: "Çok fazla grubun üyesisin." };
+    case "team_blocked":
+      return { type: `${PROBLEM_BASE}team-invitation-team-blocked`, title: failedTitle, status: 409, detail: "Bu ekibe şu an kimse eklenemiyor." };
     case "busy":
       return { type: `${PROBLEM_BASE}team-invitation-busy`, title: failedTitle, status: 409, detail: "Biraz sonra yeniden dene.", ...retry };
     case "unauthorized":

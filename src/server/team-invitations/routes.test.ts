@@ -142,6 +142,8 @@ describe("POST /api/account/invitations/{id}/{action}", () => {
     ["void", 410, "team_invitation_void"],
     ["expired", 410, "team_invitation_expired"],
     ["busy", 409, "team_invitation_busy"],
+    ["group_limit", 409, "team_invitation_group_limit"],
+    ["team_blocked", 409, "team_invitation_team_blocked"],
     ["unavailable", 503, "team_invitation_core_unavailable"],
     ["contract", 502, "team_invitation_contract"],
   ] as const)("answers core's %s with %i and its code", async (failure, status, code) => {

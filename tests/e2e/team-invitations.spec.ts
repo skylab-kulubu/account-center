@@ -79,6 +79,13 @@ test("a waiting invitation is on the overview; the person joins one Team and dec
       { id: old, action: "accept" },
     ]);
 
+    // Away and back in the same document: an answered invitation does not come back with its buttons
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Ekip davetleri" })).toHaveCount(0);
+    await page.goForward();
+    await expect(page.getByRole("heading", { level: 1, name: "Ekip davetleri" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /(Katıl|Reddet): (Yapay|GAMELAB)/ })).toHaveCount(0);
+
     await inspector.put(state, { data: { items: [] } });
     await page.goto("/davetler");
     await expect(page.getByText("Bekleyen davetin yok")).toBeVisible();

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { TEAM_INVITATIONS_PATH } from "@/lib/team-invitations";
 import type { TeamInvitation } from "@/lib/team-invitations";
 import { currentAccountSession } from "@/server/access-gate/current-session";
 import { getAuthServices } from "@/server/auth/services";
@@ -21,7 +22,7 @@ export async function loadTeamInvitationsPage(): Promise<TeamInvitationsPageData
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(`/login?returnTo=${encodeURIComponent(TEAM_INVITATIONS_PATH)}`);
   const session = authorization.value.session;
   const invitations = teamInvitationsServiceFor(services);
   if (!invitations) return { status: "off" };
