@@ -1,7 +1,8 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import { normalizeReturnTo, RETURN_TO_HEADER } from "@/lib/return-query";
+import { RETURN_TO_HEADER } from "@/lib/login-redirect";
+import { normalizeReturnTo } from "@/lib/return-query";
 
 /**
  * Where a page sends a person whose session is over: the login, which brings

@@ -71,14 +71,6 @@ const allowedReturnPaths = new Set([
   "/delete-account",
 ]);
 
-/**
- * The page a request asked for, with its allow-listed query, from the proxy to
- * the server's pages (`login-redirect.ts`). The proxy overwrites whatever the
- * browser sends under this name, and readers still go through
- * `normalizeReturnTo`.
- */
-export const RETURN_TO_HEADER = "x-sky-return-to";
-
 export function normalizeReturnTo(value: string | null | undefined) {
   if (!value) return "/";
   try {

@@ -7,9 +7,10 @@ import {
   automaticLoginTarget,
   LOGIN_REDIRECT_COOKIE,
   LOGIN_REDIRECT_COOKIE_SECONDS,
+  RETURN_TO_HEADER,
 } from "@/lib/login-redirect";
 import { REQUEST_ID_HEADER, requestIdFor } from "@/lib/request-id";
-import { allowedReturnQuery, RETURN_TO_HEADER } from "@/lib/return-query";
+import { allowedReturnQuery } from "@/lib/return-query";
 
 const sessionCookie = "__Host-sky-account";
 /** Read once per process; an invalid value fails the proxy at startup instead of shipping a broken policy. */
