@@ -396,18 +396,18 @@ describe("club-profile BFF routes", () => {
     });
 
     it.each([
-      [new CoreProfileRejectedError(429), 429, "Çok fazla deneme"],
-      [new CoreProfileRejectedError(400), 400, "Kaydedilemedi"],
-      [new CoreProfileRejectedError(422), 400, "Kaydedilemedi"],
-      [new CoreProfileUnavailableError(), 503, "Kaydedilemedi"],
-      [new CoreProfileForbiddenError(), 403, "Bu işleme izin yok"],
-    ])("maps a core write failure %s to %i", async (error, status, title) => {
+      [new CoreProfileRejectedError(429), 429, "Çok fazla deneme", "club_profile_rate_limited"],
+      [new CoreProfileRejectedError(400), 400, "Kaydedilemedi", "club_profile_rejected"],
+      [new CoreProfileRejectedError(422), 400, "Kaydedilemedi", "club_profile_rejected"],
+      [new CoreProfileUnavailableError(), 503, "Kaydedilemedi", "club_profile_unavailable"],
+      [new CoreProfileForbiddenError(), 403, "Bu işleme izin yok", "club_profile_forbidden"],
+    ])("maps a core write failure %s to %i", async (error, status, title, code) => {
       routeMocks.patchMe.mockRejectedValue(error);
 
       const response = await PATCH(patchRequest({ faculty: "Makine Fakültesi" }));
 
       expect(response.status).toBe(status);
-      await expect(response.json()).resolves.toMatchObject({ title, status });
+      await expect(response.json()).resolves.toMatchObject({ title, status, code });
       expect(routeMocks.revokeLocalSession).not.toHaveBeenCalled();
     });
 
@@ -459,19 +459,20 @@ describe("club-profile BFF routes", () => {
         { name: "file", value: svg, fileName: "me.png", type: "image/png" },
       ]));
       expect(disguisedSvg.status).toBe(415);
-      await expect(disguisedSvg.json()).resolves.toMatchObject({ title: "Dosya türü desteklenmiyor", code: "club_profile_picture" });
+      await expect(disguisedSvg.json()).resolves.toMatchObject({ title: "Dosya türü desteklenmiyor", code: "club_profile_picture_unsupported_type" });
 
       const empty = await POST(await multipartRequest([
         { name: "file", value: new Uint8Array(0), fileName: "empty.png", type: "image/png" },
       ]));
       expect(empty.status).toBe(400);
+      await expect(empty.json()).resolves.toMatchObject({ title: "Dosya boş", code: "club_profile_picture_empty" });
 
       const declaredOversize = await POST(await multipartRequest(
         [{ name: "file", value: png, fileName: "me.png", type: "image/png" }],
         { headers: { "content-length": String(CLUB_PROFILE_PICTURE_MAX_BYTES + 64 * 1_024 + 1) } },
       ));
       expect(declaredOversize.status).toBe(413);
-      await expect(declaredOversize.json()).resolves.toMatchObject({ title: "Fotoğraf çok büyük", status: 413 });
+      await expect(declaredOversize.json()).resolves.toMatchObject({ title: "Fotoğraf çok büyük", status: 413, code: "club_profile_picture_too_large" });
 
       const oversizeFile = new Uint8Array(CLUB_PROFILE_PICTURE_MAX_BYTES + 1);
       oversizeFile.set(png);

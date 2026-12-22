@@ -131,8 +131,10 @@ describe("error answers in the source", () => {
       "NextResponse.json(payload);",
       "NextResponse.json(payload, { status: 201 });",
       "new NextResponse(null, { status: 204 });",
+      "NextResponse.json(payload, { status: created ? 201 : 200 });",
+      'NextResponse.json({ error: "x" }, { status: known ? 409 : 200 });',
     ].join("\n");
-    expect(answersWithoutCode("x.ts", text)).toEqual(["x.ts:1", "x.ts:2", "x.ts:3", "x.ts:4"]);
+    expect(answersWithoutCode("x.ts", text)).toEqual(["x.ts:1", "x.ts:2", "x.ts:3", "x.ts:4", "x.ts:10"]);
   });
 
   it("every one carries a code; build it with `errorResponse` or `problemResponse`", () => {

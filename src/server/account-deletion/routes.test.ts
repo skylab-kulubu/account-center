@@ -13,6 +13,7 @@ import {
 } from "@/server/auth/http";
 import {
   AccountDeletionOutcomeUnknownError,
+  AccountDeletionConfirmationMismatchError,
   AccountDeletionProofError,
   AccountDeletionSudoRejectedError,
   AccountDeletionUnavailableError,
@@ -298,6 +299,26 @@ describe("account deletion BFF routes", () => {
     expect(response.cookies.get(ACCOUNT_DELETION_RECEIPT_COOKIE)?.sameSite).toBe("strict");
   });
 
+  it("says the confirmation text did not match, not that the proof lapsed", async () => {
+    mocks.submit.mockRejectedValue(new AccountDeletionConfirmationMismatchError());
+    const cookies = `${SESSION_COOKIE}=${handle}; ${ACCOUNT_DELETION_PROOF_COOKIE}=${proof}; ${ACCOUNT_DELETION_RECEIPT_COOKIE}=${localReceipt}`;
+    const body = "csrfToken=csrf&confirmation=hesabimi+sil";
+
+    const browserResponse = await submit(navigationMutation("/api/account/deletion", body, cookies));
+    expect(browserResponse.status).toBe(303);
+    expect(browserResponse.headers.get("location")).toBe(
+      "https://my.yildizskylab.com/delete-account?deletionError=confirmation_mismatch",
+    );
+    expect(browserResponse.cookies.get(ACCOUNT_DELETION_PROOF_COOKIE)?.value).toBe("");
+    expect(browserResponse.cookies.get(ACCOUNT_DELETION_RECEIPT_COOKIE)?.value).toBe("");
+    expect(browserResponse.cookies.get(SESSION_COOKIE)).toBeUndefined();
+
+    const apiResponse = await submit(mutation("/api/account/deletion", body, cookies));
+    expect(apiResponse.status).toBe(400);
+    expect(apiResponse.headers.get("set-cookie")).toBeNull();
+    await expect(apiResponse.json()).resolves.toEqual({ error: "invalid_request", code: "confirmation_mismatch" });
+  });
+
   it("redirects an expired browser proof to branded recovery but preserves API 400 semantics", async () => {
     mocks.submit.mockRejectedValue(new AccountDeletionProofError());
     const cookies = `${SESSION_COOKIE}=${handle}; ${ACCOUNT_DELETION_PROOF_COOKIE}=${proof}; ${ACCOUNT_DELETION_RECEIPT_COOKIE}=${localReceipt}`;
@@ -400,7 +421,7 @@ describe("account deletion BFF routes", () => {
     mocks.retry.mockRejectedValueOnce(foreign("AccountDeletionProofError"));
     const refusedRetry = await retry(retryRequest());
     expect(refusedRetry.status).toBe(400);
-    await expect(refusedRetry.json()).resolves.toEqual({ error: "invalid_request", code: "request_malformed" });
+    await expect(refusedRetry.json()).resolves.toEqual({ error: "invalid_request", code: "deletion_not_retryable" });
     mocks.retry.mockRejectedValueOnce(foreign("AccountDeletionUnavailableError"));
     expect((await retry(retryRequest())).status).toBe(503);
   });

@@ -397,6 +397,8 @@ test("native deletion errors return to branded actionable recovery UI", async ({
   }));
   await submitInjectedForm(page, "/api/account/deletion", /\/delete-account\?deletionError=proof_expired$/);
   await expect(page.getByRole("status")).toContainText("Doğrulamanın süresi doldu");
+  await gotoAuthenticatedPage(page, "/delete-account?deletionError=confirmation_mismatch");
+  await expect(page.getByRole("status")).toContainText("Onay metni eşleşmedi. Yeniden dene.");
   expect(await page.content()).not.toContain("provider unavailable");
 });
 
