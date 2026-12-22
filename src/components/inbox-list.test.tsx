@@ -78,6 +78,36 @@ describe("InboxList", () => {
     expect(screen.getByText("Bildirimler 90 gün tutulur.")).toBeInTheDocument();
   });
 
+  it("shows an item without a link as text: only its own buttons take the focus", () => {
+    render(<InboxList csrfToken="csrf-proof" initial={{ items: [{ ...unread, link: "" }, read], nextCursor: null }} />);
+    const row = screen.getByText(unread.title).closest("li") as HTMLElement;
+    expect(within(row).queryByRole("link")).toBeNull();
+    expect(within(row).getByRole("img", { name: "Okunmadı" })).toBeInTheDocument();
+    expect(within(row).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      `${unread.title}: okundu yap`,
+      `${unread.title}: arşivle`,
+    ]);
+  });
+
+  it("marks all read also when the only unread item could not be shown", async () => {
+    render(<InboxList csrfToken="csrf-proof" initial={{ items: [read], nextCursor: null, skipped: { count: 1, unread: 1 } }} />);
+    const readAll = screen.getByRole("button", { name: /Hepsini okundu yap/ });
+    expect(readAll).toBeEnabled();
+    fireEvent.click(readAll);
+    await waitFor(() => expect(posts()).toContain("/api/account/inbox/read-all"));
+    await waitFor(() => expect(readAll).toHaveAttribute("aria-busy", "false"));
+    expect(readAll).toBeDisabled();
+  });
+
+  it("does not call a page empty when none of its items could be shown, and still leads to the older ones", async () => {
+    render(<InboxList csrfToken="csrf-proof" initial={{ items: [], nextCursor: "next_1", skipped: { count: 2, unread: 0 } }} />);
+    expect(screen.getByText("Bildirimler gösterilemiyor.")).toBeInTheDocument();
+    expect(screen.queryByText("Bildirim yok.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Daha eski bildirimler" }));
+    expect(await screen.findByText("Geçen haftanın bildirimi")).toBeInTheDocument();
+    expect(screen.queryByText("Bildirimler gösterilemiyor.")).toBeNull();
+  });
+
   it("marks one read, archives one and marks all read", async () => {
     render(<InboxList csrfToken="csrf-proof" initial={{ items: [unread, read], nextCursor: null }} />);
     await waitFor(() => expect(posts()).toContain("/api/account/inbox/seen-all"));
