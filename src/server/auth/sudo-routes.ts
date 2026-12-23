@@ -23,6 +23,7 @@ import { SudoSessionInactiveError } from "@/server/auth/sudo";
 import type { SudoMethod, SudoProofMethod } from "@/server/auth/sudo";
 import { resolveSudoMethods } from "@/server/auth/sudo-methods";
 import type { BrowserSession } from "@/server/auth/types";
+import { errorResponse, forbiddenResponse } from "@/server/error-response";
 import {
   AccountAccessTokenContractError,
   AccountAccessTokenExpiredError,
@@ -103,7 +104,7 @@ function problemResponse(
   problem: SudoRouteProblem,
   headers: Record<string, string> = {},
 ) {
-  return noStore(NextResponse.json(problem, { status, headers }));
+  return errorResponse(problem, { status, headers });
 }
 
 function retryAfterHeaders(seconds: number | null | undefined): Record<string, string> {
@@ -237,10 +238,6 @@ function failureReason(error: unknown): NonNullable<Parameters<typeof logAuthEve
   if (error instanceof SkyAccountUnavailableError) return "provider_unavailable";
   if (error instanceof SudoSessionInactiveError) return "sudo_storage_failed";
   return "contract_blocked";
-}
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
 }
 
 /**
@@ -491,15 +488,12 @@ export async function sudoReauthenticateRoute(request: NextRequest) {
     form = await readUrlEncodedBody(request, { maxBytes: 1_024, exactContentType: true });
   } catch (error) {
     const status = error instanceof RequestBodyError ? error.status : 400;
-    return noStore(NextResponse.json({ error: "invalid_request" }, { status }));
+    return errorResponse({ error: "invalid_request" }, { status });
   }
   const returnTo = normalizeReturnTo(form.get("returnTo"));
   const unavailable = () => {
     if (!htmlNavigation) {
-      return noStore(NextResponse.json({ error: "unavailable" }, {
-        status: 503,
-        headers: { "Retry-After": "3" },
-      }));
+      return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
     }
     const destination = new URL(returnTo, services.config.appUrl);
     destination.searchParams.set("sudo", "unavailable");

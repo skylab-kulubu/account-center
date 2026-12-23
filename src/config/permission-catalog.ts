@@ -88,6 +88,14 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
         label: "Haber yönetimi",
         description: "Her ekibin ve kulübün haberini yazabilir, arşivleyebilir ve arşivden geri getirebilirsin.",
       },
+      "workspace:manage": {
+        label: "Çalışma alanı yönetimi",
+        description: "Her ekibin çalışma alanını yönetebilirsin: toplantı, yoklama, görev ve değerlendirme.",
+      },
+      "subject-request:manage": {
+        label: "Kişisel veri başvuruları",
+        description: "Kişisel veri başvurularının kaydını görebilir ve yönetebilirsin.",
+      },
       "media:manage": {
         label: "Medya yönetimi",
         description: "Yüklenen medyayı listeleyebilir ve silebilirsin.",

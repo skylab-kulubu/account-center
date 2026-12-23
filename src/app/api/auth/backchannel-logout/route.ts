@@ -8,6 +8,7 @@ import { noStore } from "@/server/auth/http";
 import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { readUrlEncodedBody, RequestBodyError } from "@/server/auth/request-body";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse } from "@/server/error-response";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,11 @@ export async function POST(request: NextRequest) {
     parameters = await readUrlEncodedBody(request, { maxBytes: 16_384 });
   } catch (error) {
     const status = error instanceof RequestBodyError ? error.status : 400;
-    return noStore(NextResponse.json({ error: "invalid_request" }, { status }));
+    return errorResponse({ error: "invalid_request" }, { status });
   }
   const logoutTokens = parameters.getAll("logout_token");
   if (logoutTokens.length !== 1 || !logoutTokens[0]) {
-    return noStore(NextResponse.json({ error: "invalid_request" }, { status: 400 }));
+    return errorResponse({ error: "invalid_request" }, { status: 400 });
   }
 
   try {
@@ -43,6 +44,6 @@ export async function POST(request: NextRequest) {
       error instanceof BackchannelLogoutReplayError
       ? 400
       : 503;
-    return noStore(NextResponse.json({ error: "invalid_request" }, { status }));
+    return errorResponse({ error: "invalid_request", ...(status === 503 ? { code: "unavailable" } : {}) }, { status });
   }
 }

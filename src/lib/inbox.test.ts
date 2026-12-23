@@ -30,6 +30,31 @@ describe("inbox contract", () => {
     expect(parseInboxPage({ items: [], next_cursor: null })).toEqual({ items: [], nextCursor: null });
   });
 
+  it("reads an item without a link, as SkyNotify answers it (`null`), and one whose link is missing or empty", () => {
+    const { link: _link, ...missing } = raw;
+    void _link;
+    for (const item of [{ ...raw, link: null }, { ...raw, link: "" }, missing]) {
+      expect(parseInboxItem(item)).toMatchObject({ id: raw.id, link: "" });
+      expect(parseInboxPage({ items: [item], next_cursor: null })).not.toHaveProperty("skipped");
+    }
+  });
+
+  it("leaves out an item it cannot read, counts it and keeps the others and the cursor", () => {
+    const readAt = "2026-10-25T10:00:00Z";
+    const page = parseInboxPage({
+      items: [{ ...raw, link: 7 }, raw, { ...raw, title: "", read_at: readAt }, null],
+      next_cursor: "next_1",
+    });
+    expect(page?.items.map(({ title }) => title)).toEqual([raw.title]);
+    expect(page?.nextCursor).toBe("next_1");
+    expect(page?.skipped).toEqual({ count: 3, unread: 2 });
+    expect(parseInboxPage({ items: [{ ...raw, id: "../x" }], next_cursor: "next_1" })).toEqual({
+      items: [],
+      nextCursor: "next_1",
+      skipped: { count: 1, unread: 1 },
+    });
+  });
+
   it("fails closed on a body that is not the documented one", () => {
     for (const bad of [
       { ...raw, id: "../x" },
@@ -38,12 +63,14 @@ describe("inbox contract", () => {
       { ...raw, created_at: "yesterday" },
       { ...raw, read_at: 5 },
       { ...raw, type: "Event Ticket" },
+      { ...raw, link: 7 },
+      { ...raw, link: "x".repeat(2049) },
     ]) {
       expect(parseInboxItem(bad)).toBeNull();
     }
-    expect(parseInboxPage({ items: [raw, { ...raw, link: 7 }], next_cursor: null })).toBeNull();
     expect(parseInboxPage({ items: [raw], next_cursor: "has space" })).toBeNull();
     expect(parseInboxPage({ next_cursor: null })).toBeNull();
+    expect(parseInboxPage({ items: Array.from({ length: 101 }, () => raw), next_cursor: null })).toBeNull();
   });
 
   it("reads the counts", () => {

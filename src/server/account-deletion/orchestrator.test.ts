@@ -9,6 +9,7 @@ import {
 import {
   AccountDeletionOrchestrator,
   AccountDeletionOutcomeUnknownError,
+  AccountDeletionConfirmationMismatchError,
   AccountDeletionProofError,
   AccountDeletionSudoRejectedError,
   AccountDeletionUnavailableError,
@@ -355,6 +356,21 @@ describe("account deletion orchestration", () => {
     ]);
   });
 
+  it("tells a confirmation text that does not match from a lapsed proof, and calls core with neither", async () => {
+    const { orchestrator, core } = fixture();
+    const fresh = await reauthenticate(orchestrator);
+    const submit = (confirmation: string, proofReference = fresh.proofReference) => orchestrator.submit({
+      session,
+      proofReference,
+      localReceipt: fresh.localReceipt,
+      confirmation,
+    });
+
+    await expect(submit("hesabımı sil")).rejects.toBeInstanceOf(AccountDeletionConfirmationMismatchError);
+    await expect(submit("HESABIMI SİL", "x".repeat(43))).rejects.toBeInstanceOf(AccountDeletionProofError);
+    expect(core.initiate).not.toHaveBeenCalled();
+  });
+
   it("calls core with nothing when the confirmation cannot be recorded", async () => {
     const { orchestrator, core, repository } = fixture();
     const fresh = await reauthenticate(orchestrator);
@@ -463,7 +479,7 @@ describe("account deletion orchestration", () => {
       proofReference: fresh.proofReference,
       localReceipt: fresh.localReceipt,
       confirmation: "hesabımı sil",
-    })).rejects.toBeInstanceOf(AccountDeletionProofError);
+    })).rejects.toBeInstanceOf(AccountDeletionConfirmationMismatchError);
     expect(forget).not.toHaveBeenCalled();
 
     const result = await orchestrator.submit({

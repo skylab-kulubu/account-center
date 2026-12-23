@@ -15,8 +15,8 @@ import {
 } from "@/server/auth/http";
 import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 import { inboxDisabledProblem, toInboxProblem } from "@/server/inbox/problem";
-import type { InboxProblem } from "@/server/inbox/problem";
 import { inboxServiceFor } from "@/server/inbox/service";
 import type { InboxService } from "@/server/inbox/service";
 import { SkyNotifyInboxError } from "@/server/skynotify/inbox-client";
@@ -32,13 +32,6 @@ import { SkyNotifyInboxError } from "@/server/skynotify/inbox-client";
 
 type Services = ReturnType<typeof getAuthServices>;
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };
-
-function problemResponse(request: NextRequest, problem: InboxProblem) {
-  return noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    { status: problem.status, headers: { "content-type": "application/problem+json" } },
-  ));
-}
 
 function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
   if (sessionUse.rotatedHandle) setSessionCookie(response, sessionUse.rotatedHandle, sessionUse.session.absoluteExpiresAt);
@@ -84,7 +77,7 @@ async function authenticateRead(request: NextRequest): Promise<Authenticated> {
 async function authenticateMutation(request: NextRequest): Promise<Authenticated> {
   const services = getAuthServices();
   if (!sessionMutationHasExactOrigin(request, services.config)) {
-    return { ok: false, response: noStore(NextResponse.json({ error: "forbidden" }, { status: 403 })) };
+    return { ok: false, response: forbiddenResponse() };
   }
   const authorization = await services.sessionAccess.authenticateMutation(
     request.cookies.get(SESSION_COOKIE)?.value,
@@ -94,7 +87,7 @@ async function authenticateMutation(request: NextRequest): Promise<Authenticated
     { allowRotation: false },
   );
   if (authorization.status === "forbidden") {
-    return { ok: false, response: noStore(NextResponse.json({ error: "forbidden" }, { status: 403 })) };
+    return { ok: false, response: forbiddenResponse() };
   }
   if (authorization.status === "unavailable") return { ok: false, response: accountAccessUnavailableResponse() };
   if (authorization.status === "blocked") return { ok: false, response: authenticationRequiredResponse(true) };

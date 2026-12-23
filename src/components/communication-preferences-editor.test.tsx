@@ -118,7 +118,7 @@ describe("CommunicationPreferencesEditor", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" }));
 
-    await screen.findByText(/Tümü kapalı/);
+    await screen.findByText(/Duyurular ve haberler kapalı/);
     expect(sentItems(fetch)).toEqual([{ category: "all", enabled: false }]);
     expect(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" })).not.toBeChecked();
     // The rows keep their own values; they are only dimmed.
@@ -179,6 +179,67 @@ describe("CommunicationPreferencesEditor", () => {
     expect(screen.getByText(/E-postandaki tercih: “AIRLAB · Duyurular”/)).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: /AIRLAB/ }).closest("tr")).toHaveAttribute("data-focused");
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("turns a team's work e-mail off and on, one switch per team core gives one for", async () => {
+    const off = structuredClone(view);
+    off.teams[0]!.kinds = {
+      ...off.teams[0]!.kinds,
+      calisma: { explicit: false, enabled: false, origin: "explicit", from: null, effective: false },
+    };
+    fetch.mockResolvedValueOnce(respond({ preferences: off }));
+    renderEditor();
+
+    const section = screen.getByRole("region", { name: "Ekip çalışması" });
+    expect(within(section).getAllByRole("switch")).toHaveLength(1);
+    expect(section).toHaveTextContent("Görev e-postaları");
+    const work = within(section).getByRole("switch", { name: "WEBLAB · Ekip çalışması" });
+    expect(work).toBeChecked();
+
+    fireEvent.click(work);
+    await screen.findByText("WEBLAB · Ekip çalışması kapatıldı.");
+    expect(sentItems(fetch)).toEqual([{ category: `team:${ids.weblab}:calisma`, enabled: false }]);
+    expect(work).not.toBeChecked();
+
+    fireEvent.click(work);
+    await screen.findByText("WEBLAB · Ekip çalışması açıldı.");
+    expect(sentItems(fetch, 1)).toEqual([{ category: `team:${ids.weblab}:calisma`, enabled: true }]);
+    expect(work).toBeChecked();
+  });
+
+  it("keeps the team work switch out of the master switch's reach", () => {
+    const off = structuredClone(view);
+    off.master = { ...off.master, explicit: false, enabled: false, origin: "explicit", effective: false };
+    renderEditor(null, off);
+
+    const work = screen.getByRole("switch", { name: "WEBLAB · Ekip çalışması" });
+    expect(work).toBeChecked();
+    expect(work.closest("[data-dimmed]")).toBeNull();
+  });
+
+  it("has no team work section without a team or with a core that gives no switch", () => {
+    renderEditor(null, { ...view, teams: [] });
+    expect(screen.queryByText("Ekip çalışması")).toBeNull();
+    cleanup();
+
+    const older = structuredClone(view);
+    older.teams[0]!.kinds = { duyuru: view.teams[0]!.kinds.duyuru, haber: view.teams[0]!.kinds.haber };
+    renderEditor(null, older);
+    expect(screen.queryByText("Ekip çalışması")).toBeNull();
+    expect(screen.getByRole("switch", { name: "WEBLAB · Duyurular" })).toBeChecked();
+  });
+
+  it("highlights the team work switch a link names, not the team's News row", () => {
+    renderEditor(`team:${ids.weblab}:calisma`);
+
+    expect(screen.getByText("E-postandaki tercih: “WEBLAB · Ekip çalışması”")).toBeInTheDocument();
+    expect(document.querySelector("tr[data-focused]")).toBeNull();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    cleanup();
+
+    // A team whose work the person is no longer in: nothing to show first.
+    renderEditor(`team:${ids.airlab}:calisma`);
+    expect(screen.queryByText(/E-postandaki tercih/)).toBeNull();
   });
 
   it("shows core's refusal and keeps the switch as it was", async () => {
@@ -263,7 +324,8 @@ describe("CommunicationPreferencesEditor", () => {
     expect(page.querySelectorAll('[role="switch"]').length).toBeGreaterThan(0);
     expect(page.querySelector('[role="combobox"]')).not.toBeNull();
     // The page CSP lets style attributes through (style-src-attr) and nothing else inline.
-    const styled = [...page.querySelectorAll("[style]")];
+    // The settings list's own frame (skylcn's ListPanel) carries one on every page.
+    const styled = [...page.querySelectorAll("[style]")].filter((element) => !element.matches("[data-slot='swap'] > div"));
     expect(styled.length).toBeGreaterThan(0);
     for (const element of styled) {
       expect(element.tagName).toBe("INPUT");

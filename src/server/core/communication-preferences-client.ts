@@ -5,6 +5,7 @@ import {
   isPreferenceCategory,
   MAX_PREFERENCE_CHANGES,
   parseCommunicationPreferencesView,
+  TEAM_WORK_KIND,
 } from "@/lib/communication-preferences";
 import type { CommunicationPreferencesView, PreferenceChange } from "@/lib/communication-preferences";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
@@ -135,6 +136,14 @@ function emailKindsOf(value: unknown) {
   return isRecord(value) ? { duyuru: emailCellOf(value.duyuru), haber: emailCellOf(value.haber) } : value;
 }
 
+/** A team's switches: the News kinds and, where core gives one, its work's. */
+function emailTeamKindsOf(value: unknown) {
+  const news = emailKindsOf(value);
+  return isRecord(value) && isRecord(news) && value[TEAM_WORK_KIND] !== undefined
+    ? { ...news, [TEAM_WORK_KIND]: emailCellOf(value[TEAM_WORK_KIND]) }
+    : news;
+}
+
 function rowOf(value: unknown, depth: number): unknown {
   if (!isRecord(value) || depth > 32) return value;
   return {
@@ -144,7 +153,7 @@ function rowOf(value: unknown, depth: number): unknown {
     path: value.path,
     member: value.member,
     hidden: value.hidden ?? false,
-    kinds: emailKindsOf(value.kinds),
+    kinds: emailTeamKindsOf(value.kinds),
     children: Array.isArray(value.children) ? value.children.map((child) => rowOf(child, depth + 1)) : value.children,
   };
 }

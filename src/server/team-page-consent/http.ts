@@ -16,6 +16,7 @@ import {
 import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
 import { CoreConsentError } from "@/server/core/consents-client";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 import type { AccountProblem } from "@/server/keycloak-account/problem";
 import { toAccountProblem } from "@/server/keycloak-account/problem";
 import { teamPageConsentServiceFor } from "@/server/team-page-consent/service";
@@ -99,15 +100,6 @@ export function toTeamPageConsentProblem(error: unknown, failedTitle = "Ekip say
 type Services = ReturnType<typeof getAuthServices>;
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };
 
-function problemResponse(request: NextRequest, problem: TeamPageConsentProblem) {
-  const response = noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    { status: problem.status, headers: { "content-type": "application/problem+json" } },
-  ));
-  if (problem.retryAfterSeconds !== undefined) response.headers.set("Retry-After", String(problem.retryAfterSeconds));
-  return response;
-}
-
 function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
   if (sessionUse.rotatedHandle) setSessionCookie(response, sessionUse.rotatedHandle, sessionUse.session.absoluteExpiresAt);
   return response;
@@ -141,7 +133,7 @@ type Authenticated =
 async function authenticateMutation(request: NextRequest): Promise<Authenticated> {
   const services = getAuthServices();
   if (!sessionMutationHasExactOrigin(request, services.config)) {
-    return { ok: false, response: noStore(NextResponse.json({ error: "forbidden" }, { status: 403 })) };
+    return { ok: false, response: forbiddenResponse() };
   }
   const authorization = await services.sessionAccess.authenticateMutation(
     request.cookies.get(SESSION_COOKIE)?.value,
@@ -149,7 +141,7 @@ async function authenticateMutation(request: NextRequest): Promise<Authenticated
     { allowRotation: true },
   );
   if (authorization.status === "forbidden") {
-    return { ok: false, response: noStore(NextResponse.json({ error: "forbidden" }, { status: 403 })) };
+    return { ok: false, response: forbiddenResponse() };
   }
   if (authorization.status === "unavailable") return { ok: false, response: accountAccessUnavailableResponse() };
   if (authorization.status === "blocked") return { ok: false, response: authenticationRequiredResponse(true) };

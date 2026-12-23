@@ -64,6 +64,9 @@ describe("Core communication preferences HTTP client", () => {
     const [own] = view.teams;
     expect(own?.code).toBe("WEBLAB");
     expect(own?.children.map(({ code }) => code)).toEqual(["FRONT", "BACK"]);
+    // The Team work switch is the top team's; a sub-team has none of its own.
+    expect(own?.kinds.calisma).toEqual({ explicit: null, enabled: true, origin: "default", from: null, effective: true });
+    expect(own?.children[0]?.kinds).not.toHaveProperty("calisma");
     // BACK: the person is not in it, its News reaches them from WEBLAB ("üst ekipten").
     expect(own?.children[1]?.kinds.duyuru).toMatchObject({ origin: "default", from: weblab, enabled: true });
     expect(view.following[0]?.children[0]?.kinds.haber).toMatchObject({ origin: "inherited", from: airlab });
@@ -77,6 +80,14 @@ describe("Core communication preferences HTTP client", () => {
     const older = { ...fixture };
     delete older.tracking;
     expect(parseCoreScreen(older).master.enabled).toBe(true);
+  });
+
+  it("reads a core without the Team work switch as well", () => {
+    const older = JSON.parse(JSON.stringify(fixture)) as { teams: Array<{ kinds: Record<string, unknown> }> };
+    delete older.teams[0]!.kinds.calisma;
+    const [own] = parseCoreScreen(older).teams;
+    expect(own?.kinds.duyuru.enabled).toBe(true);
+    expect(own?.kinds).not.toHaveProperty("calisma");
   });
 
   it("ignores channels and members it does not know", () => {
@@ -104,6 +115,7 @@ describe("Core communication preferences HTTP client", () => {
     await new CoreCommunicationPreferencesHttpClient(baseUrl).update(accessToken, [
       { category: `team:${weblab}:duyuru`, enabled: false },
       { category: "club:haber", enabled: null },
+      { category: `team:${weblab}:calisma`, enabled: false },
     ]);
 
     const [, init] = fetch.mock.calls[0] as [URL, RequestInit];
@@ -117,6 +129,7 @@ describe("Core communication preferences HTTP client", () => {
       items: [
         { category: `team:${weblab}:duyuru`, channel: "email", enabled: false },
         { category: "club:haber", channel: "email", enabled: null },
+        { category: `team:${weblab}:calisma`, channel: "email", enabled: false },
       ],
     });
   });

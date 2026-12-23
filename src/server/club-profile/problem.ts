@@ -22,8 +22,8 @@ import {
 import type { AccountProblem } from "@/server/keycloak-account/problem";
 import { toAccountProblem } from "@/server/keycloak-account/problem";
 
-/** RFC 7807 problem for the club-profile surface; `field` names the rejected form field when there is one. */
-export type ClubProfileProblem = AccountProblem & { field?: ClubProfileEditableField };
+/** RFC 7807 problem for the club-profile surface; `field` names the rejected form field when there is one, `code` the cause when `type` covers several. */
+export type ClubProfileProblem = AccountProblem & { code?: string; field?: ClubProfileEditableField };
 
 const PROBLEM_BASE = "https://my.yildizskylab.com/problems/";
 
@@ -57,6 +57,7 @@ export const pictureTooLargeProblem: ClubProfileProblem = {
   title: "Fotoğraf çok büyük",
   status: 413,
   detail: "En fazla 5 MB bir PNG, JPEG ya da WebP seç.",
+  code: "club_profile_picture_too_large",
 };
 
 /** Whether the failure came from the core client, as opposed to the Keycloak session or token path. */
@@ -104,6 +105,7 @@ function rejectedProblem(status: number): ClubProfileProblem {
       title: "Dosya türü desteklenmiyor",
       status: 415,
       detail: "PNG, JPEG ya da WebP seç.",
+      code: "club_profile_picture_unsupported_type",
     };
   }
   if (status === 429) {
@@ -112,6 +114,7 @@ function rejectedProblem(status: number): ClubProfileProblem {
       title: "Çok fazla deneme",
       status: 429,
       detail: "Biraz bekleyip yeniden dene.",
+      code: "club_profile_rate_limited",
     };
   }
   return {
@@ -141,6 +144,7 @@ export function toClubProfileProblem(error: unknown, failedTitle = "Kulüp profi
         title: "Dosya türü desteklenmiyor",
         status: 415,
         detail: "PNG, JPEG ya da WebP seç.",
+        code: "club_profile_picture_unsupported_type",
       };
     }
     return {
@@ -148,6 +152,7 @@ export function toClubProfileProblem(error: unknown, failedTitle = "Kulüp profi
       title: "Dosya boş",
       status: 400,
       detail: "Başka bir fotoğraf seç.",
+      code: "club_profile_picture_empty",
     };
   }
   if (error instanceof RequestBodyError) {

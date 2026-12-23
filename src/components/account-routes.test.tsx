@@ -100,9 +100,14 @@ describe("account route metadata", () => {
     expect(accountRouteDepth("/unknown")).toBe(1);
   });
 
-  it("redirects the retired /personal-information path to /identity permanently", async () => {
+  it("redirects the retired addresses, and no others, to their pages permanently", async () => {
     const redirects = await nextConfig.redirects!();
-    expect(redirects).toContainEqual({ source: "/personal-information", destination: "/identity", permanent: true });
+    expect(redirects).toEqual([
+      { source: "/personal-information", destination: "/identity", permanent: true },
+      { source: "/izinler", destination: "/permissions", permanent: true },
+      { source: "/guvenlik", destination: "/security", permanent: true },
+    ]);
+    for (const { destination } of redirects) expect(matchAccountRoute(destination)).not.toBeNull();
   });
 
   it("titles a page from its metadata and links a sub-page back to its section, with no description", () => {

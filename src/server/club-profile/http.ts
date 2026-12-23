@@ -22,10 +22,10 @@ import {
   isCoreProfileError,
   toClubProfileProblem,
 } from "@/server/club-profile/problem";
-import type { ClubProfileProblem } from "@/server/club-profile/problem";
 import { clubProfileServiceFor, toClubProfileView } from "@/server/club-profile/service";
 import type { ClubProfileService } from "@/server/club-profile/service";
 import { ClubProfilePictureError, ClubProfileValidationError } from "@/server/club-profile/validation";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 
 /**
  * Browser BFF routes for the club profile. Reads need an active session behind
@@ -40,17 +40,6 @@ export const PICTURE_BODY_OVERHEAD_BYTES = 64 * 1_024;
 
 type Services = ReturnType<typeof getAuthServices>;
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };
-
-function problemResponse(request: NextRequest, problem: ClubProfileProblem) {
-  return noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    { status: problem.status, headers: { "content-type": "application/problem+json" } },
-  ));
-}
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
-}
 
 function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
   if (sessionUse.rotatedHandle) {

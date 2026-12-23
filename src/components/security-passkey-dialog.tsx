@@ -196,8 +196,7 @@ export function PasskeyAddDialog({
           error === "passkey_already_registered" ||
           error === "webauthn_origin_not_allowed" ||
           error === "webauthn_invalid" ||
-          error === "challenge_expired" ||
-          error === "invalid_request"
+          error === "challenge_expired"
         ) return { tone: "danger", detail };
         return null;
       }, onAuthenticationRequired);

@@ -258,6 +258,7 @@ describe("security BFF routes", () => {
       expect(response.headers.get("cache-control")).toBe("no-store");
       await expect(response.json()).resolves.toEqual({
         error: "sudo_required",
+        code: "sudo_required",
         reason: "expired",
         methods: ["password", "passkey", "totp"],
         fallback: null,
@@ -287,6 +288,7 @@ describe("security BFF routes", () => {
         expect(answer.status).toBe(428);
         await expect(answer.json()).resolves.toEqual({
           error: "sudo_required",
+          code: "sudo_required",
           reason: "spi_token_required",
           methods: [],
           fallback: "microsoft",
@@ -305,6 +307,7 @@ describe("security BFF routes", () => {
       expect(response.status).toBe(428);
       await expect(response.json()).resolves.toEqual({
         error: "sudo_required",
+        code: "sudo_required",
         reason: "expired",
         methods: ["password", "passkey", "totp"],
         fallback: null,
@@ -336,6 +339,7 @@ describe("security BFF routes", () => {
       expect(response.status).toBe(400);
       await expect(response.json()).resolves.toEqual({
         error: "password_policy",
+        code: "password_policy",
         detail: "Geçersiz Şifre: En az 12 karakter uzunluğunda olmalı.",
         policy: "invalidPasswordMinLengthMessage",
         params: [12],
@@ -357,7 +361,10 @@ describe("security BFF routes", () => {
       for (const [answer, status] of cases) {
         const response = await answer;
         expect(response.status).toBe(status);
-        await expect(response.json()).resolves.toMatchObject({ error: "invalid_request" });
+        await expect(response.json()).resolves.toMatchObject({
+          error: "invalid_request",
+          code: status === 413 ? "request_too_large" : "request_malformed",
+        });
       }
       expect(routeMocks.changePassword).not.toHaveBeenCalled();
     });
@@ -587,7 +594,7 @@ describe("security BFF routes", () => {
       routeMocks.deleteCredential.mockRejectedValue(problem("credential_not_found"));
       const response = await deletion(totpReference);
       expect(response.status).toBe(404);
-      await expect(response.json()).resolves.toEqual({ error: "credential_not_found", detail: "Kimlik bilgisi bulunamadı." });
+      await expect(response.json()).resolves.toEqual({ error: "credential_not_found", detail: "Kimlik bilgisi bulunamadı.", code: "credential_not_found" });
     });
   });
 

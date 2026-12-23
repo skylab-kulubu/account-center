@@ -216,6 +216,43 @@ test("a protected page without a session goes through /login straight to the log
   }
 });
 
+test("the Turkish addresses in mails already sent reach their page, signed in or through the sign-in", async ({ playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one assembled-server assertion is sufficient");
+  const fixture = await seedAuthenticatedSession(`old-addresses-${testInfo.retry}`);
+  const signedOut = await playwright.request.newContext({ baseURL: baseUrl, ignoreHTTPSErrors: true });
+  const signedIn = await playwright.request.newContext({
+    baseURL: baseUrl,
+    ignoreHTTPSErrors: true,
+    extraHTTPHeaders: { cookie: `${sessionCookieName}=${fixture.handle}` },
+  });
+
+  try {
+    for (const [oldPath, page] of [["/izinler", "/permissions"], ["/guvenlik", "/security"]] as const) {
+      for (const request of [signedOut, signedIn]) {
+        const moved = await request.get(oldPath, { maxRedirects: 0 });
+        expect(moved.status(), oldPath).toBe(308);
+        expect(new URL(moved.headers().location ?? "", baseUrl).href, oldPath).toBe(`${baseUrl}${page}`);
+      }
+
+      expect((await signedIn.get(page, { maxRedirects: 0 })).status(), page).toBe(200);
+
+      // Signed out, the sign-in returns to the page; a target in the link's query goes nowhere.
+      const hostile = await signedOut.get(`${oldPath}?returnTo=${encodeURIComponent("https://attacker.invalid/")}`, {
+        maxRedirects: 0,
+      });
+      const target = new URL(hostile.headers().location ?? "", baseUrl);
+      expect(target.origin + target.pathname, oldPath).toBe(`${baseUrl}${page}`);
+      const login = await signedOut.get(target.href, { maxRedirects: 0 });
+      expect(login.status(), page).toBe(307);
+      expect(new URL(login.headers().location ?? "", baseUrl).href, page)
+        .toBe(`${baseUrl}/login?returnTo=${encodeURIComponent(page)}`);
+    }
+  } finally {
+    await signedOut.dispose();
+    await signedIn.dispose();
+  }
+});
+
 test("desktop protected pages require OIDC login without a session", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
   const errors = failOnPageErrors(page);
@@ -397,6 +434,8 @@ test("native deletion errors return to branded actionable recovery UI", async ({
   }));
   await submitInjectedForm(page, "/api/account/deletion", /\/delete-account\?deletionError=proof_expired$/);
   await expect(page.getByRole("status")).toContainText("Doğrulamanın süresi doldu");
+  await gotoAuthenticatedPage(page, "/delete-account?deletionError=confirmation_mismatch");
+  await expect(page.getByRole("status")).toContainText("Onay metni eşleşmedi. Yeniden dene.");
   expect(await page.content()).not.toContain("provider unavailable");
 });
 

@@ -11,6 +11,7 @@ import {
   toPublicKeyRequestOptions,
   webauthnSupported,
 } from "@/lib/webauthn";
+import { errorOf } from "@/lib/security-client";
 import type { AssertionOptionsJson } from "@/lib/webauthn";
 
 export type SudoMethod = "password" | "passkey" | "totp" | "email-code";
@@ -287,7 +288,7 @@ export function SudoDialog({
       finish(verification);
       return;
     }
-    const error = isObject(body) && typeof body.error === "string" ? body.error : "";
+    const error = errorOf(body);
     if (response.status === 401 && error === "authentication_required") {
       router.replace(loginPath(returnTo));
       return;

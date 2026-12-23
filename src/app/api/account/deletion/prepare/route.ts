@@ -9,6 +9,7 @@ import {
 } from "@/server/auth/http";
 import { requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse, forbiddenResponse } from "@/server/error-response";
 import { requireAccountSpiSudo, sudoRequiredResponse } from "@/server/auth/sudo-gate";
 import type { SudoSpiProof } from "@/server/auth/sudo-gate";
 import { resolveSudoMethods } from "@/server/auth/sudo-methods";
@@ -24,10 +25,7 @@ import {
 export const dynamic = "force-dynamic";
 
 function unavailableResponse() {
-  return noStore(NextResponse.json({ error: "unavailable" }, {
-    status: 503,
-    headers: { "Retry-After": "3" },
-  }));
+  return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "3" } });
 }
 
 /**
@@ -44,13 +42,10 @@ export async function POST(request: NextRequest) {
   const services = getAuthServices();
   const requestId = requestCorrelationId(request);
   if (!mutationHasExactOrigin(request, services.config)) {
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   if (!services.accountDeletion) {
-    return noStore(NextResponse.json({ error: "unavailable" }, {
-      status: 503,
-      headers: { "Retry-After": "60" },
-    }));
+    return errorResponse({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "60" } });
   }
   const authorization = await services.sessionAccess.authenticateMutation(
     request.cookies.get(SESSION_COOKIE)?.value,
@@ -58,7 +53,7 @@ export async function POST(request: NextRequest) {
     { allowRotation: false },
   );
   if (authorization.status === "forbidden") {
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   if (authorization.status === "missing") return authenticationRequiredResponse();
   if (authorization.status === "unavailable") return accountAccessUnavailableResponse();
