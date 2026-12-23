@@ -13,7 +13,7 @@ export const metadata = { title: route.documentTitle };
  * the six-digit code typed into this page), removing it (Sudo mode) and
  * choosing the Primary e-mail (Sudo mode). The sky-account SPI stays the
  * single place uniqueness and the proof rules are enforced.
- * `?intent=` is the K4c nudge followed from the home page; anything else is
+ * `?intent=` is the primary e-mail nudge followed from the home page; anything else is
  * ignored.
  */
 export default async function EmailPage({

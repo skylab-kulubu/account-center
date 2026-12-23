@@ -65,7 +65,7 @@ test("triggers the production Dokploy deployment only after the gate passed", ()
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
 });
 
-test("tags every published and promoted image sha-<sha7>, the tag a release finds it by (ADR 0103)", () => {
+test("tags every published and promoted image sha-<sha7>, the tag a release finds it by", () => {
   const publish = job("publish");
   const promote = job("promote");
   const scan = job("scan");

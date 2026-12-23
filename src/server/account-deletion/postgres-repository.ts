@@ -193,7 +193,7 @@ function coreDates(status: CoreAccountDeletionStatus) {
  * - Otherwise the stored status stays while its `updated_at` is newer than
  *   core's and not in the future. An older core wrote the next attempt's time
  *   into `updated_at`; such a stamp proves nothing and must not hide a retry's
- *   or a completion's status (account-erasure ticket 13).
+ *   or a completion's status.
  */
 const storedStatusStays = `(status = 'completed'
     OR ($3 <> 'completed' AND updated_at > $6 AND updated_at <= now()))`;

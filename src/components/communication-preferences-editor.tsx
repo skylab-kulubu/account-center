@@ -299,7 +299,7 @@ function EmptyRow({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The "İletişim tercihleri" editor (bilet 09, core
+ * The "İletişim tercihleri" editor (core
  * `docs/communication-preferences.md`): the master switch, the club-wide
  * row, the person's teams as a tree and the teams they follow, each with a
  * Duyurular and a Haberler switch on the e-mail channel, and the work

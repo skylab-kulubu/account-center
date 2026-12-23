@@ -61,7 +61,7 @@ export class AccountReadService {
   /**
    * Validates a token that is already in the server-side session (as opposed
    * to one just minted by a refresh). A stored token that no longer meets the
-   * contract, such as a pre-K2 token with only the `account` audience, means
+   * contract, such as a legacy token with only the `account` audience, means
    * the session is stale, not that the identity provider answered wrongly:
    * the person logs in again, and the login exchange fails closed if Keycloak
    * is still wrong. Expiry is left to the caller.

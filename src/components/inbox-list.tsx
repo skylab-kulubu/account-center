@@ -31,8 +31,8 @@ type Problem = { title: string; detail: string; status: number; code?: string };
 export function InboxNotice({ problem }: { problem: Problem }) {
   const off = problem.code === "inbox_disabled";
   if (problem.code === "inbox_not_enabled") {
-    // The session's token does not name SkyNotify: before e-skylab-keycloak's iletişim-servisi 04 is
-    // released a new login would not change that, so nothing is offered but the sentence.
+    // The session's token does not name SkyNotify: until e-skylab-keycloak's
+    // release adds that audience a new login would not change it, so only the sentence is shown.
     return (
       <Notice icon={BellOff} title={problem.title} tone="info">
         {problem.detail || undefined}

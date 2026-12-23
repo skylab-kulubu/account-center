@@ -438,7 +438,7 @@ jobs:
   # On a push to main, a production commit whose tree main has not tested, or a manual run on
   # either branch: once every test and the smoke test passed, publishes exactly the bytes image
   # tested (same archive hash, same image ID) as <branch>, <branch>-<sha7> and sha-<sha7>. No
-  # rebuild. sha-<sha7> is the tag a release (surum.yml, ADR 0103) finds the image of a commit by.
+  # rebuild. sha-<sha7> is the tag a release (surum.yml) finds the image of a commit by.
   publish:
     needs: [scope, verify, browser, migration-compatibility, image]
     if: needs.image.result == 'success' && needs.image.outputs.archive-sha256 != ''
@@ -447,7 +447,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-      # GitHub artifact attestation of the published digest (promote verifies it, ADR 0105).
+      # GitHub artifact attestation of the published digest (promote verifies it).
       id-token: write
       attestations: write
     env:
@@ -483,7 +483,7 @@ jobs:
             test "$(docker image inspect --format '{{.Id}}' "$target")" = "$source_image_id"
             docker push "$target"
           done
-          # sha-<sha7> never moves (ADR 0103): if it exists (a re-run) it must already name the image
+          # sha-<sha7> never moves: if it exists (a re-run) it must already name the image
           # just pushed, and is left as it is; otherwise it is pushed.
           sha_tag="$IMAGE:sha-${GITHUB_SHA::7}"
           if docker buildx imagetools inspect --raw "$sha_tag" >/dev/null 2>&1; then
@@ -518,7 +518,7 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
       # SLSA build provenance of the published digest, signed by this workflow (Sigstore) and pushed
-      # to the registry too. promote verifies it before it moves production (ADR 0105).
+      # to the registry too. promote verifies it before it moves production.
       - name: Attest the published image (GitHub artifact attestation)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -535,7 +535,7 @@ jobs:
           retention-days: 90
 
   # Trivy scan (HIGH and CRITICAL, into code scanning) of the image publish pushed, by e-skylab's
-  # shared workflow (ADR 0103), pinned to a full commit SHA and its release. It reports, it never
+  # shared workflow, pinned to a full commit SHA and its release. It reports, it never
   # fails, and gate does not wait for it. tarama.yml scans production and latest weekly.
   # The branch's tag, not sha-<sha7>: the tag names the code scanning category, and only a later
   # upload to the same category closes what a new image fixed.
@@ -617,7 +617,7 @@ jobs:
           digest() { docker buildx imagetools inspect --raw "$1" | sha256sum | cut -d' ' -f1; }
           source_digest=$(digest "$source")
           test "sha256:$source_digest" = "$published"
-          # sha-<sha7> never moves (ADR 0103): an existing one must already name this image.
+          # sha-<sha7> never moves: an existing one must already name this image.
           if docker buildx imagetools inspect --raw "$IMAGE:sha-${GITHUB_SHA::7}" >/dev/null 2>&1; then
             existing=$(digest "$IMAGE:sha-${GITHUB_SHA::7}")
             if [[ $existing != "$source_digest" ]]; then

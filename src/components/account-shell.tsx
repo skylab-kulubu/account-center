@@ -64,7 +64,7 @@ export function useInboxUnseen(enabled: boolean, csrfToken: string) {
     if (!enabled) return;
     let cancelled = false;
     // After the session refresh the shell sends at the same moments (mount, focus): a read beside a
-    // rotating refresh would carry the handle the refresh is replacing (iletişim-servisi 07 review).
+    // rotating refresh would carry the handle the refresh is replacing.
     const read = () => {
       void refreshBrowserSession(csrfToken)
         .catch(() => undefined)

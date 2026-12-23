@@ -425,7 +425,7 @@ export function startMockCore({
   };
   /** The mail's keys core was asked to decline with. */
   const declinedKeys = [];
-  /** subject → the person's SkyNotify inbox (`/skynotify/v1/me/inbox…`, iletişim-servisi 07) and the marks it received. */
+  /** subject → the person's SkyNotify inbox (`/skynotify/v1/me/inbox…`) and the marks it received. */
   const inboxes = new Map();
   const inboxFor = (sub) => {
     let state = inboxes.get(sub);
@@ -487,8 +487,8 @@ export function startMockCore({
   };
 
   /**
-   * subject → the addresses SkyNotify no longer mails for the person (`/skynotify/v1/me/email-delivery`,
-   * rabbitmq-olaylar 10). Empty until `PUT /__e2e/email-delivery/{sub}` sets `{ undeliverable: [...] }`.
+   * subject → the addresses SkyNotify no longer mails for the person (`/skynotify/v1/me/email-delivery`).
+   * Empty until `PUT /__e2e/email-delivery/{sub}` sets `{ undeliverable: [...] }`.
    */
   const deliveries = new Map();
 

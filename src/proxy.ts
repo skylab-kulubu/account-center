@@ -21,7 +21,7 @@ const keycloakOrigin = parseKeycloakOrigin(process.env.OIDC_ISSUER);
 const publicPages = new Set(["/login", "/account-deletion", TEAM_INVITATION_DECLINE_PATH]);
 const PREFERENCES_PATH = "/communication-preferences";
 /**
- * The retired native handoff endpoints (ADR-0048). No route answers them any
+ * The retired native handoff endpoints (Keycloak's Web handoff took their place). No route answers them any
  * more; skipping the login redirect lets the router say 404, so an old SkyApp
  * build or a leftover handoff link never shows a login form inside its
  * WebView. It needs no database table; keep it while SkyApp builds that
@@ -32,7 +32,7 @@ const retiredNativeHandoffPaths = new Set(["/handoff", "/v1/native-handoff"]);
 
 /**
  * Account Center has no internal routes left (the native handoff redeem
- * endpoint was the last, retired with ADR-0048), so everything under
+ * endpoint was the last, retired with the native handoff), so everything under
  * `/internal` answers a bare 404 before the session check, whichever way the
  * request arrived. There is no in-cluster caller to tell apart from a request
  * that came through the public edge, so no forwarding header is consulted:

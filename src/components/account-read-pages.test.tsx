@@ -160,7 +160,7 @@ describe("Account REST-backed pages", () => {
     expect(missing).toHaveAccessibleDescription("Eklenmedi");
   });
 
-  it("shows the K4c nudge the e-mail answer names, linking into the e-mail page", async () => {
+  it("shows the primary e-mail nudge the e-mail answer names, linking into the e-mail page", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({
       primaryEmailNudge: "add-personal",
       personalEmail: null,

@@ -1,6 +1,5 @@
 /**
- * App preferences ("Uygulama ayarları", core `docs/app-preferences.md`,
- * ADR 0081): small per-person view settings each app keeps in core. Account
+ * App preferences ("Uygulama ayarları", core `docs/app-preferences.md`): small per-person view settings each app keeps in core. Account
  * Center sees only which apps hold some, how many keys and when they last
  * changed, and may reset an app. It never sees a value.
  */
