@@ -49,6 +49,19 @@ type View =
 
 const quiet = (text: string) => <span className="text-sm text-muted-foreground">{text}</span>;
 
+const againFrom = (day: string) => `Yeniden talep için: ${dayOf(day)}`;
+
+/**
+ * Why a kept form does not open again. A request that waits may be this very
+ * one, its answer lost with the session, so only a text that was not sent is shown.
+ */
+function unopened(target: AccessRequestTarget | undefined, text: string): Done {
+  if (target?.state === "pending") return { tone: "neutral", title: "Bu ekibe katılma talebin zaten bekliyor." };
+  if (target?.state === "member") return { tone: "neutral", title: "Bu ekibin zaten üyesisin." };
+  if (target?.state === "requestable" && target.requestableFrom) return { tone: "neutral", title: againFrom(target.requestableFrom), text };
+  return { tone: "neutral", title: "Bu ekip artık katılma talebi almıyor.", text };
+}
+
 /** A Sub-team's arrow, one step further in for each Team above it. */
 const indents = ["", "ml-3", "ml-8", "ml-13"] as const;
 
@@ -64,7 +77,7 @@ function TargetList({ targets, from, onChoose }: { targets: AccessRequestTarget[
           <SettingsRow
             badge={state === "member" ? quiet("Üyesin") : state === "pending" ? quiet("Talep bekliyor") : undefined}
             buttonRef={groupId === from ? fromRef : undefined}
-            detail={requestableFrom ? `Yeniden talep için: ${dayOf(requestableFrom)}` : undefined}
+            detail={requestableFrom ? againFrom(requestableFrom) : undefined}
             icon={depth > 0
               ? <CornerDownRight aria-hidden="true" className={indents[Math.min(depth, indents.length - 1)]} />
               : <Users aria-hidden="true" />}
@@ -135,7 +148,7 @@ export function AccessRequests() {
       const target = value.targets.find(({ groupId }) => groupId === draft.groupId);
       if (target?.state !== "requestable" || target.requestableFrom) {
         clearDraft();
-        setDone({ tone: "neutral", title: "Bu ekip artık katılma talebi almıyor.", text: draft.justification });
+        setDone(unopened(target, draft.justification));
         return;
       }
       setJustification(draft.justification);

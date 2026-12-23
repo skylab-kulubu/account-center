@@ -200,13 +200,19 @@ describe("a form left by a session that ended", () => {
     expect(kept()).toBe(0);
   });
 
-  it("does not open for a Team that takes no request now", async () => {
+  it.each<[string, AccessRequestTarget[], string, boolean]>([
+    ["waits for a decision", [team("WEBLAB", { state: "pending" })], "Bu ekibe katılma talebin zaten bekliyor.", false],
+    ["has the person in it", [team("WEBLAB", { state: "member" })], "Bu ekibin zaten üyesisin.", false],
+    ["denied the person lately", [team("WEBLAB", { requestableFrom: "2027-01-22T10:00:00Z" })], "Yeniden talep için: 22.01.2027", true],
+    ["is not in the list", [], "Bu ekip artık katılma talebi almıyor.", true],
+    ["has a state this page does not know", [team("WEBLAB", { state: "closed" as AccessRequestTarget["state"] })], "Bu ekip artık katılma talebi almıyor.", true],
+  ])("does not open for a Team that %s, and says so", async (_, teams, sentence, showsText) => {
     await write();
     cleanup();
-    serve([request("WEBLAB")], [team("WEBLAB", { state: "pending" }), team("AILAB")]);
+    serve([], [...teams, team("AILAB")]);
     render(<AccessRequests />);
-    const notice = (await screen.findByText("Bu ekip artık katılma talebi almıyor.")).closest("[role='status']");
-    expect(notice).toHaveTextContent("React yazıyorum.");
+    const notice = (await screen.findByText(sentence)).closest("[role='status']");
+    expect(notice!.textContent!.includes("React yazıyorum.")).toBe(showsText);
     await waitFor(() => expect(notice).toHaveFocus());
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(kept()).toBe(0);
