@@ -184,7 +184,7 @@ Tekil kapatma Account REST oturum kimliğine değil, yerel oturum kimliği ve Ke
 
 Bölüm verisini sayfa açıldıktan sonra tarayıcıda `GET /api/account/access-requests`'ten okur, çünkü Yetkilerim core'suz da çalışır; her değişiklikten sonra yeniden okur. Core özelliği kapalıyken (`404`) ya da `CORE_API_URL` tanımsızken bölüm hiç çizilmez; başka hatada "Ekip talepleri yüklenemedi" ve "Yeniden dene" çıkar. Core'un ret kodları (`access_request_open`, `_member`, `_target`, `_limit`, `_rate`, `_cooldown`) kendi cümleleriyle yazılır, yazılan gerekçe formda kalır. BFF gerekçeyi loglamaz ve saklamaz.
 
-Form açıkken oturum biterse yazılan kaybolmaz: tarayıcı ekibi ve gerekçeyi yalnız o sekmede (`sessionStorage`, `src/lib/access-request-draft.ts`) tutar, girişten dönünce form aynı metinle açılır, kişi yeniden gönderir. Kayıt kişiye bağlıdır (yanıttaki `person`, subject'in özeti); başka hesapla girince silinir. Gönderince, formu kapatınca, çıkış yapınca ya da sayfadan ayrıldıktan 30 dakika sonra da geçersizdir. Metin adrese, çereze ve loga girmez.
+Form açıkken oturum biterse yazılan kaybolmaz: tarayıcı ekibi ve gerekçeyi yalnız o sekmede (`sessionStorage`, `src/lib/access-request-draft.ts`) tutar, girişten dönünce form aynı metinle açılır, kişi yeniden gönderir. Kayıt kişiye bağlıdır (yanıttaki `person`, subject'in özeti); başka hesapla girince ya da sayfadan ayrıldıktan 30 dakika sonra, hangi sayfa açılırsa açılsın silinir. Gönderince, formu kapatınca, tarayıcının Geri tuşuyla sayfadan çıkınca ve çıkış yapınca da silinir. Ekip artık talep almıyorsa form açılmaz; metin kopyalanabilsin diye bir kez gösterilir. Metin adrese, çereze ve loga girmez.
 
 ## Hesap silme
 
@@ -201,4 +201,3 @@ Migration'lar `scripts/migrate.mjs` ile sırayla uygulanır (`account_center_sch
 ## Açık işler
 
 - **Parola sıfırlama** (reset credentials) akışının da okul ya da kişisel adresi tanıması devam ediyor (e-skylab-keycloak; [rollout-v2.md](rollout-v2.md#bekleyen-işler)).
-- **Hesap silme açılışı** (`ACCOUNT_ERASURE_MODE=enforce`): core'un diğer servislere silme komutları ve kapılar tamamlanınca ([account-deletion.md](account-deletion.md#account_erasure_mode-ve-açılış-kapıları)).

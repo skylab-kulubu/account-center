@@ -205,8 +205,42 @@ describe("a form left by a session that ended", () => {
     cleanup();
     serve([request("WEBLAB")], [team("WEBLAB", { state: "pending" }), team("AILAB")]);
     render(<AccessRequests />);
-    await sectionShown();
+    const notice = (await screen.findByText("Bu ekip artık katılma talebi almıyor.")).closest("[role='status']");
+    expect(notice).toHaveTextContent("React yazıyorum.");
+    await waitFor(() => expect(notice).toHaveFocus());
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(kept()).toBe(0);
+  });
+
+  it("gives the focus to 'Ekibe katıl' when the form that opened by itself is closed", async () => {
+    await write();
+    cleanup();
+    render(<AccessRequests />);
+    const dialog = within(await screen.findByRole("dialog", { name: "WEBLAB" }));
+    fireEvent.keyDown(dialog.getByRole("textbox"), { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ekibe katıl" })).toHaveFocus());
+    expect(kept()).toBe(0);
+  });
+
+  it("gives it to the page's heading when that row is gone", async () => {
+    await write();
+    cleanup();
+    render(<main><h1>Yetkiler</h1><AccessRequests /></main>);
+    const dialog = within(await screen.findByRole("dialog", { name: "WEBLAB" }));
+    change.mockResolvedValue(problem(409, "access_request_target", "Bu ekip talep almıyor."));
+    serve([request("AILAB")], []);
+    fireEvent.click(dialog.getByRole("button", { name: "Katılmak istiyorum" }));
+    await screen.findByText("Ekip taleplerim");
+    await waitFor(() => expect(dialog.getByRole("textbox")).toBeEnabled());
+    fireEvent.keyDown(dialog.getByRole("textbox"), { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Yetkiler" })).toHaveFocus());
+  });
+
+  it("is forgotten when the person leaves with the browser's Back", async () => {
+    await write();
+    expect(kept()).toBe(1);
+    fireEvent.popState(window);
+    cleanup();
     expect(kept()).toBe(0);
   });
 

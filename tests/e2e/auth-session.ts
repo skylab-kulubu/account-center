@@ -165,7 +165,7 @@ function contractShapedIdToken(subject: string, sid: string, authenticatedAt: Da
 
 /**
  * A contract-shaped sky-account sudo token (`docs/sky-account-api.md`): the
- * claims core checks on the self-delete intake, with the audience set of both.
+ * claims core checks on the self-delete intake, `aud` `["sky-account","core"]`.
  * Keycloak signs it `HS512` with a key that never leaves the realm, so the
  * signature is random here as well; the BFF treats the token as opaque.
  */

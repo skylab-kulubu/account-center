@@ -39,7 +39,8 @@ type Data =
   | { status: "problem"; detail: string }
   | { status: "ready"; value: AccessRequestsPayload };
 
-type Done = { tone: "positive" | "neutral"; title: string };
+/** `text`: what the person wrote and could not send, to copy. */
+type Done = { tone: "positive" | "neutral"; title: string; text?: string };
 
 type View =
   | { kind: "choose"; from?: string }
@@ -100,6 +101,7 @@ export function AccessRequests() {
   const sending = useRef(false);
   /** The row the dialog was opened from; the focus goes back to it. */
   const trigger = useRef<HTMLElement | null>(null);
+  const joinRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -133,6 +135,7 @@ export function AccessRequests() {
       const target = value.targets.find(({ groupId }) => groupId === draft.groupId);
       if (target?.state !== "requestable" || target.requestableFrom) {
         clearDraft();
+        setDone({ tone: "neutral", title: "Bu ekip artık katılma talebi almıyor.", text: draft.justification });
         return;
       }
       setJustification(draft.justification);
@@ -163,6 +166,14 @@ export function AccessRequests() {
     return () => window.removeEventListener("pagehide", keep);
   }, [view, person, justification]);
 
+  // Leaving with the browser's Back is giving up; the login a session's end leads to is no history move.
+  const working = view !== null;
+  useEffect(() => {
+    if (!working) return;
+    window.addEventListener("popstate", clearDraft);
+    return () => window.removeEventListener("popstate", clearDraft);
+  }, [working]);
+
   function open(next: View, from: HTMLElement) {
     trigger.current = from;
     setDone(null);
@@ -174,9 +185,17 @@ export function AccessRequests() {
   function close() {
     clearDraft();
     setView(null);
-    const from = trigger.current;
     queueMicrotask(() => {
-      if (from?.isConnected) from.focus();
+      // A form that opened by itself after the login has no row it came from.
+      const from = [trigger.current, joinRef.current].find((row) => row?.isConnected);
+      if (from) {
+        from.focus();
+        return;
+      }
+      const heading = document.querySelector<HTMLElement>("main h1");
+      if (!heading) return;
+      heading.tabIndex = -1;
+      heading.focus();
     });
   }
 
@@ -228,7 +247,14 @@ export function AccessRequests() {
   }
 
   if (data.status === "loading" || data.status === "off") return null;
-  const notice = done ? <PageNotice ref={doneRef} title={done.title} tone={done.tone} /> : null;
+  const notice = done ? (
+    <PageNotice
+      detail={done.text ? <span className="whitespace-pre-wrap">{done.text}</span> : undefined}
+      ref={doneRef}
+      title={done.title}
+      tone={done.tone}
+    />
+  ) : null;
   if (data.status === "problem") {
     return (
       <>
@@ -264,6 +290,7 @@ export function AccessRequests() {
         ))}
         {targets.length > 0 ? (
           <SettingsRow
+            buttonRef={joinRef}
             icon={<UserPlus aria-hidden="true" />}
             onPress={(event) => open({ kind: "choose" }, event.currentTarget)}
             title="Ekibe katıl"

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountShell, PHONE_LAYOUT_QUERY, SESSION_REFRESH_INTERVAL_MS } from "@/components/account-shell";
 import { LAUNCHER_LABEL, LAUNCHER_MENU_LABEL, ShellBrand } from "@/components/shell-brand";
 import { useShellInbox } from "@/components/shell-inbox";
-import { saveDraft } from "@/lib/access-request-draft";
+import { DRAFT_LIFETIME_MS, saveDraft } from "@/lib/access-request-draft";
 
 const currentPath = vi.hoisted(() => ({ pathname: "/security" }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -75,6 +75,23 @@ describe("AccountShell", () => {
     render(<AccountShell logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?returnTo=%2Femail%3Fintent%3Dadd-personal"));
     window.history.replaceState(null, "", "/");
+  });
+
+  it("deletes an unsent access request that is old or somebody else's on whichever page opens", () => {
+    const shell = (person: string) => {
+      render(<AccountShell logoutCsrfToken="csrf-value" person={person}><p>İçerik</p></AccountShell>);
+      cleanup();
+      return window.sessionStorage.length;
+    };
+    window.sessionStorage.clear();
+    saveDraft("ada", { groupId: "id-WEBLAB", justification: "React yazıyorum." });
+    expect(shell("ada")).toBe(1);
+    expect(shell("deniz")).toBe(0);
+
+    vi.useFakeTimers();
+    saveDraft("ada", { groupId: "id-WEBLAB", justification: "React yazıyorum." });
+    vi.advanceTimersByTime(DRAFT_LIFETIME_MS);
+    expect(shell("ada")).toBe(0);
   });
 
   it("forgets an unsent access request on sign-out", () => {

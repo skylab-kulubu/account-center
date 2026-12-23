@@ -53,13 +53,12 @@ Ortam değişkenleri Dokploy uygulamasındadır (gizli değerler OpenBao referan
 ## Geri dönüş
 
 - **Hesap Merkezi:** bir önceki imajı yeniden dağıtmak. Migration'lar geri alınmaz. `0008`'den (#51, `e4738ce`) önceki imajlar `/api/ready`'de `account_native_*` tablolarını aradığı için `0003` elle yeniden uygulanmadan hazır olmaz; bu yüzden geri dönüş hedefi #51 ve sonrasıdır.
-- **Audience:** kabul edilen küme yalnız `{account, core}`: `core` audience mapper'ını kaldırmak bütün oturumları kilitler, çünkü `core` audience'ı olmayan token reddedilir. Önce imajı sıkılaştırmadan önceki (iki kümeyi kabul eden) bir sürüme döndür; o imajda bile core çağrıları (kulüp profili, ad eşitleme) mapper olmadan çalışmaz.
+- **Audience:** kabul edilen kümeler `{account, core}` ve `{account, core, skynotify}`: `core` audience mapper'ını kaldırmak bütün oturumları kilitler, çünkü `core` audience'ı olmayan token reddedilir. Önce imajı sıkılaştırmadan önceki (eski `{account}` kümesini de kabul eden) bir sürüme döndür; o imajda bile core çağrıları (kulüp profili, ad eşitleme) mapper olmadan çalışmaz.
 - **Passkey RP ID** `yildizskylab.com`'dan geri dönmez: dönmek bütün passkey'leri yeniden geçersiz kılar.
 - **E-postayla giriş (canlı):** Keycloak SPI'ı `1.14.0`'dan eski bir sürüme dönmeden önce `KEYCLOAK_PASSWORD_FORM=auth-username-password-form` ile parola formu eski hâline getirilmelidir (aksi hâlde parolalı giriş durur); ayrıntı Keycloak runbook'unda.
 
 ## Bekleyen işler
 
 - **Parola sıfırlama.** Keycloak'ın parola sıfırlama akışının da okul ya da kişisel adresi tanıması (ve "e-posta gönderildi" deyip göndermemesinin düzeltilmesi) devam ediyor (e-skylab-keycloak, PR açılacak); Account Center tarafında kod değişikliği gerekmez.
-- **Hesap silme açılışı** (`ACCOUNT_ERASURE_MODE=enforce`): kod production'dadır ama kapalıdır; açılış platform kapılarına bağlıdır ([account-deletion.md](account-deletion.md#account_erasure_mode-ve-açılış-kapıları)).
 - **Mobil `/.well-known` değerleri ve kök alan adı proxy'si:** Mobile Lab'in paket adı, parmak izi, Team ID ve bundle ID'sini vermesi bekleniyor ([kenar güveni](auth-edge-trust.md#public-yol-sınırı-internal-ve-well-known)).
 - **Temizlik adayı** (acil değil): kullanılmayan `account_action_results` tablosu ve `0004` (readiness sorgusu ve bakım işiyle birlikte; ayrı, daraltan bir migration ister). Kullanılmayan Account REST okumaları (`linked-accounts`, credential envanteri, `GET /api/account`) 2026-10'da kaldırıldı.

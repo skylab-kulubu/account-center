@@ -13,6 +13,7 @@ import { EMBEDDED_APP_COOKIE } from "@/server/auth/http";
 import { getAuthServices } from "@/server/auth/services";
 import { currentAccountSession } from "@/server/access-gate/current-session";
 import { loginRedirectPath } from "@/server/access-gate/login-redirect";
+import { personKey } from "@/server/access-requests/person-key";
 
 export default async function AccountLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const services = getAuthServices();
@@ -27,6 +28,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   return (
     <AccountShell
       logoutCsrfToken={services.sessions.csrfToken(session.session.id)}
+      person={personKey(session.session.subject)}
       embedded={embedded}
       inboxEnabled={services.skynotifyInbox !== null}
       sandbox={isSandbox({ appUrl: config.appUrl, issuer: config.issuer })}

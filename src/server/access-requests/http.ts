@@ -1,6 +1,5 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { JUSTIFICATION_MAX_LENGTH } from "@/lib/access-requests";
@@ -9,6 +8,7 @@ import {
   accountAccessUnavailableResponse,
   authenticationRequiredResponse,
 } from "@/server/access-gate/http";
+import { personKey } from "@/server/access-requests/person-key";
 import { toAccessRequestProblem } from "@/server/access-requests/problem";
 import { accessRequestsServiceFor } from "@/server/access-requests/service";
 import type { AccessRequestsService } from "@/server/access-requests/service";
@@ -58,11 +58,6 @@ async function failureResponse(request: NextRequest, services: Services, session
     clearSessionCookie(response);
   }
   return response;
-}
-
-/** The subject is a random UUID, so its digest names the person to nobody. */
-function personKey(subject: string) {
-  return createHash("sha256").update(`account-center:access-request-draft:v1:${subject}`, "utf8").digest("base64url");
 }
 
 /** `GET /api/account/access-requests`: the Teams, the person's own requests and the CSRF proof to change them with. */

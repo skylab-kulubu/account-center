@@ -154,6 +154,15 @@ test("what the person wrote outlives the session, for them only", async ({ conte
     expect((await (await inspector.get(stateOf(ada.subject))).json()).asked).toEqual([{ groupId: web.id, justification: text }]);
     expect(await kept()).not.toContain("React");
 
+    // Opened by itself and closed: the focus goes to the row, and the text is forgotten
+    await openForm("YAPAYZEKA");
+    await form("YAPAYZEKA").getByRole("textbox").fill(text);
+    await page.reload();
+    await expect(form("YAPAYZEKA").getByRole("textbox")).toHaveValue(text);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Ekibe katıl" })).toBeFocused();
+    expect(await kept()).not.toContain("React");
+
     // The session is over when the person comes back to the window
     await openForm("YAPAYZEKA");
     await form("YAPAYZEKA").getByRole("textbox").fill(text);
