@@ -30,7 +30,7 @@ type Failure = TeamInvitationAction | "groupLimit" | "teamBlocked";
 const failedCopy: Record<Failure, string> = {
   accept: "Katılamadın. Biraz sonra yeniden dene.",
   decline: "Davet reddedilemedi. Biraz sonra yeniden dene.",
-  groupLimit: "Çok fazla grubun üyesisin. Önce birinden ayrılman gerekiyor.",
+  groupLimit: "Çok fazla grubun üyesisin. Ekip liderine yaz.",
   teamBlocked: "Bu ekibe şu an katılamıyorsun. Ekip liderine yaz.",
 };
 

@@ -88,7 +88,7 @@ describe("Ekip davetleri", () => {
   });
 
   it.each([
-    ["team_invitation_group_limit", "Çok fazla grubun üyesisin. Önce birinden ayrılman gerekiyor."],
+    ["team_invitation_group_limit", "Çok fazla grubun üyesisin. Ekip liderine yaz."],
     ["team_invitation_team_blocked", "Bu ekibe şu an katılamıyorsun. Ekip liderine yaz."],
   ])("says what %s needs and keeps the buttons", async (code, text) => {
     fetch.mockResolvedValue(problem(409, code));
