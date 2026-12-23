@@ -269,7 +269,9 @@ jobs:
           done
           exit 1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: the runner image has Chrome, so Chromium's libraries are there; apt would add
+      # only fonts no test looks at, and a slow mirror took minutes
+      - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm db:migrate
         env:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/account_center_test
