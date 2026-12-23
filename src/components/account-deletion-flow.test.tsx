@@ -145,6 +145,16 @@ describe("account deletion UI", () => {
     );
     expect(screen.getByRole("status")).toHaveTextContent(/biraz sonra yeniden dene/i);
 
+    rerender(
+      <AccountDeletionConfirmation
+        csrfToken="session-csrf"
+        deletionError="confirmation_mismatch"
+        enabled
+        reauthenticated={false}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Onay metni eşleşmedi. Yeniden dene.");
+
     // A proof cookie alone reopens the confirmation, but an expired sudo proof
     // sends the person back through the identity step.
     cleanup();

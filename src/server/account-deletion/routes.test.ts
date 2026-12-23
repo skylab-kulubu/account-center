@@ -13,6 +13,7 @@ import {
 } from "@/server/auth/http";
 import {
   AccountDeletionOutcomeUnknownError,
+  AccountDeletionConfirmationMismatchError,
   AccountDeletionProofError,
   AccountDeletionSudoRejectedError,
   AccountDeletionUnavailableError,
@@ -218,6 +219,7 @@ describe("account deletion BFF routes", () => {
     expect(response.status).toBe(428);
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "spi_token_required",
       methods: ["password"],
       fallback: null,
@@ -245,6 +247,7 @@ describe("account deletion BFF routes", () => {
     expect(challenge.status).toBe(428);
     await expect(challenge.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "expired",
       methods: ["password"],
       fallback: null,
@@ -296,6 +299,26 @@ describe("account deletion BFF routes", () => {
     expect(response.cookies.get(ACCOUNT_DELETION_RECEIPT_COOKIE)?.sameSite).toBe("strict");
   });
 
+  it("says the confirmation text did not match, not that the proof lapsed", async () => {
+    mocks.submit.mockRejectedValue(new AccountDeletionConfirmationMismatchError());
+    const cookies = `${SESSION_COOKIE}=${handle}; ${ACCOUNT_DELETION_PROOF_COOKIE}=${proof}; ${ACCOUNT_DELETION_RECEIPT_COOKIE}=${localReceipt}`;
+    const body = "csrfToken=csrf&confirmation=hesabimi+sil";
+
+    const browserResponse = await submit(navigationMutation("/api/account/deletion", body, cookies));
+    expect(browserResponse.status).toBe(303);
+    expect(browserResponse.headers.get("location")).toBe(
+      "https://my.yildizskylab.com/delete-account?deletionError=confirmation_mismatch",
+    );
+    expect(browserResponse.cookies.get(ACCOUNT_DELETION_PROOF_COOKIE)?.value).toBe("");
+    expect(browserResponse.cookies.get(ACCOUNT_DELETION_RECEIPT_COOKIE)?.value).toBe("");
+    expect(browserResponse.cookies.get(SESSION_COOKIE)).toBeUndefined();
+
+    const apiResponse = await submit(mutation("/api/account/deletion", body, cookies));
+    expect(apiResponse.status).toBe(400);
+    expect(apiResponse.headers.get("set-cookie")).toBeNull();
+    await expect(apiResponse.json()).resolves.toEqual({ error: "invalid_request", code: "confirmation_mismatch" });
+  });
+
   it("redirects an expired browser proof to branded recovery but preserves API 400 semantics", async () => {
     mocks.submit.mockRejectedValue(new AccountDeletionProofError());
     const cookies = `${SESSION_COOKIE}=${handle}; ${ACCOUNT_DELETION_PROOF_COOKIE}=${proof}; ${ACCOUNT_DELETION_RECEIPT_COOKIE}=${localReceipt}`;
@@ -318,7 +341,7 @@ describe("account deletion BFF routes", () => {
       cookies,
     ));
     expect(apiResponse.status).toBe(400);
-    await expect(apiResponse.json()).resolves.toEqual({ error: "invalid_request" });
+    await expect(apiResponse.json()).resolves.toEqual({ error: "invalid_request", code: "proof_expired" });
 
     const ambiguous = mutation(
       "/api/account/deletion",
@@ -357,6 +380,7 @@ describe("account deletion BFF routes", () => {
     expect(apiResponse.status).toBe(428);
     await expect(apiResponse.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "expired",
       methods: ["password"],
       fallback: null,
@@ -397,7 +421,7 @@ describe("account deletion BFF routes", () => {
     mocks.retry.mockRejectedValueOnce(foreign("AccountDeletionProofError"));
     const refusedRetry = await retry(retryRequest());
     expect(refusedRetry.status).toBe(400);
-    await expect(refusedRetry.json()).resolves.toEqual({ error: "invalid_request" });
+    await expect(refusedRetry.json()).resolves.toEqual({ error: "invalid_request", code: "deletion_not_retryable" });
     mocks.retry.mockRejectedValueOnce(foreign("AccountDeletionUnavailableError"));
     expect((await retry(retryRequest())).status).toBe(503);
   });
@@ -442,7 +466,7 @@ describe("account deletion BFF routes", () => {
     ));
     expect(apiResponse.status).toBe(503);
     expect(apiResponse.headers.get("retry-after")).toBe("3");
-    await expect(apiResponse.json()).resolves.toEqual({ error: "unavailable" });
+    await expect(apiResponse.json()).resolves.toEqual({ error: "unavailable", code: "unavailable" });
     expect(mocks.clearSudo).not.toHaveBeenCalled();
   });
 
@@ -472,7 +496,7 @@ describe("account deletion BFF routes", () => {
       { headers: { cookie: `${ACCOUNT_DELETION_RECEIPT_COOKIE}=${localReceipt}` } },
     ));
     expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual({ error: "outcome_unknown" });
+    await expect(response.json()).resolves.toEqual({ error: "outcome_unknown", code: "outcome_unknown" });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("set-cookie")).toBeNull();
 
@@ -503,7 +527,7 @@ describe("account deletion BFF routes", () => {
         },
       ));
       expect(response.status).toBe(404);
-      await expect(response.json()).resolves.toEqual({ error: "not_found" });
+      await expect(response.json()).resolves.toEqual({ error: "not_found", code: "not_found" });
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(response.headers.get("set-cookie")).toBeNull();
     }

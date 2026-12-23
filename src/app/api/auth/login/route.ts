@@ -7,6 +7,7 @@ import {
   OidcProviderStageError,
 } from "@/server/auth/oidc-protocol";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse } from "@/server/error-response";
 import { errorSceneResponse, wantsHtml } from "@/server/error-scene-html";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +23,10 @@ export async function GET(request: NextRequest) {
         "Retry-After": String(rateLimit.retryAfterSeconds),
       });
     }
-    const response = NextResponse.json({ error: "too_many_requests" }, { status: 429 });
-    response.headers.set("Retry-After", String(rateLimit.retryAfterSeconds));
-    return noStore(response);
+    return errorResponse(
+      { error: "too_many_requests" },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
+    );
   }
   try {
     const authorization = await services.oidc.begin(

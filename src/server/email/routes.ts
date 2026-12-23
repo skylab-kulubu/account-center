@@ -11,6 +11,7 @@ import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
 import { requireAccountSpiSudo } from "@/server/auth/sudo-gate";
 import type { BrowserSession } from "@/server/auth/types";
+import { errorResponse } from "@/server/error-response";
 import {
   checkEmailAddress,
   checkEmailCode,
@@ -107,7 +108,7 @@ class CodeLimitError extends Error {
 }
 
 function problemResponse(status: number, problem: EmailRouteProblem, headers: Record<string, string> = {}) {
-  return noStore(NextResponse.json(problem, { status, headers }));
+  return errorResponse(problem, { status, headers });
 }
 
 /**

@@ -121,6 +121,7 @@ describe("POST /api/account/identity/ytu-link", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "missing",
       methods: ["password", "passkey", "totp"],
       fallback: null,
@@ -142,6 +143,7 @@ describe("POST /api/account/identity/ytu-link", () => {
     expect(response.status).toBe(428);
     await expect(response.json()).resolves.toEqual({
       error: "sudo_required",
+      code: "sudo_required",
       reason: "spi_token_required",
       methods: [],
       fallback: null,
@@ -156,7 +158,7 @@ describe("POST /api/account/identity/ytu-link", () => {
     routeMocks.identity.mockResolvedValue(identityFixture);
     const response = await startYtuLink(fetchRequest());
     expect(response.status).toBe(409);
-    await expect(response.json()).resolves.toEqual({ error: "already_linked", detail: "YTÜ hesabın zaten bağlı." });
+    await expect(response.json()).resolves.toEqual({ error: "already_linked", detail: "YTÜ hesabın zaten bağlı.", code: "already_linked" });
     expect(response.cookies.get(OIDC_TRANSACTION_COOKIE)).toBeUndefined();
     expect(routeMocks.beginYtuLink).not.toHaveBeenCalled();
     expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({ event: "ytu_link_started", reason: "already_linked" }));
@@ -204,7 +206,10 @@ describe("POST /api/account/identity/ytu-link", () => {
     for (const request of cases) {
       const response = await startYtuLink(request);
       expect([400, 413]).toContain(response.status);
-      await expect(response.json()).resolves.toMatchObject({ error: "invalid_request" });
+      await expect(response.json()).resolves.toMatchObject({
+        error: "invalid_request",
+        code: response.status === 413 ? "request_too_large" : "request_malformed",
+      });
     }
     expect(routeMocks.authenticateMutation).not.toHaveBeenCalled();
 

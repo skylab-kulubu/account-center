@@ -79,6 +79,7 @@ function itemOf(body: unknown): InboxItem | null {
 export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToken: string }) {
   const [items, setItems] = useState(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
+  const [skipped, setSkipped] = useState(initial.skipped ?? { count: 0, unread: 0 });
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -123,6 +124,7 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
       await post(`${ROUTE}/read-all`, csrfToken);
       const now = new Date().toISOString();
       setItems((current) => current.map((row) => ({ ...row, readAt: row.readAt ?? now, seenAt: row.seenAt ?? now })));
+      setSkipped((current) => ({ ...current, unread: 0 }));
     });
 
   const more = () =>
@@ -136,9 +138,12 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
       const { page } = (await response.json()) as { page: InboxPage };
       setItems((current) => [...current, ...page.items.filter(({ id }) => !current.some((row) => row.id === id))]);
       setNextCursor(page.nextCursor);
+      const left = page.skipped;
+      if (left) setSkipped((current) => ({ count: current.count + left.count, unread: current.unread + left.unread }));
     });
 
-  const unread = items.some(({ readAt }) => readAt === null);
+  // SkyNotify marks every item, also one this page could not show.
+  const unread = skipped.unread > 0 || items.some(({ readAt }) => readAt === null);
 
   return (
     <section className="flex flex-col" aria-labelledby="inbox-heading">
@@ -149,7 +154,9 @@ export function InboxList({ initial, csrfToken }: { initial: InboxPage; csrfToke
         ) : null}
       </div>
 
-      {items.length === 0 ? <EmptyState icon={Inbox} title="Bildirim yok." /> : (
+      {items.length === 0 ? (
+        <EmptyState icon={Inbox} title={skipped.count > 0 ? "Bildirimler gösterilemiyor." : "Bildirim yok."} />
+      ) : (
         <>
           <Button
             aria-busy={pending === "read-all"}

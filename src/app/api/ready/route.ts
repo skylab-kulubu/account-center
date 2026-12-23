@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     const services = getAuthServices();
     if (!await schemaReady() || (checkGate && !await gateReady(services.accountAccess))) {
       return NextResponse.json(
-        { status: "not_ready", service: "account-center" },
+        { status: "not_ready", service: "account-center", code: "not_ready" },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     );
   } catch {
     return NextResponse.json(
-      { status: "not_ready", service: "account-center" },
+      { status: "not_ready", service: "account-center", code: "not_ready" },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

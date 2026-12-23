@@ -133,7 +133,7 @@ describe("account session management routes", () => {
     }));
 
     expect(response.status).toBe(503);
-    await expect(response.json()).resolves.toMatchObject({ title: "Çıkış yapılamadı", detail: "Biraz sonra yeniden dene." });
+    await expect(response.json()).resolves.toMatchObject({ title: "Çıkış yapılamadı", detail: "Biraz sonra yeniden dene.", code: "identity_unavailable" });
   });
 
   it("requires exact-origin CSRF before authenticating a revoke", async () => {
@@ -250,6 +250,9 @@ describe("account session management routes", () => {
       }));
 
       expect(response.status).toBe(status === "unavailable" ? 503 : 401);
+      await expect(response.json()).resolves.toMatchObject({
+        code: status === "unavailable" ? "temporarily_unavailable" : "authentication_required",
+      });
       expect(routeMocks.revokeOtherSessions).not.toHaveBeenCalled();
       if (status === "blocked") expect(response.cookies.get(SESSION_COOKIE)?.value).toBe("");
     },

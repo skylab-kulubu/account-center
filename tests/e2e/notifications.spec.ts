@@ -69,6 +69,10 @@ test("Bildirimlerim lists the inbox, clears the badge, marks read and archives t
     // sky-app's path has no web page; the certificate's address opens.
     await expect(page.getByRole("link", { name: /Kodlama Gecesi/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Katılım sertifikan hazır/ })).toHaveAttribute("href", "https://yildizskylab.com/sertifika/AB12CD");
+    // An item without a link shows as text; one that cannot be read is left out.
+    await expect(page.getByText("Etkinlik kayıtların hesabına bağlandı")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Etkinlik kayıtların/ })).toHaveCount(0);
+    await expect(page.getByText("Okunamayan bildirim")).toHaveCount(0);
     await expect(page.getByText("Bildirimler 90 gün tutulur.", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Kodlama Gecesi biletin hazır: okundu yap" }).click();

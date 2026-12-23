@@ -44,6 +44,14 @@ export class AccountDeletionProofError extends Error {
   }
 }
 
+/** The typed confirmation is not the literal text; the proof itself was not looked at. */
+export class AccountDeletionConfirmationMismatchError extends Error {
+  constructor() {
+    super("The confirmation text does not match.");
+    this.name = "AccountDeletionConfirmationMismatchError";
+  }
+}
+
 /**
  * Core refused the intake credentials (`401 invalid_end_user_token`): in
  * practice the sudo proof, which core introspects at the realm and which
@@ -104,6 +112,8 @@ export function accountDeletionErrorKind(error: unknown) {
   switch (error.name) {
     case "AccountDeletionProofError":
       return "proof" as const;
+    case "AccountDeletionConfirmationMismatchError":
+      return "confirmation_mismatch" as const;
     case "AccountDeletionSudoRejectedError":
       return "sudo_rejected" as const;
     case "AccountDeletionUnavailableError":
@@ -305,7 +315,7 @@ export class AccountDeletionOrchestrator {
     confirmation: string;
   }) {
     if (input.confirmation !== CONFIRMATION) {
-      throw new AccountDeletionProofError("The confirmation text does not match.");
+      throw new AccountDeletionConfirmationMismatchError();
     }
     if (!REFERENCE_PATTERN.test(input.proofReference) || !REFERENCE_PATTERN.test(input.localReceipt)) {
       throw new AccountDeletionProofError();

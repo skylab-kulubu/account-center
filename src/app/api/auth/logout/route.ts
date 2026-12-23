@@ -10,6 +10,7 @@ import {
 import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { readUrlEncodedBody, RequestBodyError } from "@/server/auth/request-body";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse, forbiddenResponse } from "@/server/error-response";
 import { DeletedSessionTokenDecryptError } from "@/server/auth/sessions";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
   const handle = request.cookies.get(SESSION_COOKIE)?.value;
   if (!mutationHasExactOrigin(request, services.config)) {
     logAuthEvent({ event: "local_logout", requestId, outcome: "failure", reason: "invalid_csrf" });
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
 
   let form: URLSearchParams;
@@ -28,14 +29,14 @@ export async function POST(request: NextRequest) {
     form = await readUrlEncodedBody(request, { maxBytes: 1_024, exactContentType: true });
   } catch (error) {
     const status = error instanceof RequestBodyError ? error.status : 400;
-    return noStore(NextResponse.json({ error: "invalid_request" }, { status }));
+    return errorResponse({ error: "invalid_request" }, { status });
   }
   const csrfToken = request.headers.get("x-csrf-token") ?? form.get("csrfToken") ?? undefined;
 
   const authorization = await services.sessions.authenticateCleanupMutation(handle, csrfToken);
   if (authorization.status === "forbidden") {
     logAuthEvent({ event: "local_logout", requestId, outcome: "failure", reason: "invalid_csrf" });
-    return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
+    return forbiddenResponse();
   }
   if (authorization.status === "missing") {
     const response = NextResponse.redirect(new URL("/login?loggedOut=1", services.config.appUrl), 303);

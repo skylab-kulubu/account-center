@@ -150,7 +150,7 @@ describe("team page consent BFF routes", () => {
     mocks.grant.mockRejectedValue(new CoreConsentError("rejected"));
     const refused = await DELETE(mutation("DELETE"));
     expect(refused.status).toBe(400);
-    await expect(refused.json()).resolves.toMatchObject({ title: "Ekip sayfası ayarı kaydedilemedi", detail: "Sayfayı yenile." });
+    await expect(refused.json()).resolves.toMatchObject({ title: "Ekip sayfası ayarı kaydedilemedi", detail: "Sayfayı yenile.", code: "team_page_consent_rejected" });
 
     mocks.grant.mockRejectedValue(new CoreConsentError("unavailable"));
     const down = await DELETE(mutation("DELETE"));
@@ -169,6 +169,7 @@ describe("team page consent BFF routes", () => {
     mocks.accessToken.mockRejectedValue(new AccountReauthenticationRequiredError());
     const keycloak = await POST(mutation("POST"));
     expect(keycloak.status).toBe(401);
+    await expect(keycloak.json()).resolves.toMatchObject({ code: "reauthentication_required" });
     expect(mocks.revokeLocalSession).toHaveBeenCalledWith(activeSession.id);
   });
 });

@@ -18,10 +18,10 @@ import { readBytesBody, RequestBodyError } from "@/server/auth/request-body";
 import { getAuthServices } from "@/server/auth/services";
 import { requireAccountSpiSudo } from "@/server/auth/sudo-gate";
 import type { ActiveSession } from "@/server/auth/types";
+import { forbiddenResponse } from "@/server/error-response";
 import {
   failureResponse,
   finish,
-  forbiddenResponse,
   identityRouteCopy,
   isReauthenticationRequired,
   problemResponse,

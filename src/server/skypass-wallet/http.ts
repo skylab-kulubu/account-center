@@ -17,8 +17,8 @@ import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
 import { requireAccountSudo } from "@/server/auth/sudo-gate";
 import { CoreSkyPassWalletError } from "@/server/core/skypass-wallet-client";
+import { forbiddenResponse, problemResponse } from "@/server/error-response";
 import { skyPassWalletDisabledProblem, toSkyPassWalletProblem } from "@/server/skypass-wallet/problem";
-import type { SkyPassWalletProblem } from "@/server/skypass-wallet/problem";
 import { skyPassWalletServiceFor } from "@/server/skypass-wallet/service";
 
 /**
@@ -41,19 +41,6 @@ import { skyPassWalletServiceFor } from "@/server/skypass-wallet/service";
 
 type Services = ReturnType<typeof getAuthServices>;
 type SessionUse = { session: { id: string; absoluteExpiresAt: Date; subject: string }; rotatedHandle?: string };
-
-function problemResponse(request: NextRequest, problem: SkyPassWalletProblem) {
-  const response = noStore(NextResponse.json(
-    { ...problem, instance: request.nextUrl.pathname },
-    { status: problem.status, headers: { "content-type": "application/problem+json" } },
-  ));
-  if (problem.retryAfterSeconds !== undefined) response.headers.set("Retry-After", String(problem.retryAfterSeconds));
-  return response;
-}
-
-function forbiddenResponse() {
-  return noStore(NextResponse.json({ error: "forbidden" }, { status: 403 }));
-}
 
 function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
   if (sessionUse.rotatedHandle) {

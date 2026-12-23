@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SkyNotifyInboxError, SkyNotifyInboxHttpClient } from "@/server/skynotify/inbox-client";
+import { spyOnLog } from "@/test/log-capture";
 
 const base = new URL("https://api.yildizskylab.com/api/skynotify");
 const token = "server-held-user-token";
@@ -27,7 +28,10 @@ async function failureOf(promise: Promise<unknown>) {
   return (error as SkyNotifyInboxError).failure;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("SkyNotify inbox HTTP client", () => {
   it("requires an HTTPS base without credentials, query or fragment and keeps its path", () => {
@@ -48,6 +52,32 @@ describe("SkyNotify inbox HTTP client", () => {
     expect(url.href).toBe("https://api.yildizskylab.com/api/skynotify/v1/me/inbox?limit=30&cursor=cursor_1");
     expect(init).toMatchObject({ method: "GET", redirect: "error", cache: "no-store" });
     expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${token}`);
+  });
+
+  it("lists and marks an item without a link, and logs nothing about it", async () => {
+    const warnings = spyOnLog("warn");
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(json({ items: [{ ...item, link: null }], next_cursor: null }))
+      .mockResolvedValueOnce(json({ ...item, link: null, archived_at: "2026-10-25T10:00:00Z" })));
+    const client = new SkyNotifyInboxHttpClient(base);
+
+    expect((await client.list(token)).items).toMatchObject([{ id: item.id, link: "" }]);
+    await expect(client.mark(token, item.id, "archive")).resolves.toMatchObject({ link: "" });
+    expect(warnings).not.toHaveBeenCalled();
+  });
+
+  it("logs how many items it could not read, and nothing of what they hold", async () => {
+    const warnings = spyOnLog("warn");
+    const unreadable = { ...item, id: "5d0c2f9e-0000-4000-8000-000000000002", title: "Gizli başlık", summary: "Gizli özet", link: 7 };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ items: [unreadable, item], next_cursor: "next_1" })));
+
+    const page = await new SkyNotifyInboxHttpClient(base).list(token);
+
+    expect(page).toMatchObject({ items: [{ id: item.id }], nextCursor: "next_1", skipped: { count: 1, unread: 1 } });
+    expect(warnings).toHaveBeenCalledTimes(1);
+    const line = JSON.parse(String(warnings.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(line).toMatchObject({ msg: "inbox_items_skipped", skipped: 1, shown: 1 });
+    expect(Object.keys(line).sort()).toEqual(["level", "msg", "service", "shown", "skipped", "time"]);
   });
 
   it("marks one item and all of them by POST", async () => {
