@@ -132,6 +132,7 @@ export function AccessRequests() {
     trigger.current = from;
     setDone(null);
     setFeedback(null);
+    setJustification("");
     setView(next);
   }
 
@@ -145,7 +146,6 @@ export function AccessRequests() {
 
   function choose(target: AccessRequestTarget) {
     setFeedback(null);
-    setJustification("");
     setView({ kind: "ask", target });
   }
 
@@ -246,7 +246,7 @@ export function AccessRequests() {
           <form aria-labelledby={formTitleId} className={taskFormClass} noValidate onSubmit={(event) => ask(event, view.target)}>
             <TaskBody>
               <FeedbackAlert feedback={feedback} />
-              <Field description="Ekibi yönetenler görür." label="Neden katılmak istiyorsun? (isteğe bağlı)">
+              <Field description="Ekibi yönetenler, kulüp kurulları ve sistem yöneticileri görür. Talep sonuçlanınca silinir." label="Neden katılmak istiyorsun? (isteğe bağlı)">
                 <Textarea
                   autoFocus
                   disabled={pending}

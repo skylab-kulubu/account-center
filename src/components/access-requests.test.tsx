@@ -104,6 +104,21 @@ describe("Ekibe katıl", () => {
     expect(change.mock.calls[0]![1].body).toBe(JSON.stringify({ groupId: "id-WEBLAB" }));
   });
 
+  it("keeps what was written on the way back to the Teams, and starts empty when opened again", async () => {
+    let dialog = await openForm();
+    expect(dialog.getByRole("textbox")).toHaveAccessibleDescription(/kulüp kurulları ve sistem yöneticileri görür\. Talep sonuçlanınca silinir\./);
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Merhaba" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Geri" }));
+    fireEvent.click(await screen.findByRole("button", { name: "WEBLAB" }));
+    dialog = within(await screen.findByRole("dialog", { name: "WEBLAB" }));
+    expect(dialog.getByRole("textbox")).toHaveValue("Merhaba");
+    fireEvent.keyDown(dialog.getByRole("textbox"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Ekibe katıl" }));
+    fireEvent.click(await screen.findByRole("button", { name: "WEBLAB" }));
+    expect(await screen.findByRole("textbox")).toHaveValue("");
+  });
+
   it.each([
     [409, "access_request_open", "Bu ekibe gönderdiğin talep bekliyor.", 2],
     [429, "access_request_cooldown", "Bu ekibe 30 gün içinde yeniden talep gönderemezsin.", 2],

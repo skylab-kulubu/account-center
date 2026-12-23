@@ -176,6 +176,7 @@ export default async function globalSetup(config: FullConfig) {
     }
     await context.patch("/api/account/identity/name", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete("/api/account/security/credentials/warm-up", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
+    await context.delete("/api/account/access-requests/e2e-warm-up", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete("/api/account/email/personal", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete(`/api/account/sessions/${"w".repeat(43)}`, { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
   } finally {

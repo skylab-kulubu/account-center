@@ -15,7 +15,7 @@ const RELOAD = "Sayfayı yenile.";
 /** The type's last part, which is also the answer's `code`, the status and what to do. */
 const problems: Record<CoreAccessRequestFailure, readonly [type: string, status: number, detail: string]> = {
   target: ["access-request-target", 400, "Bu ekibe talep gönderilemiyor."],
-  justification: ["access-request-justification", 400, "Gerekçe en fazla 500 karakter olabilir."],
+  justification: ["access-request-justification", 400, "Gerekçe gönderilemedi. Kısalt ya da elle yaz."],
   member: ["access-request-member", 409, "Zaten bu ekiptesin."],
   open: ["access-request-open", 409, "Bu ekibe gönderdiğin talep bekliyor."],
   closed: ["access-request-closed", 409, "Bu talep artık beklemiyor."],

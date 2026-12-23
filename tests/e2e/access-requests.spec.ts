@@ -12,8 +12,9 @@ import { seedAuthenticatedSession } from "./auth-session";
 const baseUrl = "https://127.0.0.1:3100";
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
 
+/** A `realm-` subject: the mock realm serves the groups Yetkiler reads first. */
 async function installSession(context: BrowserContext, label: string) {
-  const fixture = await seedAuthenticatedSession(label, { contractToken: true });
+  const fixture = await seedAuthenticatedSession(`realm-${label}`, { contractToken: true });
   await context.addCookies([
     { name: "__Host-sky-account", value: fixture.handle, url: baseUrl, httpOnly: true, secure: true, sameSite: "Lax" },
   ]);
@@ -76,6 +77,9 @@ test("the person asks to join a Team, is refused by another, and takes the reque
     const form = page.getByRole("dialog", { name: /^WEBLAB/ });
     await expect(form.getByRole("textbox")).toBeFocused();
     await form.getByRole("textbox").fill("React yazıyorum.");
+    await form.getByRole("button", { name: "Geri" }).click();
+    await list.getByRole("button", { name: /^WEBLAB/ }).click();
+    await expect(form.getByRole("textbox")).toHaveValue("React yazıyorum.");
     await form.getByRole("button", { name: "Katılmak istiyorum" }).dblclick();
     await expect(page.getByRole("status").filter({ hasText: "Talebin gönderildi: WEBLAB · Web Geliştirme" })).toBeFocused();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -106,5 +110,6 @@ test("while core serves no access requests Yetkiler does not name them", async (
   await page.goto("/permissions");
   expect((await asked).status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1, name: "Yetkiler" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ekiplerim" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText(/talep|Ekibe katıl/i);
 });

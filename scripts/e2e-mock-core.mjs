@@ -69,7 +69,8 @@ import { join } from "node:path";
  * The same server also stands in for the realm's sky-account
  * `GET identity` (`tests/fixtures/sky-account-v1-identity.json`, the
  * bearer's own `sub`), which the Sudo mode gate reads to list the person's
- * methods. The dev server reaches it only through
+ * methods, and for Account REST's `GET groups` (one Team), which Yetkiler
+ * reads before it draws anything. The dev server reaches them only through
  * `scripts/e2e-realm-redirect.mjs`, and only for `e2e-realm-` subjects.
  */
 
@@ -966,6 +967,10 @@ export function startMockCore({
         const bearer = decodeBearer(request.headers.authorization, "account");
         if (!bearer) return problem(response, 401, "Unauthorized");
         return json(response, 200, { ...identityFixture, sub: bearer.sub });
+      }
+      if (/^\/realms\/[^/]+\/account\/groups$/.test(url.pathname) && request.method === "GET") {
+        if (!decodeBearer(request.headers.authorization, "account")) return problem(response, 401, "Unauthorized");
+        return json(response, 200, [{ id: "e2e-group-arge", name: "ARGE", path: "/UYELER/ARGE", attributes: { display_name_tr: ["Araştırma Geliştirme"] } }]);
       }
 
       if (url.pathname.startsWith("/v1/account-deletion-requests")) {
