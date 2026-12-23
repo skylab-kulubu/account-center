@@ -40,14 +40,18 @@ export function declineKeyOf(hash: string): string | null {
   return isDeclineKey(key) ? key : null;
 }
 
-const LAST_DAY = new Intl.DateTimeFormat("tr-TR", {
+const DAY = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
 });
 
-/** The last day as the mail writes it: DD.MM.YYYY in Istanbul. */
+/** An instant's day as the mails write it: DD.MM.YYYY in Istanbul. */
+export function dayOf(instant: string) {
+  return DAY.format(new Date(instant));
+}
+
 export function lastDayOf({ expiresAt }: Pick<TeamInvitation, "expiresAt">) {
-  return LAST_DAY.format(new Date(expiresAt));
+  return dayOf(expiresAt);
 }
