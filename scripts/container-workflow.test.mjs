@@ -76,5 +76,7 @@ test("tags every published and promoted image sha-<sha7>, the tag a release find
   assert.match(promote, /for target in "\$IMAGE:production" "\$IMAGE:production-\$\{GITHUB_SHA::7\}" "\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do/);
   assert.match(scan, /needs: publish/);
   assert.match(scan, /imaj-tarama\.yml@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  // One code scanning category per branch; a category per commit would keep its alerts open for good.
+  assert.match(scan, /etiketler: \$\{\{ github\.ref_name \}\}/);
   assert.doesNotMatch(job("gate"), /scan/);
 });

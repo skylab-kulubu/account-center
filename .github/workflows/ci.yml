@@ -448,8 +448,6 @@ jobs:
       # GitHub artifact attestation of the published digest (promote verifies it, ADR 0105).
       id-token: write
       attestations: write
-    outputs:
-      tag: ${{ steps.publish.outputs.tag }}
     env:
       CANDIDATE_IMAGE: ghcr.io/skylab-kulubu/account-center:candidate-${{ github.sha }}
     steps:
@@ -473,7 +471,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the verified image without rebuilding
-        id: publish
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
@@ -499,7 +496,6 @@ jobs:
             test "$(docker image inspect --format '{{.Id}}' "$sha_tag")" = "$source_image_id"
             docker push "$sha_tag"
           fi
-          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Record the digest the registry stored
         id: record
         env:
@@ -539,6 +535,8 @@ jobs:
   # Trivy scan (HIGH and CRITICAL, into code scanning) of the image publish pushed, by e-skylab's
   # shared workflow (ADR 0103), pinned to a full commit SHA and its release. It reports, it never
   # fails, and gate does not wait for it. tarama.yml scans production and latest weekly.
+  # The branch's tag, not sha-<sha7>: the tag names the code scanning category, and only a later
+  # upload to the same category closes what a new image fixed.
   scan:
     needs: publish
     if: needs.publish.result == 'success'
@@ -549,7 +547,7 @@ jobs:
     uses: skylab-kulubu/e-skylab/.github/workflows/imaj-tarama.yml@c0dfba0da77b298373c419c6c9c5cafcbf79394f # v3.2.0
     with:
       imaj: ghcr.io/skylab-kulubu/account-center
-      etiketler: ${{ needs.publish.outputs.tag }}
+      etiketler: ${{ github.ref_name }}
 
   # tested mode, push to production: the main image of the same tree gets the production tags and
   # the production commit's sha-<sha7>. No
