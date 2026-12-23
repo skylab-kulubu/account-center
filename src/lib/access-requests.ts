@@ -38,6 +38,8 @@ export type AccessRequest = {
 export type AccessRequestsPayload = {
   targets: AccessRequestTarget[];
   requests: AccessRequest[];
+  /** The same for one person in every session, and says nothing about them: whose draft the browser kept. */
+  person: string;
   csrfToken: string;
 };
 

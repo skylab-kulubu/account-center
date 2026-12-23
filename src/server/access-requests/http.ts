@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { JUSTIFICATION_MAX_LENGTH } from "@/lib/access-requests";
@@ -24,7 +25,8 @@ import { authenticateMutation } from "@/server/identity/routes";
  * `docs/access-requests.md`). All need an active session behind the access
  * gate, and to change something the exact configured origin and the
  * session-bound CSRF proof. While core serves no access requests each answers
- * `404`. A justification is neither logged nor kept.
+ * `404`. A justification is neither logged nor kept here; the browser keeps an
+ * unsent one in its tab (`@/lib/access-request-draft`).
  */
 
 /** 500 characters of any kind, escaped, fit with room to spare. */
@@ -58,6 +60,11 @@ async function failureResponse(request: NextRequest, services: Services, session
   return response;
 }
 
+/** The subject is a random UUID, so its digest names the person to nobody. */
+function personKey(subject: string) {
+  return createHash("sha256").update(`account-center:access-request-draft:v1:${subject}`, "utf8").digest("base64url");
+}
+
 /** `GET /api/account/access-requests`: the Teams, the person's own requests and the CSRF proof to change them with. */
 export async function readAccessRequests(request: NextRequest) {
   const services = getAuthServices();
@@ -72,6 +79,7 @@ export async function readAccessRequests(request: NextRequest) {
   try {
     const payload: AccessRequestsPayload = {
       ...await serviceOf(services).read(session),
+      person: personKey(session.subject),
       csrfToken: services.sessions.csrfToken(session.id),
     };
     return noStore(NextResponse.json(payload));

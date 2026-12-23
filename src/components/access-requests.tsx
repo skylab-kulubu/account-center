@@ -10,8 +10,10 @@ import type { Feedback } from "@/components/security-shared";
 import { DangerTextButton, SettingsGroup, SettingsList, SettingsRow } from "@/components/settings";
 import { TaskBody, TaskDetails, TaskDialog, taskFormClass } from "@/components/task-dialog";
 import { ActionProgress } from "@/components/ui-states";
+import { clearDraft, readDraft, saveDraft } from "@/lib/access-request-draft";
 import { JUSTIFICATION_MAX_LENGTH } from "@/lib/access-requests";
 import type { AccessRequest, AccessRequestsPayload, AccessRequestStatus, AccessRequestTarget } from "@/lib/access-requests";
+import { reloadPage } from "@/lib/reload-page";
 import { detailOf, responseJson, securityRequest } from "@/lib/security-client";
 import type { SecurityRequest } from "@/lib/security-client";
 import { dayOf } from "@/lib/team-invitations";
@@ -79,7 +81,8 @@ function TargetList({ targets, from, onChoose }: { targets: AccessRequestTarget[
  * The person's requests to join a Team, and asking for one: a Team from the
  * list, an optional justification, and taking a waiting request back. The list
  * is core's, read after the page is shown and again after every change. The
- * page above works without it, so nothing is drawn while it loads.
+ * page above works without it, so nothing is drawn while it loads. A form left
+ * by a session that ended opens again as it was (`access-request-draft.ts`).
  */
 export function AccessRequests() {
   const router = useRouter();
@@ -91,6 +94,8 @@ export function AccessRequests() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const loaded = useRef(false);
+  /** Whose list this page shows; another tab may sign somebody else in. */
+  const shown = useRef<string | null>(null);
   // Two presses in one frame, before the button is drawn as busy, send one change.
   const sending = useRef(false);
   /** The row the dialog was opened from; the focus goes back to it. */
@@ -109,9 +114,29 @@ export function AccessRequests() {
         return;
       }
       const body = await responseJson(response);
-      setData(response.ok && body !== null
-        ? { status: "ready", value: body as AccessRequestsPayload }
-        : { status: "problem", detail: detailOf(body, LATER) });
+      if (!response.ok || body === null) {
+        setData({ status: "problem", detail: detailOf(body, LATER) });
+        return;
+      }
+      const value = body as AccessRequestsPayload;
+      if (shown.current !== null && shown.current !== value.person) {
+        setView(null);
+        clearDraft();
+        reloadPage();
+        return;
+      }
+      setData({ status: "ready", value });
+      if (shown.current !== null) return;
+      shown.current = value.person;
+      const draft = readDraft(value.person);
+      if (!draft) return;
+      const target = value.targets.find(({ groupId }) => groupId === draft.groupId);
+      if (target?.state !== "requestable" || target.requestableFrom) {
+        clearDraft();
+        return;
+      }
+      setJustification(draft.justification);
+      setView({ kind: "ask", target });
     } catch {
       setData({ status: "problem", detail: LATER });
     }
@@ -128,6 +153,16 @@ export function AccessRequests() {
     if (done) doneRef.current?.focus();
   }, [done]);
 
+  const person = data.status === "ready" ? data.value.person : null;
+  useEffect(() => {
+    if (view?.kind !== "ask" || person === null) return;
+    const keep = () => saveDraft(person, { groupId: view.target.groupId, justification });
+    keep();
+    // Its time counts from leaving, however long the form stood open.
+    window.addEventListener("pagehide", keep);
+    return () => window.removeEventListener("pagehide", keep);
+  }, [view, person, justification]);
+
   function open(next: View, from: HTMLElement) {
     trigger.current = from;
     setDone(null);
@@ -137,6 +172,7 @@ export function AccessRequests() {
   }
 
   function close() {
+    clearDraft();
     setView(null);
     const from = trigger.current;
     queueMicrotask(() => {
@@ -164,6 +200,7 @@ export function AccessRequests() {
       // Decided, expired or taken back elsewhere while this page was open.
       const over = change.method === "DELETE" && (response.status === 404 || response.status === 409);
       if (response.ok || over) {
+        clearDraft();
         setView(null);
         setDone(over ? { tone: "neutral", title: detailOf(body, failure) } : { tone: "positive", title: success });
         await load();

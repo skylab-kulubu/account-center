@@ -65,7 +65,23 @@ describe("GET /api/account/access-requests", () => {
     const response = await read();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    await expect(response.json()).resolves.toEqual({ targets: ["targets"], requests: ["requests"], csrfToken: "csrf-proof" });
+    await expect(response.json()).resolves.toEqual({
+      targets: ["targets"],
+      requests: ["requests"],
+      person: expect.stringMatching(/^[\w-]{43}$/),
+      csrfToken: "csrf-proof",
+    });
+  });
+
+  it("names the person the same in every session, and nobody else so", async () => {
+    const personOf = async (id: string, subject: string) => {
+      mocks.authenticate.mockResolvedValue({ status: "active", value: { session: { ...session, id, subject } } });
+      return ((await (await read()).json()) as { person: string }).person;
+    };
+    const person = await personOf("first", "ada");
+    expect(await personOf("second", "ada")).toBe(person);
+    expect(await personOf("third", "deniz")).not.toBe(person);
+    expect(person).not.toContain("ada");
   });
 
   it("answers 404 while core serves none or is not configured", async () => {

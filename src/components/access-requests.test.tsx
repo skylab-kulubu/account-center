@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { AccessRequests } from "@/components/access-requests";
 import type { AccessRequest, AccessRequestTarget } from "@/lib/access-requests";
+import { reloadPage } from "@/lib/reload-page";
 
 const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => navigation }));
+vi.mock("@/lib/reload-page", () => ({ reloadPage: vi.fn() }));
 
 const route = "/api/account/access-requests";
 const team = (name: string, more: Partial<AccessRequestTarget> = {}): AccessRequestTarget =>
@@ -32,8 +34,8 @@ let fetch: ReturnType<typeof vi.fn>;
 let served: { status: number; body: unknown };
 let change: Mock<(path: string, init: RequestInit) => Promise<Response>>;
 
-const serve = (requests: AccessRequest[], teams = targets) => {
-  served = { status: 200, body: { targets: teams, requests, csrfToken: "csrf-proof" } };
+const serve = (requests: AccessRequest[], teams = targets, person = "ada") => {
+  served = { status: 200, body: { targets: teams, requests, person, csrfToken: "csrf-proof" } };
 };
 const problem = (status: number, code: string, detail: string) =>
   new Response(JSON.stringify({ status, code, detail }), { status, headers: { "content-type": "application/problem+json" } });
@@ -41,6 +43,8 @@ const reads = () => fetch.mock.calls.filter(([, init]) => init.method === undefi
 
 beforeEach(() => {
   navigation.replace.mockReset();
+  vi.mocked(reloadPage).mockReset();
+  window.sessionStorage.clear();
   change = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
   fetch = vi.fn((path: string, init: RequestInit) =>
     init.method === undefined ? Promise.resolve(new Response(JSON.stringify(served.body), { status: served.status })) : change(path, init));
@@ -139,6 +143,91 @@ describe("Ekibe katıl", () => {
     change.mockResolvedValue(problem(401, "authentication_required", ""));
     fireEvent.click((await openForm()).getByRole("button", { name: "Katılmak istiyorum" }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login?returnTo=%2Fpermissions"));
+  });
+});
+
+describe("a form left by a session that ended", () => {
+  const kept = () => window.sessionStorage.length;
+  /** Writes in the form; the page is then gone, and its successor is drawn by `render` again. */
+  const write = async (text = "React yazıyorum.") => {
+    const dialog = await openForm();
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: text } });
+    return dialog;
+  };
+  const sectionShown = () => screen.findByRole("button", { name: "Ekibe katıl", hidden: true });
+
+  it("opens again as it was after the login, sends nothing by itself, and is forgotten once sent", async () => {
+    change.mockResolvedValueOnce(problem(401, "authentication_required", ""));
+    fireEvent.click((await write()).getByRole("button", { name: "Katılmak istiyorum" }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login?returnTo=%2Fpermissions"));
+    cleanup();
+
+    render(<AccessRequests />);
+    const dialog = within(await screen.findByRole("dialog", { name: "WEBLAB" }));
+    expect(dialog.getByRole("textbox")).toHaveValue("React yazıyorum.");
+    expect(change).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog.getByRole("button", { name: "Katılmak istiyorum" }));
+    expect(await screen.findByText("Talebin gönderildi: WEBLAB")).toBeInTheDocument();
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(kept()).toBe(0);
+  });
+
+  it("is kept however the page is left, its time counted from then", async () => {
+    await write();
+    window.sessionStorage.clear();
+    fireEvent(window, new Event("pagehide"));
+    expect(kept()).toBe(1);
+  });
+
+  it("is empty for somebody else", async () => {
+    await write();
+    cleanup();
+    serve([], targets, "deniz");
+    render(<AccessRequests />);
+    await sectionShown();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(kept()).toBe(0);
+  });
+
+  it("loads the page again when another tab signed somebody else in", async () => {
+    const dialog = await write();
+    change.mockResolvedValue(problem(403, "forbidden", ""));
+    serve([], targets, "deniz");
+    fireEvent.click(dialog.getByRole("button", { name: "Katılmak istiyorum" }));
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce());
+    expect(change).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(kept()).toBe(0);
+  });
+
+  it("does not open for a Team that takes no request now", async () => {
+    await write();
+    cleanup();
+    serve([request("WEBLAB")], [team("WEBLAB", { state: "pending" }), team("AILAB")]);
+    render(<AccessRequests />);
+    await sectionShown();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(kept()).toBe(0);
+  });
+
+  it("waits while the list cannot be read", async () => {
+    await write();
+    cleanup();
+    served = { status: 503, body: { detail: "Biraz sonra yeniden dene." } };
+    render(<AccessRequests />);
+    const again = await screen.findByRole("button", { name: "Yeniden dene" });
+    expect(kept()).toBe(1);
+    serve([]);
+    fireEvent.click(again);
+    expect(within(await screen.findByRole("dialog", { name: "WEBLAB" })).getByRole("textbox")).toHaveValue("React yazıyorum.");
+  });
+
+  it("is forgotten when the person closes it", async () => {
+    const dialog = await write();
+    expect(kept()).toBe(1);
+    fireEvent.keyDown(dialog.getByRole("textbox"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(kept()).toBe(0);
   });
 });
 
