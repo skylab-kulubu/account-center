@@ -10,6 +10,7 @@ import { ShellBrand } from "@/components/shell-brand";
 import { ShellInboxContext } from "@/components/shell-inbox";
 import { accountRouteDepth, accountSections, matchAccountRoute } from "@/config/account-routes";
 import type { AccountSectionPath } from "@/config/account-routes";
+import { clearDraft } from "@/lib/access-request-draft";
 import { INBOX_SEEN_EVENT } from "@/lib/inbox";
 import { refreshBrowserSession } from "@/lib/session-refresh";
 
@@ -91,7 +92,7 @@ export function useInboxUnseen(enabled: boolean, csrfToken: string) {
 /** The sign-out the account menu submits (`SIGN_OUT_FORM_ID`): a same-origin POST with the session's CSRF token. */
 function SignOutForm({ csrfToken }: { csrfToken: string }) {
   return (
-    <form id={SIGN_OUT_FORM_ID} action="/api/auth/logout" method="post" hidden>
+    <form id={SIGN_OUT_FORM_ID} action="/api/auth/logout" method="post" hidden onSubmit={clearDraft}>
       <input type="hidden" name="csrfToken" value={csrfToken} />
     </form>
   );
@@ -165,7 +166,9 @@ export function AccountShell({
     const refresh = () => {
       void refreshBrowserSession(logoutCsrfToken)
         .then((response) => {
-          if (response.status === 401) router.replace("/login");
+          if (response.status !== 401) return;
+          const { pathname: page, search } = window.location;
+          router.replace(`/login?returnTo=${encodeURIComponent(page + search)}`);
         })
         .catch(() => undefined);
     };

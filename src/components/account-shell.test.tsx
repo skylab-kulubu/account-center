@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountShell, PHONE_LAYOUT_QUERY, SESSION_REFRESH_INTERVAL_MS } from "@/components/account-shell";
 import { LAUNCHER_LABEL, LAUNCHER_MENU_LABEL, ShellBrand } from "@/components/shell-brand";
 import { useShellInbox } from "@/components/shell-inbox";
+import { saveDraft } from "@/lib/access-request-draft";
 
 const currentPath = vi.hoisted(() => ({ pathname: "/security" }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => currentPath.pathname,
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => router,
 }));
 vi.mock("next/image", () => ({
   default: (props: React.ImgHTMLAttributes<HTMLImageElement> & { priority?: boolean }) => {
@@ -65,6 +67,23 @@ describe("AccountShell", () => {
         headers: { "x-csrf-token": "csrf-value" },
       }),
     );
+  });
+
+  it("goes to the login with the page as the way back when the session is over", async () => {
+    window.history.replaceState(null, "", "/email?intent=add-personal");
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 401 }));
+    render(<AccountShell logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login?returnTo=%2Femail%3Fintent%3Dadd-personal"));
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("forgets an unsent access request on sign-out", () => {
+    render(<AccountShell logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>);
+    saveDraft("ada", { groupId: "id-WEBLAB", justification: "React yazıyorum." });
+    const form = document.querySelector('form[action="/api/auth/logout"]')!;
+    form.addEventListener("submit", (event) => event.preventDefault());
+    fireEvent.submit(form);
+    expect(window.sessionStorage).toHaveLength(0);
   });
 
   it("puts the account at the top right, and marks a sub-page's section", () => {

@@ -26,7 +26,7 @@ export class AccessRequestsService {
     }
   }
 
-  read(session: SessionIdentity): Promise<Omit<AccessRequestsPayload, "csrfToken">> {
+  read(session: SessionIdentity): Promise<Pick<AccessRequestsPayload, "targets" | "requests">> {
     return this.#withToken(session, async (accessToken) => {
       const [targets, requests] = await Promise.all([this.core.targets(accessToken), this.core.list(accessToken)]);
       return { targets, requests };

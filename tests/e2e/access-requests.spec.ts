@@ -13,8 +13,8 @@ const baseUrl = "https://127.0.0.1:3100";
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
 
 /** A `realm-` subject: the mock realm serves the groups Yetkiler reads first. */
-async function installSession(context: BrowserContext, label: string) {
-  const fixture = await seedAuthenticatedSession(`realm-${label}`, { contractToken: true });
+async function installSession(context: BrowserContext, label: string, subject?: string) {
+  const fixture = await seedAuthenticatedSession(`realm-${label}`, { contractToken: true, ...(subject ? { subject } : {}) });
   await context.addCookies([
     { name: "__Host-sky-account", value: fixture.handle, url: baseUrl, httpOnly: true, secure: true, sameSite: "Lax" },
   ]);
@@ -98,6 +98,79 @@ test("the person asks to join a Team, is refused by another, and takes the reque
     await expect(page.getByRole("status").filter({ hasText: "Talep geri çekildi: WEBLAB" })).toBeFocused();
     await expect(section.getByRole("listitem").first()).toContainText("Geri çekildi");
     await expect(section.getByRole("button")).toHaveCount(1);
+  } finally {
+    await inspector.dispose();
+  }
+});
+
+test("what the person wrote outlives the session, for them only", async ({ context, page, playwright }, testInfo) => {
+  test.skip(testInfo.project.name === "reduced-motion", "desktop and mobile layouts");
+  const label = `access-draft-${testInfo.project.name}-${testInfo.retry}`;
+  const ada = await installSession(context, label);
+  const text = "Üç yıldır React yazıyorum.";
+  const target = (code: string) =>
+    ({ id: randomUUID(), code, path: `/UYELER/${code}`, displayName: { tr: code }, state: "requestable" });
+  const [web, ai] = [target("WEBLAB"), target("YAPAYZEKA")];
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  const stateOf = (subject: string) => `${mockCoreUrl}/__e2e/access-requests/${encodeURIComponent(subject)}`;
+  const kept = () => page.evaluate(() => JSON.stringify(Object.values(sessionStorage)));
+  /** The cookie is gone and `/login` shows its page: the real login would leave for Keycloak. */
+  const endSession = async () => {
+    await context.clearCookies();
+    await context.addCookies([
+      { name: "__Host-sky-account-login-hop", value: "1", url: baseUrl, httpOnly: true, secure: true, sameSite: "Lax" },
+    ]);
+  };
+  const expectLogin = async () => {
+    await expect(page).toHaveURL(`${baseUrl}/login?returnTo=%2Fpermissions`);
+    await expect(page.getByRole("link", { name: "SKY LAB ile giriş yap" })).toBeVisible();
+    expect(JSON.stringify(await context.cookies())).not.toContain("React");
+  };
+  const form = (code: string) => page.getByRole("dialog", { name: code });
+  const openForm = async (code: string) => {
+    await page.getByRole("button", { name: "Ekibe katıl" }).click();
+    await page.getByRole("dialog", { name: "Ekibe katıl" }).getByRole("button", { name: code }).click();
+    await expect(form(code).getByRole("textbox")).toBeFocused();
+  };
+  try {
+    await inspector.put(stateOf(ada.subject), { data: { targets: [web, ai] } });
+    await page.goto("/permissions");
+    await openForm("WEBLAB");
+    await form("WEBLAB").getByRole("textbox").fill(text);
+
+    // The session is over when the person sends it
+    await endSession();
+    await form("WEBLAB").getByRole("button", { name: "Katılmak istiyorum" }).click();
+    await expectLogin();
+
+    // The same person again: the form as it was, and nothing sent by itself
+    await installSession(context, label, ada.subject);
+    await page.goto("/permissions");
+    await expect(form("WEBLAB").getByRole("textbox")).toHaveValue(text);
+    expect((await (await inspector.get(stateOf(ada.subject))).json()).asked).toEqual([]);
+    await expectSound(page);
+    await form("WEBLAB").getByRole("button", { name: "Katılmak istiyorum" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Talebin gönderildi: WEBLAB" })).toBeVisible();
+    expect((await (await inspector.get(stateOf(ada.subject))).json()).asked).toEqual([{ groupId: web.id, justification: text }]);
+    expect(await kept()).not.toContain("React");
+
+    // The session is over when the person comes back to the window
+    await openForm("YAPAYZEKA");
+    await form("YAPAYZEKA").getByRole("textbox").fill(text);
+    await endSession();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expectLogin();
+    expect(await kept()).toContain("React");
+
+    // Somebody else signs in in this tab
+    const deniz = await installSession(context, `${label}-other`);
+    await inspector.put(stateOf(deniz.subject), { data: { targets: [target("WEBLAB"), ai] } });
+    await page.goto("/permissions");
+    await expect(page.getByRole("button", { name: "Ekibe katıl" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await kept()).not.toContain("React");
+    await openForm("YAPAYZEKA");
+    await expect(form("YAPAYZEKA").getByRole("textbox")).toHaveValue("");
   } finally {
     await inspector.dispose();
   }

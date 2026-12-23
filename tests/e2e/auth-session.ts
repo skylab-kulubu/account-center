@@ -226,6 +226,8 @@ export async function seedSudoProof(
 export async function seedAuthenticatedSession(
   label: string,
   options: {
+    /** Another session of a person seeded before. */
+    subject?: string;
     includeRefreshToken?: boolean;
     contractToken?: boolean;
     /** The contract token also names skynotify (the inbox, iletişim-servisi 04 and 07). */
@@ -236,7 +238,7 @@ export async function seedAuthenticatedSession(
 ) {
   await ensureAccessGateContract();
   const sessionId = randomUUID();
-  const subject = `e2e-${label}-${sessionId}`;
+  const subject = options.subject ?? `e2e-${label}-${sessionId}`;
   const handle = randomBytes(32).toString("base64url");
   const keycloakSid = `e2e-sid-${sessionId}`;
   const generatedCanaries = {
