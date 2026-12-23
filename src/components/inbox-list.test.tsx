@@ -150,7 +150,7 @@ describe("InboxList", () => {
     expect(screen.getByText("Kodlama Gecesi biletin hazır")).toBeInTheDocument();
   });
 
-  it("is empty with the sentence the ticket asks for", () => {
+  it("is empty with one sentence", () => {
     render(<InboxList csrfToken="csrf-proof" initial={{ items: [], nextCursor: null }} />);
     expect(screen.getByText("Bildirim yok.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Hepsini okundu yap/ })).toBeNull();

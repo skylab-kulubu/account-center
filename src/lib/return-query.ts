@@ -7,11 +7,11 @@ type AllowedValues = readonly string[] | ((value: string) => boolean);
 /**
  * The only query a login or a Sudo mode re-authentication may carry back to
  * an account page, per page: parameter name → the values it may take.
- * - `/email?intent=…`: the e-mail page's K4c nudge (also linked from the
+ * - `/email?intent=…`: the e-mail page's primary e-mail nudge (also linked from the
  *   welcome mail), so a signed-out click still opens the nudge's flow.
  * - `/communication-preferences?kanal=email&kategori=…`: the row a News
  *   mail's "tercihlerini yönet" link, or core's unsubscribe page, asks the
- *   screen to show first (bilet 09). It names a category only, never a token.
+ *   screen to show first. It names a category only, never a token.
  * Anything else is dropped, never echoed.
  */
 const allowedReturnQueries: ReadonlyMap<string, ReadonlyMap<string, AllowedValues>> = new Map([

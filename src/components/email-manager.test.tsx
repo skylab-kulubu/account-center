@@ -746,7 +746,7 @@ describe("EmailManager", () => {
     });
   });
 
-  // A1c: a primary set before v2 that is neither the school nor a personal address.
+  // A primary set before v2 that is neither the school nor a personal address.
   describe("a legacy primary", () => {
     const legacy = { email: "ada@hotmail.com", primary: "none" };
     const proven = { email: "ada@hotmail.com", primary: "personal", personalEmail: "ada@hotmail.com", personalEmailVerified: true };
@@ -1007,7 +1007,7 @@ describe("EmailManager", () => {
       expect(screen.queryByRole("link", { name: "YTÜ hesabını bağla" })).not.toBeInTheDocument();
     });
   });
-  describe("K4c primary e-mail nudge", () => {
+  describe("primary e-mail nudge", () => {
     const nudgeRegion = () => screen.findByRole("region", { name: "Okul adresin kapanırsa hesabına ulaşamayabilirsin" });
 
     it("takes a school-primary person with a proven personal address to the primary choice, preselected, then through Sudo mode", async () => {

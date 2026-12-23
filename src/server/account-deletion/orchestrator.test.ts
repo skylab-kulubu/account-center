@@ -319,7 +319,7 @@ describe("account deletion orchestration", () => {
     expect(repository.intent).toBeUndefined();
   });
 
-  // A7d: `prepare` hands the browser the local receipt before the typed
+  // `prepare` hands the browser the local receipt before the typed
   // confirmation, because a lost submit answer must stay recoverable. The
   // receipt alone must therefore never start a deletion: status recovers
   // only an intent whose confirmation submit recorded before it called core.

@@ -127,7 +127,7 @@ function contractShapedAccessToken(subject: string, sid: string, skynotify = fal
     sid,
     azp: process.env.OIDC_CLIENT_ID ?? "account-center",
     scope: "openid",
-    // The skynotify audience comes with e-skylab-keycloak's iletişim-servisi 04 (Bildirimlerim).
+    // The skynotify audience comes from e-skylab-keycloak (Bildirimlerim).
     aud: skynotify ? ["account", "core", "skynotify"] : ["account", "core"],
     resource_access: { account: { roles: ["manage-account", "view-profile"] } },
     iat: issuedAt,
@@ -165,7 +165,7 @@ function contractShapedIdToken(subject: string, sid: string, authenticatedAt: Da
 
 /**
  * A contract-shaped sky-account sudo token (`docs/sky-account-api.md`): the
- * claims core checks on the self-delete intake, with the K3e audience set.
+ * claims core checks on the self-delete intake, with the audience set of both.
  * Keycloak signs it `HS512` with a key that never leaves the realm, so the
  * signature is random here as well; the BFF treats the token as opaque.
  */
@@ -228,7 +228,7 @@ export async function seedAuthenticatedSession(
   options: {
     includeRefreshToken?: boolean;
     contractToken?: boolean;
-    /** The contract token also names skynotify (the inbox, iletişim-servisi 04 and 07). */
+    /** The contract token also names skynotify (the inbox). */
     skynotifyAudience?: boolean;
     /** When set, the stored ID token is contract-shaped and signs this authentication time. */
     idTokenAuthenticatedAt?: Date;
@@ -321,7 +321,7 @@ export function csrfTokenFor(sessionId: string) {
   return createHmac("sha256", sessionHmacKey()).update(`account-center:csrf:v1:${sessionId}`, "utf8").digest("base64url");
 }
 
-/** The K4c nudges stored as dismissed for `subject`, read by its HMAC like the BFF stores them. */
+/** The primary e-mail nudges stored as dismissed for `subject`, read by its HMAC like the BFF stores them. */
 export async function noticeDismissalsOf(subject: string) {
   const digest = createHmac("sha256", sessionHmacKey())
     .update("account-center:notice-dismissal-subject:v1:", "utf8")

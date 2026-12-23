@@ -1,10 +1,10 @@
-# Only @skylab-kulubu/* packages (skylcn-ui, the shared design system; ADR 0055, ADR 0064), weekly,
+# Only @skylab-kulubu/* packages (skylcn-ui, the shared design system), weekly,
 # in one grouped PR. Other dependencies get no version-update PRs. The
 # Dockerfile's base images (tag and digest) and the workflows' actions are
 # updated weekly too, each in one grouped PR; the shared e-skylab workflows are
 # pinned by commit SHA and their release (# vX.Y.Z), and Dependabot moves such a
 # pin to e-skylab's newest release. PR titles follow Conventional Commits
-# (pr.yml, ADR 0103): build(deps) for npm and images, ci for actions.
+# (pr.yml): build(deps) for npm and images, ci for actions.
 # Major updates of images and actions come in their own grouped pull request,
 # apart from the minor and patch updates, so a major jump is never merged by accident.
 version: 2

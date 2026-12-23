@@ -48,7 +48,7 @@ describe("Account REST access token contract", () => {
     vi.restoreAllMocks();
   });
 
-  it("pins the accepted audience sets: today's, and today's with skynotify (iletişim-servisi 04)", () => {
+  it("pins the accepted audience sets: today's, and today's with skynotify", () => {
     expect(ACCEPTED_AUDIENCE_SETS).toEqual([["account", "core"], ["account", "core", "skynotify"]]);
   });
 
@@ -72,7 +72,7 @@ describe("Account REST access token contract", () => {
   });
 
   it.each([
-    // The pre-K2 account-only set, which A0b accepted during the cutover.
+    // The legacy account-only set, accepted only during the cutover.
     ["the legacy account audience as a list", { aud: ["account"] }],
     // Keycloak serializes a one-element audience as a bare string (RFC 7519 §4.1.3).
     ["the legacy account audience as a bare string", { aud: "account" }],

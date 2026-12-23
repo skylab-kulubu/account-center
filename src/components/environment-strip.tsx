@@ -1,6 +1,6 @@
 // Copied from the admin panel (core-frontend src/components/layout/EnvironmentStrip.tsx,
 // PR #144) so every product marks the sandbox alike. Goes away once skylcn-ui's AppShell
-// takes an `environment` (top bar standard, S1).
+// takes an `environment` (top bar standard).
 
 /**
  * A thin band across the top of every page in the sandbox, so no one works in

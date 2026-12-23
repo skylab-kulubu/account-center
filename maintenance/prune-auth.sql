@@ -33,7 +33,7 @@ deleted_deletion_intents AS (
       OR (core_receipt_hash IS NOT NULL AND receipt_expires_at <= now())
   RETURNING 1
 ),
--- K4c: a dismissed e-mail nudge is a preference, kept twelve months; after
+-- A dismissed e-mail nudge is a preference, kept twelve months; after
 -- that the nudge may be asked again and the HMAC-keyed row is gone.
 deleted_notice_dismissals AS (
   DELETE FROM account_notice_dismissals

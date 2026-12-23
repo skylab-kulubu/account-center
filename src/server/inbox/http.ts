@@ -22,8 +22,8 @@ import type { InboxService } from "@/server/inbox/service";
 import { SkyNotifyInboxError } from "@/server/skynotify/inbox-client";
 
 /**
- * Browser BFF routes for the in-app inbox ("Bildirimlerim", iletişim-servisi
- * 07; SkyNotify `docs/inbox.md`). Reading needs an active session behind the
+ * Browser BFF routes for the in-app inbox ("Bildirimlerim",
+ * SkyNotify `docs/inbox.md`). Reading needs an active session behind the
  * access gate; marking also needs the exact configured origin and the
  * session-bound CSRF proof, like the preference writes. No Sudo mode: read
  * marks change nothing about the account. SkyNotify is called only from here,
@@ -83,7 +83,7 @@ async function authenticateMutation(request: NextRequest): Promise<Authenticated
     request.cookies.get(SESSION_COOKIE)?.value,
     request.headers.get("x-csrf-token") ?? undefined,
     // Marking read or seen never rotates the session handle: that is the session refresh's job, and a
-    // mark sent on mount beside it would present the same old handle twice (iletişim-servisi 07 review).
+    // mark sent on mount beside it would present the same old handle twice.
     { allowRotation: false },
   );
   if (authorization.status === "forbidden") {
