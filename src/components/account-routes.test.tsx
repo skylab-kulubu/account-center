@@ -15,6 +15,7 @@ describe("account route metadata", () => {
   it("defines every live page once, grouped under its section", () => {
     expect(accountRoutes.map(({ href }) => href)).toEqual([
       "/",
+      "/davetler",
       "/personal-info",
       "/identity",
       "/email",
@@ -42,6 +43,8 @@ describe("account route metadata", () => {
       ["/apps", "Uygulamalar"],
     ]);
     for (const { href } of accountSections) expect(accountRoute(href).section).toBe(href);
+    // Off the menu: the mail and the overview link it, and its back arrow leads home
+    expect(accountRoute("/davetler").section).toBe("/");
     expect(accountRoute("/identity").section).toBe("/personal-info");
     expect(accountRoute("/email").section).toBe("/personal-info");
     expect(accountRoute("/club-profile").section).toBe("/personal-info");
@@ -56,6 +59,7 @@ describe("account route metadata", () => {
     expect(accountRoute("/security").href).toBe("/security");
     expectTypeOf(accountRoute).parameter(0).toEqualTypeOf<
       | "/"
+      | "/davetler"
       | "/personal-info"
       | "/identity"
       | "/email"

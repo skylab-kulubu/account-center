@@ -11,13 +11,14 @@ import {
 } from "@/lib/login-redirect";
 import { REQUEST_ID_HEADER, requestIdFor } from "@/lib/request-id";
 import { allowedReturnQuery } from "@/lib/return-query";
+import { TEAM_INVITATION_DECLINE_PATH } from "@/lib/team-invitations";
 
 const sessionCookie = "__Host-sky-account";
 /** Read once per process; an invalid value fails the proxy at startup instead of shipping a broken policy. */
 const profilePictureOrigin = parseProfilePictureOrigin(process.env.PROFILE_PICTURE_ORIGIN);
 /** Forms may post only here and to Keycloak (read once per process, like the picture origin). */
 const keycloakOrigin = parseKeycloakOrigin(process.env.OIDC_ISSUER);
-const publicPages = new Set(["/login", "/account-deletion"]);
+const publicPages = new Set(["/login", "/account-deletion", TEAM_INVITATION_DECLINE_PATH]);
 const PREFERENCES_PATH = "/communication-preferences";
 /**
  * The retired native handoff endpoints (ADR-0048). No route answers them any

@@ -52,6 +52,14 @@ import { join } from "node:path";
  * order: admin, forms, notify, mail, account) or `status` (core failing:
  * every call answers it); the calls stay out of the profile `requests`.
  *
+ * Team invitations (`/v1/users/me/invitations…`, core
+ * `docs/team-invitations.md`) start off, as core does without
+ * `TEAM_INVITATIONS`: every call answers 404. `PUT /__e2e/invitations/{sub}`
+ * sets `items` (which turns them on) and `refuse` (id → `void`, `expired` or
+ * `busy`, what core answers to that one); `GET` shows them and the `answers`
+ * core received. The mail's public decline answers 204 to every key;
+ * `GET /__e2e/invitation-declines/{key}` counts the calls that carried it.
+ *
  * The same server also stands in for the realm's sky-account
  * `GET identity` (`tests/fixtures/sky-account-v1-identity.json`, the
  * bearer's own `sub`), which the Sudo mode gate reads to list the person's
@@ -388,6 +396,18 @@ export function startMockCore({
     }
     return state;
   };
+  /** subject → the invitations waiting for the person (`null`: core serves none), what it refuses and the answers it got. */
+  const invitations = new Map();
+  const invitationsFor = (sub) => {
+    let state = invitations.get(sub);
+    if (!state) {
+      state = { items: null, refuse: {}, answers: [] };
+      invitations.set(sub, state);
+    }
+    return state;
+  };
+  /** The mail's keys core was asked to decline with. */
+  const declinedKeys = [];
   /** subject → the person's SkyNotify inbox (`/skynotify/v1/me/inbox…`, iletişim-servisi 07) and the marks it received. */
   const inboxes = new Map();
   const inboxFor = (sub) => {
@@ -649,6 +669,22 @@ export function startMockCore({
     return problem(response, 404, "Not Found");
   }
 
+  function ownInvitations(request, response, url, sub) {
+    const state = invitationsFor(sub);
+    if (!state.items) return problem(response, 404, "Not Found");
+    if (url.pathname === "/v1/users/me/invitations" && request.method === "GET") return json(response, 200, state.items);
+    const [, id, action] = /^\/v1\/users\/me\/invitations\/([^/]+)\/(accept|decline)$/.exec(url.pathname) ?? [];
+    const item = state.items.find((candidate) => candidate.id === id);
+    if (!item || request.method !== "POST") return problem(response, 404, "Not Found");
+    state.answers.push({ id, action });
+    const refusal = state.refuse[id];
+    if (refusal === "busy") return preferenceProblem(response, 503, "invitation_unavailable", { "retry-after": "5" });
+    if (refusal && action === "accept") return preferenceProblem(response, 410, `invitation_${refusal}`);
+    state.items = state.items.filter((candidate) => candidate !== item);
+    if (action === "accept") return json(response, 200, { id, status: "accepted", groupId: randomUUID(), teamName: item.teamName });
+    response.writeHead(204).end();
+  }
+
   function accountDeletion(request, response, url, body) {
     if (url.pathname === "/v1/account-deletion-requests/self" && request.method === "POST") {
       const bearer = decodeBearer(request.headers.authorization, "account");
@@ -768,6 +804,34 @@ export function startMockCore({
       if (shellInspection && request.method === "GET") {
         return json(response, 200, shellFor(decodeURIComponent(shellInspection[1])));
       }
+      const invitationInspection = /^\/__e2e\/invitations\/([^/]+)$/.exec(url.pathname);
+      if (invitationInspection && request.method === "PUT") {
+        let overrides;
+        try {
+          overrides = JSON.parse((await readBody(request)).toString("utf8"));
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        const state = invitationsFor(decodeURIComponent(invitationInspection[1]));
+        if (Array.isArray(overrides?.items)) state.items = overrides.items;
+        if (overrides?.refuse) state.refuse = overrides.refuse;
+        return json(response, 200, state);
+      }
+      if (invitationInspection && request.method === "GET") {
+        return json(response, 200, invitationsFor(decodeURIComponent(invitationInspection[1])));
+      }
+      const declineInspection = /^\/__e2e\/invitation-declines\/([^/]+)$/.exec(url.pathname);
+      if (declineInspection && request.method === "GET") {
+        return json(response, 200, { calls: declinedKeys.filter((key) => key === declineInspection[1]).length });
+      }
+      if (url.pathname === "/v1/invitations/decline" && request.method === "POST") {
+        try {
+          declinedKeys.push(JSON.parse((await readBody(request)).toString("utf8")).token);
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        return response.writeHead(204).end();
+      }
       const inboxInspection = /^\/__e2e\/inbox\/([^/]+)$/.exec(url.pathname);
       if (inboxInspection && request.method === "GET") {
         return json(response, 200, inboxFor(decodeURIComponent(inboxInspection[1])));
@@ -850,6 +914,7 @@ export function startMockCore({
         response.setHeader("cache-control", "private, max-age=60");
         return json(response, 200, { apps: state.apps.map((id) => shellCatalog[id]), profilePicture: null });
       }
+      if (url.pathname.startsWith("/v1/users/me/invitations")) return ownInvitations(request, response, url, claims.sub);
       if (url.pathname.startsWith("/v1/skypass/wallet")) return skyPassWallet(request, response, url, claims.sub);
       if (url.pathname === "/v1/users/me/communication-preferences") {
         return communicationPreferences(request, response, claims.sub, await readBody(request));

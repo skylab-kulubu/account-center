@@ -32,6 +32,7 @@ import { PostgresAccountDeletionRepository } from "@/server/account-deletion/pos
 import { CoreAppPreferencesHttpClient } from "@/server/core/app-preferences-client";
 import { CoreCommunicationPreferencesHttpClient } from "@/server/core/communication-preferences-client";
 import { CoreConsentsHttpClient } from "@/server/core/consents-client";
+import { CoreInvitationsHttpClient } from "@/server/core/invitations-client";
 import { CoreProfileHttpClient } from "@/server/core/profile-client";
 import { CoreShellHttpClient } from "@/server/core/shell-client";
 import { CoreSkyPassWalletHttpClient } from "@/server/core/skypass-wallet-client";
@@ -88,6 +89,7 @@ function createAuthServices() {
     ? new CoreCommunicationPreferencesHttpClient(config.coreApiUrl)
     : null;
   const coreConsents = config.coreApiUrl ? new CoreConsentsHttpClient(config.coreApiUrl) : null;
+  const coreInvitations = config.coreApiUrl ? new CoreInvitationsHttpClient(config.coreApiUrl) : null;
   const coreAppPreferences = config.coreApiUrl ? new CoreAppPreferencesHttpClient(config.coreApiUrl) : null;
   const coreShell = config.coreApiUrl ? new CoreShellHttpClient(config.coreApiUrl) : null;
   const skynotifyInbox = config.skynotifyApiUrl ? new SkyNotifyInboxHttpClient(config.skynotifyApiUrl) : null;
@@ -116,6 +118,7 @@ function createAuthServices() {
     coreSkyPassWallet,
     coreCommunicationPreferences,
     coreConsents,
+    coreInvitations,
     coreAppPreferences,
     /** core `GET /v1/users/me/shell` (the app launcher); `null` when `CORE_API_URL` is unset. */
     coreShell,

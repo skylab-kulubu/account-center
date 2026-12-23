@@ -28,6 +28,7 @@ const pages = [
   "/app-preferences",
   "/delete-account",
   "/account-deletion",
+  "/davet/reddet",
   "/.well-known/assetlinks.json",
   "/.well-known/apple-app-site-association",
   "/api/health",
@@ -46,6 +47,7 @@ const pages = [
   "/api/account/club-profile",
   "/api/account/communication-preferences",
   "/api/account/inbox",
+  "/api/account/invitations",
   "/api/account/inbox/counts",
   "/api/account/skypass/wallet/google",
   "/api/account/sudo/methods",
@@ -88,6 +90,8 @@ const mutations = [
   "/api/account/inbox/seen-all",
   "/api/account/inbox/read-all",
   "/api/account/inbox/items/e2e-warm-up/read",
+  "/api/account/invitations/e2e-warm-up/decline",
+  "/api/invitations/decline",
 ];
 
 /**
@@ -98,6 +102,7 @@ const mutations = [
  */
 const authenticatedPages = [
   "/",
+  "/davetler",
   "/personal-info",
   "/privacy",
   "/identity",
