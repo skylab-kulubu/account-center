@@ -60,6 +60,12 @@ import { join } from "node:path";
  * core received. The mail's public decline answers 204 to every key;
  * `GET /__e2e/invitation-declines/{key}` counts the calls that carried it.
  *
+ * Access requests (core `docs/access-requests.md`) start off too, as without
+ * `ACCESS_REQUESTS`: every call answers 404. `PUT /__e2e/access-requests/{sub}`
+ * sets `targets` and `requests` (which turns them on) and `refuse` (group id →
+ * the status and code core answers a new request with); `GET` shows them and
+ * the `asked` bodies core received.
+ *
  * The same server also stands in for the realm's sky-account
  * `GET identity` (`tests/fixtures/sky-account-v1-identity.json`, the
  * bearer's own `sub`), which the Sudo mode gate reads to list the person's
@@ -406,6 +412,16 @@ export function startMockCore({
     }
     return state;
   };
+  /** subject → the Teams the person may ask to join (`null`: core serves none), their requests, what it refuses and what it was asked. */
+  const accessRequests = new Map();
+  const accessRequestsFor = (sub) => {
+    let state = accessRequests.get(sub);
+    if (!state) {
+      state = { targets: null, requests: [], refuse: {}, asked: [] };
+      accessRequests.set(sub, state);
+    }
+    return state;
+  };
   /** The mail's keys core was asked to decline with. */
   const declinedKeys = [];
   /** subject → the person's SkyNotify inbox (`/skynotify/v1/me/inbox…`, iletişim-servisi 07) and the marks it received. */
@@ -685,6 +701,42 @@ export function startMockCore({
     response.writeHead(204).end();
   }
 
+  async function ownAccessRequests(request, response, url, sub) {
+    const state = accessRequestsFor(sub);
+    if (!state.targets) return problem(response, 404, "Not Found");
+    if (url.pathname === "/v1/access-requests/targets" && request.method === "GET") return json(response, 200, state.targets);
+    if (url.pathname === "/v1/users/me/access-requests" && request.method === "GET") return json(response, 200, state.requests);
+    if (url.pathname === "/v1/users/me/access-requests" && request.method === "POST") {
+      const asked = JSON.parse((await readBody(request)).toString("utf8"));
+      state.asked.push(asked);
+      const refusal = state.refuse[asked.groupId];
+      if (refusal) return preferenceProblem(response, refusal.status, refusal.code);
+      const target = state.targets.find((candidate) => candidate.id === asked.groupId);
+      if (!target) return preferenceProblem(response, 400, "access_request_target");
+      target.state = "pending";
+      const created = {
+        id: randomUUID(),
+        groupId: target.id,
+        teamName: target.code,
+        justification: asked.justification,
+        status: "pending",
+        createdAt: new Date().toISOString(),
+        expiresAt: "2099-01-06T20:59:59Z",
+      };
+      state.requests.unshift(created);
+      return json(response, 201, created);
+    }
+    const id = /^\/v1\/users\/me\/access-requests\/([^/]+)$/.exec(url.pathname)?.[1];
+    const own = state.requests.find((candidate) => candidate.id === id);
+    if (!own || request.method !== "DELETE") return problem(response, 404, "Not Found");
+    if (own.status !== "pending" && own.status !== "cancelled") return preferenceProblem(response, 409, "access_request_closed");
+    own.status = "cancelled";
+    delete own.justification;
+    const target = state.targets.find((candidate) => candidate.id === own.groupId);
+    if (target) target.state = "requestable";
+    response.writeHead(204).end();
+  }
+
   function accountDeletion(request, response, url, body) {
     if (url.pathname === "/v1/account-deletion-requests/self" && request.method === "POST") {
       const bearer = decodeBearer(request.headers.authorization, "account");
@@ -820,6 +872,21 @@ export function startMockCore({
       if (invitationInspection && request.method === "GET") {
         return json(response, 200, invitationsFor(decodeURIComponent(invitationInspection[1])));
       }
+      const accessRequestInspection = /^\/__e2e\/access-requests\/([^/]+)$/.exec(url.pathname);
+      if (accessRequestInspection && request.method === "PUT") {
+        let overrides;
+        try {
+          overrides = JSON.parse((await readBody(request)).toString("utf8"));
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        const state = accessRequestsFor(decodeURIComponent(accessRequestInspection[1]));
+        for (const key of ["targets", "requests", "refuse"]) if (overrides?.[key]) state[key] = overrides[key];
+        return json(response, 200, state);
+      }
+      if (accessRequestInspection && request.method === "GET") {
+        return json(response, 200, accessRequestsFor(decodeURIComponent(accessRequestInspection[1])));
+      }
       const declineInspection = /^\/__e2e\/invitation-declines\/([^/]+)$/.exec(url.pathname);
       if (declineInspection && request.method === "GET") {
         return json(response, 200, { calls: declinedKeys.filter((key) => key === declineInspection[1]).length });
@@ -915,6 +982,9 @@ export function startMockCore({
         return json(response, 200, { apps: state.apps.map((id) => shellCatalog[id]), profilePicture: null });
       }
       if (url.pathname.startsWith("/v1/users/me/invitations")) return ownInvitations(request, response, url, claims.sub);
+      if (url.pathname.startsWith("/v1/access-requests") || url.pathname.startsWith("/v1/users/me/access-requests")) {
+        return ownAccessRequests(request, response, url, claims.sub);
+      }
       if (url.pathname.startsWith("/v1/skypass/wallet")) return skyPassWallet(request, response, url, claims.sub);
       if (url.pathname === "/v1/users/me/communication-preferences") {
         return communicationPreferences(request, response, claims.sub, await readBody(request));

@@ -1,9 +1,11 @@
 // @vitest-environment node
 
 import { describe, expect, it } from "vitest";
+import { toAccessRequestProblem } from "@/server/access-requests/problem";
 import { toAppPreferencesProblem } from "@/server/app-preferences/http";
 import { toClubProfileProblem } from "@/server/club-profile/problem";
 import { toCommunicationPreferencesProblem } from "@/server/communication-preferences/problem";
+import { CoreAccessRequestError } from "@/server/core/access-requests-client";
 import { CoreAppPreferencesError } from "@/server/core/app-preferences-client";
 import { CoreCommunicationPreferencesError } from "@/server/core/communication-preferences-client";
 import { CoreProfileContractError, CoreProfileUnavailableError } from "@/server/core/profile-client";
@@ -17,6 +19,8 @@ const problems = [
   ["club profile", toClubProfileProblem, [new CoreProfileUnavailableError(), new CoreProfileContractError()], "Kulüp profili yüklenemedi"],
   ["preferences", toCommunicationPreferencesProblem,
     [new CoreCommunicationPreferencesError("unavailable"), new CoreCommunicationPreferencesError("contract")], "Tercihler yüklenemedi"],
+  ["access requests", toAccessRequestProblem,
+    [new CoreAccessRequestError("unavailable"), new CoreAccessRequestError("contract")], "Ekip talepleri yüklenemedi"],
   ["inbox", toInboxProblem, [new SkyNotifyInboxError("unavailable"), new SkyNotifyInboxError("contract")], "Bildirimler yüklenemedi"],
   ["app preferences", toAppPreferencesProblem,
     [new CoreAppPreferencesError("unavailable"), new CoreAppPreferencesError("contract")], "Uygulama ayarları yüklenemedi"],

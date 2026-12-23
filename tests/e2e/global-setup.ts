@@ -48,6 +48,7 @@ const pages = [
   "/api/account/communication-preferences",
   "/api/account/inbox",
   "/api/account/invitations",
+  "/api/account/access-requests",
   "/api/account/inbox/counts",
   "/api/account/skypass/wallet/google",
   "/api/account/sudo/methods",
@@ -91,6 +92,7 @@ const mutations = [
   "/api/account/inbox/read-all",
   "/api/account/inbox/items/e2e-warm-up/read",
   "/api/account/invitations/e2e-warm-up/decline",
+  "/api/account/access-requests",
   "/api/invitations/decline",
 ];
 

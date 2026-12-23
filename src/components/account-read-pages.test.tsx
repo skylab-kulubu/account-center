@@ -54,6 +54,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 
+// Reads its own data in the browser; access-requests.test.tsx covers it
+vi.mock("@/components/access-requests", () => ({ AccessRequests: () => null }));
+
 vi.mock("@/server/permissions/page-data", () => ({
   loadPermissions: vi.fn(),
 }));
