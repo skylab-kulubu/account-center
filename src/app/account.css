@@ -147,6 +147,11 @@ body {
   font-size: 14px;
 }
 
+/* Dar ekranda alta inen düğme metinle aynı hizadan başlar */
+.shell-strip__notice button {
+  padding-inline: 0;
+}
+
 /* SkyApp'te sandbox: üst çubuk olmadığından "Sandbox" etiketi bu satırın üstüne sarkar */
 .shell-strip[data-under-tab] .shell-strip__notice {
   padding-top: 24px;

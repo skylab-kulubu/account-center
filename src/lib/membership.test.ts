@@ -76,8 +76,8 @@ describe("the strip's own answer", () => {
 describe("days and amounts", () => {
   it("writes them the Turkish way", () => {
     expect(membershipDay("2026-12-24")).toBe("24.12.2026");
-    expect(membershipAmount(2000)).toBe("20 TL");
-    expect(membershipAmount(2050)).toBe("20,50 TL");
-    expect(membershipAmount(125_000)).toBe("1.250 TL");
+    expect(membershipAmount(2000)).toBe("20\u00a0TL");
+    expect(membershipAmount(2050)).toBe("20,50\u00a0TL");
+    expect(membershipAmount(125_000)).toBe("1.250\u00a0TL");
   });
 });

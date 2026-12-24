@@ -112,9 +112,9 @@ export function membershipDay(day: string) {
 const LIRA = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 const LIRA_KURUS = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** 2000 as "20 TL", 2050 as "20,50 TL". */
+/** 2000 as "20 TL", 2050 as "20,50 TL"; the space does not break, so the amount stays on one line. */
 export function membershipAmount(kurus: number) {
-  return `${(kurus % 100 === 0 ? LIRA : LIRA_KURUS).format(kurus / 100)} TL`;
+  return `${(kurus % 100 === 0 ? LIRA : LIRA_KURUS).format(kurus / 100)}\u00a0TL`;
 }
 
 export function membershipStatusText({ status, year }: Membership) {
