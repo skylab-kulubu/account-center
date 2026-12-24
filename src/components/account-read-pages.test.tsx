@@ -35,6 +35,9 @@ vi.mock("@/server/account-shell/identity", () => ({
   loadProfilePictureUrl: vi.fn(async () => picture.url),
 }));
 
+// Reads core itself, streamed in; membership.test.tsx covers it
+vi.mock("@/components/membership", () => ({ HomeMembership: () => <li>Bu yılın üyeliği</li> }));
+
 /** The browser's image loader as Base UI's Avatar probes it: `outcome` decides load or error. */
 function stubImageLoader(outcome: "load" | "error") {
   vi.stubGlobal("Image", class {
@@ -153,6 +156,7 @@ describe("Account REST-backed pages", () => {
     const status = screen.getByRole("region", { name: "Güvenlik durumu" });
     expect(status).toHaveTextContent("1 öneri");
     expect(status).toHaveTextContent("Parola");
+    expect(within(screen.getByRole("region", { name: "Kulüp profili" })).getAllByRole("listitem").at(-1)).toHaveTextContent("Bu yılın üyeliği");
     // A passkey makes the verification app optional; only the missing personal e-mail is advice
     expect(status).toHaveTextContent("İsteğe bağlı");
     const missing = within(status).getByRole("link", { name: "Kişisel e-posta" });

@@ -122,6 +122,36 @@ body {
   font-weight: 500;
 }
 
+/* Bütün sayfaların üstündeki ince satır (`MembershipStrip`); sayfayla kayar, söyleyecek bir şey yokken yer tutmaz */
+.shell-strip:empty {
+  display: none;
+}
+
+.shell-strip__notice {
+  align-items: center;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+}
+
+.shell-strip__notice > svg {
+  margin-top: 0;
+}
+
+.shell-strip__notice > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+/* SkyApp'te sandbox: üst çubuk olmadığından "Sandbox" etiketi bu satırın üstüne sarkar */
+.shell-strip[data-under-tab] .shell-strip__notice {
+  padding-top: 24px;
+}
+
 .shell-body {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);

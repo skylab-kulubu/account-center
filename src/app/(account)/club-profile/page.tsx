@@ -1,8 +1,10 @@
 import { AtSign, Hash, Nfc, Phone } from "lucide-react";
 import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AccountDataProblem } from "@/components/account-data-problem";
 import { ClubProfileEditor } from "@/components/club-profile-editor";
+import { ClubProfileMembership } from "@/components/membership";
 import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
 import { SkyPassWalletCard } from "@/components/skypass-wallet-card";
 import { StudentCardRow } from "@/components/student-card-row";
@@ -67,6 +69,10 @@ export default async function ClubProfilePage() {
         footer="Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller."
         title="Üyelik"
       >
+        {/* Its own core read, streamed in: a slow core holds nothing back */}
+        <Suspense fallback={null}>
+          <ClubProfileMembership />
+        </Suspense>
         <SettingsRow
           detail={skyNumber ?? (club ? "Henüz verilmedi" : coreCopy)}
           icon={<Hash aria-hidden="true" />}

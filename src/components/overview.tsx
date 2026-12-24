@@ -5,6 +5,7 @@ import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import { HomeTeamInvitations } from "@/components/team-invitations";
+import type { ReactNode } from "react";
 import type { AccountRoutePath } from "@/config/account-routes";
 import type { AccountOverview } from "@/server/keycloak-account/types";
 
@@ -125,7 +126,7 @@ function SecurityStatus({ overview }: { overview: AccountOverview }) {
 }
 
 /** The wide screen's shortcuts, one group per section; a phone has the list above instead. */
-function Shortcuts({ overview }: { overview: AccountOverview }) {
+function Shortcuts({ overview, membership }: { overview: AccountOverview; membership: ReactNode }) {
   const { profile } = overview;
   return (
     <>
@@ -140,6 +141,8 @@ function Shortcuts({ overview }: { overview: AccountOverview }) {
         <SettingsGroup title="Kulüp profili">
           <SettingsRow detail={profile.attributes.skyNumber ?? "Yok"} href="/club-profile" title="SKY numarası" />
           <SettingsRow detail={profile.attributes.department ?? "Yok"} href="/club-profile" title="Bölüm" />
+          {/* Last, so the rows over it do not move when it arrives */}
+          {membership}
         </SettingsGroup>
       </div>
       <div data-wide-only="">
@@ -158,7 +161,12 @@ function Shortcuts({ overview }: { overview: AccountOverview }) {
   );
 }
 
-export function Overview({ overview, pictureUrl = null }: { overview: AccountOverview; pictureUrl?: string | null }) {
+export function Overview({ overview, pictureUrl = null, membership = null }: {
+  overview: AccountOverview;
+  pictureUrl?: string | null;
+  /** This year's membership row (`HomeMembership`), streamed in by the page. */
+  membership?: ReactNode;
+}) {
   return (
     <div className="home">
       <HomeTitle />
@@ -170,7 +178,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
       <HomeSettingsList securityAdvice={openAdvice(securityChecks(overview))} />
       <div className="home-grid">
         <SecurityStatus overview={overview} />
-        <Shortcuts overview={overview} />
+        <Shortcuts membership={membership} overview={overview} />
       </div>
     </div>
   );
