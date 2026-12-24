@@ -19,8 +19,7 @@ import { SudoDialog } from "@/components/sudo-dialog";
 import type { SudoVerification } from "@/components/sudo-dialog";
 
 /**
- * Window events that open the dialog from outside the React tree. No product
- * screen triggers Sudo mode until the security page ships (A5), so the
+ * Window events that open the dialog from outside the React tree. The
  * browser tests use these to drive the real dialog; they are the only
  * consumer. `SUDO_REQUEST_EVENT` behaves like `ensureSudo()`, and
  * `SUDO_RESULT_EVENT` carries `{ verified, expiresAt }`.

@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { getAuthServices } from "@/server/auth/services";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 import type { AccountProblem } from "@/server/keycloak-account/problem";
 import { toAccountProblem } from "@/server/keycloak-account/problem";
 import type { AccountOverview } from "@/server/keycloak-account/types";
@@ -21,7 +22,7 @@ async function load<T>(
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   try {
     return { ok: true, value: await select(services, authorization.value.session) };
   } catch (error) {

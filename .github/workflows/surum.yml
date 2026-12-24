@@ -1,7 +1,7 @@
 name: Sürüm
 
 # A published GitHub Release vX.Y.Z tags the image this commit already has (sha-<7>): vX.Y.Z, and
-# for the newest stable release of its line vX.Y, vX and latest (ADR 0103). Never builds; fails if
+# for the newest stable release of its line vX.Y, vX and latest. Never builds; fails if
 # the image is missing. The release wizard opens the Release with the person's own token, and its
 # release event runs this workflow.
 # A commit made before this workflow existed has no surum.yml for its release event to run. For such

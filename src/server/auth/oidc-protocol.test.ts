@@ -316,8 +316,8 @@ describe("OAuth4WebApiProtocol", () => {
   });
 
   it.each([
-    ["the pre-K2 account-only audience as a list", ["account"]],
-    ["the pre-K2 account-only audience as a bare string", "account"],
+    ["the legacy account-only audience as a list", ["account"]],
+    ["the legacy account-only audience as a bare string", "account"],
     ["the core audience alone", ["core"]],
     ["an extra audience", ["account", "core", "skyforms"]],
   ])("refuses a login whose access token carries %s", async (_label, audience) => {

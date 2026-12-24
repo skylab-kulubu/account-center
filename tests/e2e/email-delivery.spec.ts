@@ -4,13 +4,12 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { csrfTokenFor, seedAuthenticatedSession } from "./auth-session";
 
 /**
- * SkyNotify no longer mails one of the person's addresses (rabbitmq-olaylar 10
- * and 14): the overview shows one line linking to `/email`, where the
+ * SkyNotify no longer mails one of the person's addresses: the overview shows one line linking to `/email`, where the
  * address's row carries "Bu adrese e-posta ulaşmıyor.". The first test goes
  * through the real BFF: the mock serves SkyNotify's `GET /v1/me/email-delivery`
  * for the session's `aud skynotify` token and, for a `realm-` subject, the
  * realm's sky-account identity the BFF matches the addresses against. The
- * overview test answers the BFF reads with `page.route`, like the K4c nudge's
+ * overview test answers the BFF reads with `page.route`, like the e-mail nudge's
  * (the overview's server-side Account REST read would leave for the real
  * realm with a contract-shaped token).
  */

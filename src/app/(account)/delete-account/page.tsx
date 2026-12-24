@@ -6,6 +6,7 @@ import { accountRoute } from "@/config/account-routes";
 import { ACCOUNT_DELETION_PROOF_COOKIE } from "@/server/auth/http";
 import { getAuthServices } from "@/server/auth/services";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 import { AccountPageHeader, SettingsGroup } from "@/components/settings";
 
 const route = accountRoute("/delete-account");
@@ -26,7 +27,7 @@ export default async function DeleteAccountPage({
 }) {
   const services = getAuthServices();
   const authorization = await currentAccountSession();
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   const parameters = await searchParams;
   const deletionErrors: readonly AccountDeletionError[] = [
     "proof_expired",

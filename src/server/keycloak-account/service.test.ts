@@ -193,7 +193,7 @@ describe("AccountReadService", () => {
     );
   });
 
-  it("sends a stored token with an overbroad or malformed audience, including the pre-K2 account-only set, back to login before any Account REST request", async () => {
+  it("sends a stored token with an overbroad or malformed audience, including the legacy account-only set, back to login before any Account REST request", async () => {
     const info = spyOnLog("info");
     for (const aud of ["account", ["account"], ["core"], ["account", "account"], ["account", "core", "skyforms"]]) {
       const { service, adapter, oidc } = fixture(tokenSet(jwt({ aud })));
@@ -259,7 +259,7 @@ describe("AccountReadService", () => {
 
   it.each([
     ["an extra audience", ["account", "core", "skyforms"]],
-    ["the pre-K2 account-only audience", ["account"]],
+    ["the legacy account-only audience", ["account"]],
   ])("does not persist a refreshed token that drifts from the Account REST contract with %s", async (_label, aud) => {
     const expired = tokenSet(jwt({ exp: Math.floor(now.getTime() / 1_000) - 1 }));
     const { service, adapter, oidc, vault } = fixture(expired);

@@ -167,7 +167,7 @@ test("deletes with the Sudo mode proof alone, without a Keycloak step", async ({
   expect(errors).toEqual([]);
 });
 
-// A7d: `prepare` gives the browser the local receipt before the typed
+// `prepare` gives the browser the local receipt before the typed
 // confirmation (a lost submit answer must stay recoverable). Neither a
 // same-site read of the status endpoint nor a cross-site link to it may turn
 // that receipt into a deletion; only the typed confirmation does.
@@ -283,7 +283,7 @@ test("without a proof both deletion steps answer the server's own 428 and nothin
   const challenge = { error: "sudo_required", code: "sudo_required", reason: "missing", methods: ["password", "passkey", "totp"], fallback: null };
 
   try {
-    // The page first: the shared services are then built by another bundle than the routes' (A9).
+    // The page first: the shared services are then built by another bundle than the routes'.
     expect((await api.get("/delete-account", { maxRedirects: 0 })).status()).toBe(200);
 
     const prepare = await api.post("/api/account/deletion/prepare", { headers: { "x-csrf-token": csrf }, maxRedirects: 0 });

@@ -2,6 +2,7 @@
 
 import { AlertCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button, SkylabLoader, Skeleton, StateCard } from "@skylab-kulubu/skylcn-ui";
 import { framedStateCard } from "@/components/framed-state";
 
@@ -49,15 +50,18 @@ export function PageSkeleton({
 }
 
 export function EmptyState({
+  action,
   detail,
   icon,
   title,
 }: {
+  /** The step out of it, as a button. */
+  action?: ReactNode;
   detail?: string;
   icon: LucideIcon;
   title: string;
 }) {
-  return <StateCard className={framedStateCard} description={detail} icon={icon} title={title} />;
+  return <StateCard className={framedStateCard} description={detail} icon={icon} title={title}>{action}</StateCard>;
 }
 
 export function RetryableError({

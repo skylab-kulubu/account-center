@@ -510,7 +510,7 @@ describe("account deletion BFF routes", () => {
     ))).status).toBe(409);
   });
 
-  // A7d: the local receipt exists from `prepare` on, but it is not a
+  // The local receipt exists from `prepare` on, but it is not a
   // confirmation. Status answers an unconfirmed intent like a missing one and
   // keeps the cookie, which the pending submit still needs.
   it("answers an unconfirmed intent as not found and leaves its receipt alone", async () => {

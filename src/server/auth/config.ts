@@ -31,7 +31,7 @@ export type AuthConfig = {
   coreApiUrl: URL | null;
   /**
    * SkyNotify's API (`SKYNOTIFY_API_URL`, e.g. `https://api.yildizskylab.com/api/skynotify`) for the
-   * person's in-app inbox ("Bildirimlerim", iletişim-servisi 07); `null` keeps the page off.
+   * person's in-app inbox ("Bildirimlerim"); `null` keeps the page off.
    */
   skynotifyApiUrl: URL | null;
   accountErasure:

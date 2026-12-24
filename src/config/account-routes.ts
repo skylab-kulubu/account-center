@@ -17,6 +17,7 @@ import type { LucideIcon } from "lucide-react";
  */
 export type AccountRoutePath =
   | "/"
+  | "/davetler"
   | "/personal-info"
   | "/identity"
   | "/email"
@@ -59,6 +60,8 @@ export const accountSections = [
 
 export const accountRoutes = [
   { href: "/", section: "/", documentTitle: "Ana sayfa", title: "Ana sayfa" },
+  // Linked by the invitation mail and by Ana sayfa while an invitation waits; not in the menu.
+  { href: "/davetler", section: "/", documentTitle: "Ekip davetleri", title: "Ekip davetleri" },
   { href: "/personal-info", section: "/personal-info", documentTitle: "Kişisel bilgiler", title: "Kişisel bilgiler" },
   { href: "/identity", section: "/personal-info", documentTitle: "Kimlik", title: "Kimlik" },
   { href: "/email", section: "/personal-info", documentTitle: "E-posta", title: "E-posta" },

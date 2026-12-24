@@ -1,3 +1,4 @@
+import { AccessRequests } from "@/components/access-requests";
 import { AccountDataProblem } from "@/components/account-data-problem";
 import {
   ApplicationsSection,
@@ -21,6 +22,7 @@ export default async function PermissionsPage() {
       {data.ok ? (
         <>
           <TeamsSection teams={data.value.teams} problem={data.teamsProblem} />
+          <AccessRequests />
           <PrivilegeSection privileges={data.value.privileges} membership={data.value.membership} />
           <ApplicationsSection applications={data.value.applications} />
           <TechnicalDetails technical={data.value.technical} />

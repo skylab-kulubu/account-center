@@ -32,7 +32,7 @@ export type EmailView = {
 
 /**
  * Public JSON of `GET /api/account/email`: the view plus the session CSRF
- * proof, the K4c nudge to show (`null`: none, also when it was dismissed
+ * proof, the primary e-mail nudge to show (`null`: none, also when it was dismissed
  * or the dismissals could not be read) and which of the addresses SkyNotify
  * no longer mails (`[]` also when SkyNotify could not be asked).
  */
@@ -43,7 +43,7 @@ export type EmailPayload = EmailView & {
 };
 
 /**
- * Public JSON of `GET /api/account/email/nudge`, the overview's K4c nudge:
+ * Public JSON of `GET /api/account/email/nudge`, the overview's primary e-mail nudge:
  * `{ primaryEmailNudge: null }` when there is none (or it cannot be told),
  * otherwise the nudge, the proven Personal e-mail it names (`null` for
  * `add-personal`) and the CSRF proof for "Bir daha gösterme".

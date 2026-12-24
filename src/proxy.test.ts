@@ -94,6 +94,13 @@ describe("security proxy", () => {
     }
   });
 
+  it("tells the page its own address, whatever the browser says it is", () => {
+    const response = proxy(new NextRequest("https://my.yildizskylab.com/email?intent=add-personal&x=1", {
+      headers: { cookie: "__Host-sky-account=opaque-session", "x-sky-return-to": "https://attacker.invalid/" },
+    }));
+    expect(response.headers.get("x-middleware-request-x-sky-return-to")).toBe("/email?intent=add-personal");
+  });
+
   it("optimistically redirects a protected page without a session cookie", () => {
     const response = proxy(new NextRequest("https://my.yildizskylab.com/security"));
 
@@ -170,6 +177,16 @@ describe("security proxy", () => {
   it("keeps the receipt-backed deletion status page public after the account is blocked", () => {
     const response = proxy(new NextRequest("https://my.yildizskylab.com/account-deletion"));
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("keeps the invitation mail's decline page public and sends the invitations page through the login", () => {
+    for (const headers of [{}, { cookie: "__Host-sky-account=opaque-session" }] as Record<string, string>[]) {
+      const response = proxy(new NextRequest("https://my.yildizskylab.com/davet/reddet", { headers }));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("location")).toBeNull();
+    }
+    expect(proxy(new NextRequest("https://my.yildizskylab.com/davetler")).headers.get("location"))
+      .toBe("https://my.yildizskylab.com/login?returnTo=%2Fdavetler");
   });
 
   it.each([

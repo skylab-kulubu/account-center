@@ -13,6 +13,7 @@ import type { AuthTrustedProxy, TrustedProxyRange } from "@/server/auth/trusted-
 export type AnonymousAuthRateLimitScope =
   | "login"
   | "callback"
+  | "invitation_decline"
   | "sudo"
   | "sudo_passkey"
   | "sudo_options"
@@ -54,6 +55,8 @@ export type AnonymousAuthRateLimitScope =
 const policies: Record<AnonymousAuthRateLimitScope, { limit: number; windowSeconds: number }> = {
   login: { limit: 120, windowSeconds: 60 },
   callback: { limit: 120, windowSeconds: 60 },
+  // The mail's decline link, by client address like the two above. This is the only per-visitor limit: core sees one address, ours.
+  invitation_decline: { limit: 10, windowSeconds: 60 },
   sudo: { limit: 10, windowSeconds: 15 * 60 },
   sudo_passkey: { limit: 10, windowSeconds: 15 * 60 },
   sudo_options: { limit: 30, windowSeconds: 15 * 60 },

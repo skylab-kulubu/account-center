@@ -52,10 +52,25 @@ import { join } from "node:path";
  * order: admin, forms, notify, mail, account) or `status` (core failing:
  * every call answers it); the calls stay out of the profile `requests`.
  *
+ * Team invitations (`/v1/users/me/invitations…`, core
+ * `docs/team-invitations.md`) start off, as core does without
+ * `TEAM_INVITATIONS`: every call answers 404. `PUT /__e2e/invitations/{sub}`
+ * sets `items` (which turns them on) and `refuse` (id → `void`, `expired` or
+ * `busy`, what core answers to that one); `GET` shows them and the `answers`
+ * core received. The mail's public decline answers 204 to every key;
+ * `GET /__e2e/invitation-declines/{key}` counts the calls that carried it.
+ *
+ * Access requests (core `docs/access-requests.md`) start off too, as without
+ * `ACCESS_REQUESTS`: every call answers 404. `PUT /__e2e/access-requests/{sub}`
+ * sets `targets` and `requests` (which turns them on) and `refuse` (group id →
+ * the status and code core answers a new request with); `GET` shows them and
+ * the `asked` bodies core received.
+ *
  * The same server also stands in for the realm's sky-account
  * `GET identity` (`tests/fixtures/sky-account-v1-identity.json`, the
  * bearer's own `sub`), which the Sudo mode gate reads to list the person's
- * methods. The dev server reaches it only through
+ * methods, and for Account REST's `GET groups` (one Team), which Yetkiler
+ * reads before it draws anything. The dev server reaches them only through
  * `scripts/e2e-realm-redirect.mjs`, and only for `e2e-realm-` subjects.
  */
 
@@ -388,7 +403,29 @@ export function startMockCore({
     }
     return state;
   };
-  /** subject → the person's SkyNotify inbox (`/skynotify/v1/me/inbox…`, iletişim-servisi 07) and the marks it received. */
+  /** subject → the invitations waiting for the person (`null`: core serves none), what it refuses and the answers it got. */
+  const invitations = new Map();
+  const invitationsFor = (sub) => {
+    let state = invitations.get(sub);
+    if (!state) {
+      state = { items: null, refuse: {}, answers: [] };
+      invitations.set(sub, state);
+    }
+    return state;
+  };
+  /** subject → the Teams the person may ask to join (`null`: core serves none), their requests, what it refuses and what it was asked. */
+  const accessRequests = new Map();
+  const accessRequestsFor = (sub) => {
+    let state = accessRequests.get(sub);
+    if (!state) {
+      state = { targets: null, requests: [], refuse: {}, asked: [] };
+      accessRequests.set(sub, state);
+    }
+    return state;
+  };
+  /** The mail's keys core was asked to decline with. */
+  const declinedKeys = [];
+  /** subject → the person's SkyNotify inbox (`/skynotify/v1/me/inbox…`) and the marks it received. */
   const inboxes = new Map();
   const inboxFor = (sub) => {
     let state = inboxes.get(sub);
@@ -450,8 +487,8 @@ export function startMockCore({
   };
 
   /**
-   * subject → the addresses SkyNotify no longer mails for the person (`/skynotify/v1/me/email-delivery`,
-   * rabbitmq-olaylar 10). Empty until `PUT /__e2e/email-delivery/{sub}` sets `{ undeliverable: [...] }`.
+   * subject → the addresses SkyNotify no longer mails for the person (`/skynotify/v1/me/email-delivery`).
+   * Empty until `PUT /__e2e/email-delivery/{sub}` sets `{ undeliverable: [...] }`.
    */
   const deliveries = new Map();
 
@@ -649,6 +686,58 @@ export function startMockCore({
     return problem(response, 404, "Not Found");
   }
 
+  function ownInvitations(request, response, url, sub) {
+    const state = invitationsFor(sub);
+    if (!state.items) return problem(response, 404, "Not Found");
+    if (url.pathname === "/v1/users/me/invitations" && request.method === "GET") return json(response, 200, state.items);
+    const [, id, action] = /^\/v1\/users\/me\/invitations\/([^/]+)\/(accept|decline)$/.exec(url.pathname) ?? [];
+    const item = state.items.find((candidate) => candidate.id === id);
+    if (!item || request.method !== "POST") return problem(response, 404, "Not Found");
+    state.answers.push({ id, action });
+    const refusal = state.refuse[id];
+    if (refusal === "busy") return preferenceProblem(response, 503, "invitation_unavailable", { "retry-after": "5" });
+    if (refusal && action === "accept") return preferenceProblem(response, 410, `invitation_${refusal}`);
+    state.items = state.items.filter((candidate) => candidate !== item);
+    if (action === "accept") return json(response, 200, { id, status: "accepted", groupId: randomUUID(), teamName: item.teamName });
+    response.writeHead(204).end();
+  }
+
+  async function ownAccessRequests(request, response, url, sub) {
+    const state = accessRequestsFor(sub);
+    if (!state.targets) return problem(response, 404, "Not Found");
+    if (url.pathname === "/v1/access-requests/targets" && request.method === "GET") return json(response, 200, state.targets);
+    if (url.pathname === "/v1/users/me/access-requests" && request.method === "GET") return json(response, 200, state.requests);
+    if (url.pathname === "/v1/users/me/access-requests" && request.method === "POST") {
+      const asked = JSON.parse((await readBody(request)).toString("utf8"));
+      state.asked.push(asked);
+      const refusal = state.refuse[asked.groupId];
+      if (refusal) return preferenceProblem(response, refusal.status, refusal.code);
+      const target = state.targets.find((candidate) => candidate.id === asked.groupId);
+      if (!target) return preferenceProblem(response, 400, "access_request_target");
+      target.state = "pending";
+      const created = {
+        id: randomUUID(),
+        groupId: target.id,
+        teamName: target.code,
+        justification: asked.justification,
+        status: "pending",
+        createdAt: new Date().toISOString(),
+        expiresAt: "2099-01-06T20:59:59Z",
+      };
+      state.requests.unshift(created);
+      return json(response, 201, created);
+    }
+    const id = /^\/v1\/users\/me\/access-requests\/([^/]+)$/.exec(url.pathname)?.[1];
+    const own = state.requests.find((candidate) => candidate.id === id);
+    if (!own || request.method !== "DELETE") return problem(response, 404, "Not Found");
+    if (own.status !== "pending" && own.status !== "cancelled") return preferenceProblem(response, 409, "access_request_closed");
+    own.status = "cancelled";
+    delete own.justification;
+    const target = state.targets.find((candidate) => candidate.id === own.groupId);
+    if (target) target.state = "requestable";
+    response.writeHead(204).end();
+  }
+
   function accountDeletion(request, response, url, body) {
     if (url.pathname === "/v1/account-deletion-requests/self" && request.method === "POST") {
       const bearer = decodeBearer(request.headers.authorization, "account");
@@ -768,6 +857,49 @@ export function startMockCore({
       if (shellInspection && request.method === "GET") {
         return json(response, 200, shellFor(decodeURIComponent(shellInspection[1])));
       }
+      const invitationInspection = /^\/__e2e\/invitations\/([^/]+)$/.exec(url.pathname);
+      if (invitationInspection && request.method === "PUT") {
+        let overrides;
+        try {
+          overrides = JSON.parse((await readBody(request)).toString("utf8"));
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        const state = invitationsFor(decodeURIComponent(invitationInspection[1]));
+        if (Array.isArray(overrides?.items)) state.items = overrides.items;
+        if (overrides?.refuse) state.refuse = overrides.refuse;
+        return json(response, 200, state);
+      }
+      if (invitationInspection && request.method === "GET") {
+        return json(response, 200, invitationsFor(decodeURIComponent(invitationInspection[1])));
+      }
+      const accessRequestInspection = /^\/__e2e\/access-requests\/([^/]+)$/.exec(url.pathname);
+      if (accessRequestInspection && request.method === "PUT") {
+        let overrides;
+        try {
+          overrides = JSON.parse((await readBody(request)).toString("utf8"));
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        const state = accessRequestsFor(decodeURIComponent(accessRequestInspection[1]));
+        for (const key of ["targets", "requests", "refuse"]) if (overrides?.[key]) state[key] = overrides[key];
+        return json(response, 200, state);
+      }
+      if (accessRequestInspection && request.method === "GET") {
+        return json(response, 200, accessRequestsFor(decodeURIComponent(accessRequestInspection[1])));
+      }
+      const declineInspection = /^\/__e2e\/invitation-declines\/([^/]+)$/.exec(url.pathname);
+      if (declineInspection && request.method === "GET") {
+        return json(response, 200, { calls: declinedKeys.filter((key) => key === declineInspection[1]).length });
+      }
+      if (url.pathname === "/v1/invitations/decline" && request.method === "POST") {
+        try {
+          declinedKeys.push(JSON.parse((await readBody(request)).toString("utf8")).token);
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        return response.writeHead(204).end();
+      }
       const inboxInspection = /^\/__e2e\/inbox\/([^/]+)$/.exec(url.pathname);
       if (inboxInspection && request.method === "GET") {
         return json(response, 200, inboxFor(decodeURIComponent(inboxInspection[1])));
@@ -836,6 +968,10 @@ export function startMockCore({
         if (!bearer) return problem(response, 401, "Unauthorized");
         return json(response, 200, { ...identityFixture, sub: bearer.sub });
       }
+      if (/^\/realms\/[^/]+\/account\/groups$/.test(url.pathname) && request.method === "GET") {
+        if (!decodeBearer(request.headers.authorization, "account")) return problem(response, 401, "Unauthorized");
+        return json(response, 200, [{ id: "e2e-group-arge", name: "ARGE", path: "/UYELER/ARGE", attributes: { display_name_tr: ["Araştırma Geliştirme"] } }]);
+      }
 
       if (url.pathname.startsWith("/v1/account-deletion-requests")) {
         return accountDeletion(request, response, url, await readBody(request));
@@ -849,6 +985,10 @@ export function startMockCore({
         if (state.status) return problem(response, state.status, "Shell");
         response.setHeader("cache-control", "private, max-age=60");
         return json(response, 200, { apps: state.apps.map((id) => shellCatalog[id]), profilePicture: null });
+      }
+      if (url.pathname.startsWith("/v1/users/me/invitations")) return ownInvitations(request, response, url, claims.sub);
+      if (url.pathname.startsWith("/v1/access-requests") || url.pathname.startsWith("/v1/users/me/access-requests")) {
+        return ownAccessRequests(request, response, url, claims.sub);
       }
       if (url.pathname.startsWith("/v1/skypass/wallet")) return skyPassWallet(request, response, url, claims.sub);
       if (url.pathname === "/v1/users/me/communication-preferences") {

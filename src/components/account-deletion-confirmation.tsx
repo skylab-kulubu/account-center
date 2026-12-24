@@ -41,7 +41,7 @@ const copy = {
  * What the deletion cannot reach, said before the person confirms: data
  * outlives it in backups for a bounded time, and addresses the account no
  * longer uses are not kept anywhere, so data held only under one of them
- * cannot be found (account-erasure ticket 20).
+ * cannot be found.
  */
 const limits = [
   `Verilerin şifreli yedeklerde en çok ${ACCOUNT_DELETION_BACKUP_RETENTION_DAYS} gün daha kalır. Bu sürede bir yedekten geri dönülürse silme yeniden uygulanır.`,

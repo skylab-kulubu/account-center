@@ -1,7 +1,7 @@
 name: Image scan
 
 # Weekly Trivy scan of the production and latest images (HIGH and CRITICAL) into code scanning; it
-# reports, it never fails (ADR 0103). The build scans every new main image too (ghcr.yml).
+# reports, it never fails. The build scans every new main image too (ghcr.yml).
 on:
   schedule:
     - cron: '23 5 * * 1'

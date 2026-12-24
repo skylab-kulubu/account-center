@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { CommunicationPreferencesView } from "@/lib/communication-preferences";
 import type { PromotionalConsentState } from "@/lib/promotional-consent";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 import { getAuthServices } from "@/server/auth/services";
 import { clubProfileServiceFor } from "@/server/club-profile/service";
 import {
@@ -49,7 +50,7 @@ export async function loadCommunicationPreferencesPage(): Promise<CommunicationP
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   const session = authorization.value.session;
   const csrfToken = services.sessions.csrfToken(session.id);
   const service = communicationPreferencesServiceFor(services);

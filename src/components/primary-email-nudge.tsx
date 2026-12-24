@@ -11,7 +11,7 @@ import type { PrimaryEmailNudge } from "@/lib/primary-email-nudge";
 import { isObject, responseJson, securityRequest } from "@/lib/security-client";
 
 /**
- * K4c, in the words of CONTEXT.md: the Primary e-mail is the School e-mail,
+ * The primary e-mail nudge, in the words of CONTEXT.md: the Primary e-mail is the School e-mail,
  * "Şifremi unuttum" mails only the Primary e-mail, and a graduate's school
  * mailbox may close. The nudge points into the e-mail page's own flows (the
  * Primary e-mail choice, adding a Personal e-mail); both still ask for Sudo
