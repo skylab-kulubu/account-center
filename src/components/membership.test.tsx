@@ -161,6 +161,22 @@ describe("the strip over every page", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("is gone when the window is focused again beside another one, asking within the same limit", async () => {
+    fetchMock.mockImplementationOnce(async () => answer(reminded)).mockImplementation(async () => answer(member));
+    render(tree());
+    await settle();
+    const focus = async (after: number) => {
+      now += after;
+      act(() => { window.dispatchEvent(new Event("focus")); });
+      await settle();
+    };
+    await focus(MEMBERSHIP_ASK_GAP_MS - 1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await focus(1);
+    expect(strip()).toBeEmptyDOMElement();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("asks once however often the person switches back and forth", async () => {
     fetchMock.mockImplementation(async () => answer(reminded));
     render(tree());
@@ -265,6 +281,28 @@ describe("a row that is already on screen", () => {
     rerender(page(row));
     await settle();
     expect(screen.queryByText("Üye değilsin")).toBeNull();
+  });
+
+  it("takes the strip away when the page is read again and its row knows of the payment", async () => {
+    fetchMock.mockImplementationOnce(async () => answer(reminded)).mockImplementation(async () => answer(member));
+    const whole = (row: ReactNode) => <MembershipProvider><MembershipStrip /><ul>{row}</ul></MembershipProvider>;
+    const { rerender } = render(whole(<MembershipRow key="1" membership={reminded} read="1" />));
+    await settle();
+    expect(strip()).toHaveTextContent("üyesi değilsin");
+    rerender(whole(<MembershipRow key="2" membership={member} read="2" />));
+    await settle();
+    expect(strip()).toBeEmptyDOMElement();
+    expect(screen.getByRole("button")).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask for a member's row when nobody said the person has not paid", async () => {
+    fetchMock.mockImplementation(async () => answer(member));
+    const { rerender } = render(page(<MembershipRow key="1" membership={member} read="1" />));
+    await settle();
+    rerender(page(<MembershipRow key="2" membership={member} read="2" />));
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a member's row when core stops answering", async () => {

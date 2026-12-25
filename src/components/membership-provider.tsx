@@ -41,8 +41,8 @@ async function readMembershipAnswer(signal: AbortSignal): Promise<MembershipPayl
  * The browser's own reading of the yearly membership, shared by the strip and the rows so they
  * never contradict each other. Asked after the page is shown, so no page waits for core. Asked
  * again on the next page once the strip has been shown, when the tab or SkyApp comes back to the
- * front while the person counts as unpaid or core has not answered, and when Back brings an old
- * "Üye değilsin" row. Someone who paid is not asked about again.
+ * front while the person counts as unpaid or core has not answered, when Back brings an old
+ * "Üye değilsin" row, and when a page read again already shows the payment. Someone who paid is not asked about again.
  */
 export function MembershipProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -88,9 +88,12 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);
+    // Two windows side by side: this one was never hidden
+    window.addEventListener("focus", onVisible);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onVisible);
+      window.removeEventListener("focus", onVisible);
     };
   }, [ask]);
 
@@ -101,6 +104,9 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
     if (membership.status === "not_member") {
       state.current.unpaid = true;
       if (reads.current.has(read)) ask();
+    } else if (state.current.unpaid) {
+      // The page itself was read again and knows of the payment; the strip has to hear of it too
+      ask();
     }
     reads.current.add(read);
   }, [ask]);
