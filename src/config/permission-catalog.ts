@@ -45,12 +45,12 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
         description: "Ekiplerin denetim kaydını okuyabilirsin.",
       },
       "users:read": {
-        label: "Üye dizinini görme",
-        description: "Panelde üye listesini ve kişi kartlarını görebilirsin.",
+        label: "Kişi dizinini görme",
+        description: "Panelde kayıtlı kişilerin listesini ve kişi kartlarını görebilirsin.",
       },
       "users:manage": {
-        label: "Üye yönetimi",
-        description: "Üyeleri görebilir ve kayıtlarını yönetebilirsin.",
+        label: "Kişi yönetimi",
+        description: "Kişileri görebilir ve kayıtlarını yönetebilirsin.",
       },
       "groups:manage": {
         label: "Grup yönetimi",
@@ -271,7 +271,7 @@ export const applicationCatalog: readonly ApplicationDefinition[] = [
       },
       "skymail:manage": {
         label: "Ortak kutu ve kulüp adresleri",
-        description: "info@ ve sahipsiz e-postaları okuyup yanıtlayabilir, atayabilir; üyelere kulüp adresi verebilir ve geri alabilirsin.",
+        description: "info@ ve sahipsiz e-postaları okuyup yanıtlayabilir, atayabilir; kişilere kulüp adresi verebilir ve geri alabilirsin.",
       },
       "skymail:read": {
         label: "Salt okur denetim",
