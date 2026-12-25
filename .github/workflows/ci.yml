@@ -477,6 +477,33 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # tag_exists REF: 0 it exists, 1 it does not. Only the registry's "not found" for this tag
+          # means no; any other error is tried three times, then stops the job. Call it in a condition.
+          tag_exists() {
+            local i error
+            for i in 1 2 3; do
+              if error=$(docker buildx imagetools inspect --raw "$1" 2>&1 >/dev/null); then return 0; fi
+              if [[ $error == "ERROR: $1: not found" ]]; then return 1; fi
+              if (( i < 3 )); then sleep 15; fi
+            done
+            echo "$1 could not be read: $error" >&2
+            exit 1
+          }
+          # pushed_digest REF: the digest of a tag just pushed. GHCR may answer "not found" for a few
+          # seconds; only that answer is tried again.
+          pushed_digest() {
+            local i
+            for i in 1 2 3 4 5; do
+              if docker buildx imagetools inspect --raw "$1" >"$RUNNER_TEMP/raw" 2>"$RUNNER_TEMP/error"; then
+                sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1
+                return 0
+              fi
+              if (( i == 5 )) || [[ $(<"$RUNNER_TEMP/error") != "ERROR: $1: not found" ]]; then break; fi
+              sleep $(( i * 2 ))
+            done
+            echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
+            return 1
+          }
           source_image_id="$(docker image inspect --format '{{.Id}}' "$CANDIDATE_IMAGE")"
           for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}"; do
             docker image tag "$CANDIDATE_IMAGE" "$target"
@@ -486,9 +513,9 @@ jobs:
           # sha-<sha7> never moves: if it exists (a re-run) it must already name the image
           # just pushed, and is left as it is; otherwise it is pushed.
           sha_tag="$IMAGE:sha-${GITHUB_SHA::7}"
-          if docker buildx imagetools inspect --raw "$sha_tag" >/dev/null 2>&1; then
+          if tag_exists "$sha_tag"; then
             existing=$(docker buildx imagetools inspect --raw "$sha_tag" | sha256sum | cut -d' ' -f1)
-            pushed=$(docker buildx imagetools inspect --raw "$IMAGE:$BRANCH-${GITHUB_SHA::7}" | sha256sum | cut -d' ' -f1)
+            pushed=$(pushed_digest "$IMAGE:$BRANCH-${GITHUB_SHA::7}")
             if [[ $existing != "$pushed" ]]; then
               echo "$sha_tag already names sha256:$existing, not this image (sha256:$pushed); it is not moved." >&2
               exit 1
@@ -504,13 +531,28 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # pushed_digest REF: the digest of a tag just pushed. GHCR may answer "not found" for a few
+          # seconds; only that answer is tried again.
+          pushed_digest() {
+            local i
+            for i in 1 2 3 4 5; do
+              if docker buildx imagetools inspect --raw "$1" >"$RUNNER_TEMP/raw" 2>"$RUNNER_TEMP/error"; then
+                sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1
+                return 0
+              fi
+              if (( i == 5 )) || [[ $(<"$RUNNER_TEMP/error") != "ERROR: $1: not found" ]]; then break; fi
+              sleep $(( i * 2 ))
+            done
+            echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
+            return 1
+          }
           # The registry digest of the pushed manifest; every tag must name it.
           repo_digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$BRANCH" \
             | grep -m1 "^$IMAGE@sha256:")
           digest=${repo_digest#"$IMAGE@"}
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
-            test "sha256:$(docker buildx imagetools inspect --raw "$target" | sha256sum | cut -d' ' -f1)" = "$digest"
+            test "sha256:$(pushed_digest "$target")" = "$digest"
           done
           mkdir -p "$RUNNER_TEMP/published"
           printf '%s\n' "$digest" > "$RUNNER_TEMP/published/digest"
@@ -614,11 +656,38 @@ jobs:
           published=$(cat "$RUNNER_TEMP/published/digest")
           [[ $published =~ ^sha256:[0-9a-f]{64}$ ]]
           source="$IMAGE@$published"
+          # tag_exists REF: 0 it exists, 1 it does not. Only the registry's "not found" for this tag
+          # means no; any other error is tried three times, then stops the job. Call it in a condition.
+          tag_exists() {
+            local i error
+            for i in 1 2 3; do
+              if error=$(docker buildx imagetools inspect --raw "$1" 2>&1 >/dev/null); then return 0; fi
+              if [[ $error == "ERROR: $1: not found" ]]; then return 1; fi
+              if (( i < 3 )); then sleep 15; fi
+            done
+            echo "$1 could not be read: $error" >&2
+            exit 1
+          }
+          # pushed_digest REF: the digest of a tag just pushed. GHCR may answer "not found" for a few
+          # seconds; only that answer is tried again.
+          pushed_digest() {
+            local i
+            for i in 1 2 3 4 5; do
+              if docker buildx imagetools inspect --raw "$1" >"$RUNNER_TEMP/raw" 2>"$RUNNER_TEMP/error"; then
+                sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1
+                return 0
+              fi
+              if (( i == 5 )) || [[ $(<"$RUNNER_TEMP/error") != "ERROR: $1: not found" ]]; then break; fi
+              sleep $(( i * 2 ))
+            done
+            echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
+            return 1
+          }
           digest() { docker buildx imagetools inspect --raw "$1" | sha256sum | cut -d' ' -f1; }
           source_digest=$(digest "$source")
           test "sha256:$source_digest" = "$published"
           # sha-<sha7> never moves: an existing one must already name this image.
-          if docker buildx imagetools inspect --raw "$IMAGE:sha-${GITHUB_SHA::7}" >/dev/null 2>&1; then
+          if tag_exists "$IMAGE:sha-${GITHUB_SHA::7}"; then
             existing=$(digest "$IMAGE:sha-${GITHUB_SHA::7}")
             if [[ $existing != "$source_digest" ]]; then
               echo "sha-${GITHUB_SHA::7} already names sha256:$existing, not the tested image; it is not moved." >&2
@@ -628,7 +697,7 @@ jobs:
           docker buildx imagetools create --prefer-index=false \
             --tag "$IMAGE:production" --tag "$IMAGE:production-${GITHUB_SHA::7}" --tag "$IMAGE:sha-${GITHUB_SHA::7}" "$source"
           for target in "$IMAGE:production" "$IMAGE:production-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
-            test "$(digest "$target")" = "$source_digest"
+            test "$(pushed_digest "$target")" = "$source_digest"
           done
           {
             echo "### Promoted, not rebuilt"
