@@ -1,8 +1,10 @@
 import { AtSign, Hash, Nfc, Phone } from "lucide-react";
 import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AccountDataProblem } from "@/components/account-data-problem";
 import { ClubProfileEditor } from "@/components/club-profile-editor";
+import { ClubProfileMembership } from "@/components/membership";
 import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
 import { SkyPassWalletCard } from "@/components/skypass-wallet-card";
 import { StudentCardRow } from "@/components/student-card-row";
@@ -81,6 +83,10 @@ export default async function ClubProfilePage() {
           icon={<Phone aria-hidden="true" />}
           title="Telefon"
         />
+        {/* Its own core read, streamed in: a slow core holds nothing back. Last, so no row moves under a finger when it arrives */}
+        <Suspense fallback={null}>
+          <ClubProfileMembership />
+        </Suspense>
       </SettingsGroup>
 
       {club && data.skyPassWallet.status === "ready" ? (

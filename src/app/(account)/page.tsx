@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { AccountDataProblem } from "@/components/account-data-problem";
 import { HomeEmailDeliveryWarning } from "@/components/email-delivery-warning";
 import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
+import { HomeMembership } from "@/components/membership";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
 import { HomeTeamInvitations } from "@/components/team-invitations";
 import { Overview } from "@/components/overview";
@@ -28,5 +30,16 @@ export default async function OverviewPage() {
       </div>
     );
   }
-  return <Overview overview={data.value} pictureUrl={pictureUrl} />;
+  return (
+    <Overview
+      // Its own core read, streamed in: a slow core holds nothing back
+      membership={(
+        <Suspense fallback={null}>
+          <HomeMembership />
+        </Suspense>
+      )}
+      overview={data.value}
+      pictureUrl={pictureUrl}
+    />
+  );
 }

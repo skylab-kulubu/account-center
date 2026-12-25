@@ -60,7 +60,7 @@ export type ApplicationAccess = Readonly<{
 export type TechnicalRole = Readonly<{ clientId: string; code: string }>;
 
 export type PermissionsViewModel = Readonly<{
-  /** `member` when any group sits in the `/UYELER` tree. */
+  /** `member` when the person is in a team or a governing group; the `/UYELER` root alone is neither. */
   membership: "member" | "guest";
   teams: readonly TeamMembership[];
   privileges: readonly PrivilegeLevel[];
@@ -87,7 +87,8 @@ const privilegedSegments: Readonly<Record<string, PrivilegeKind>> = {
 const teamRoleRank: Readonly<Record<TeamRole, number>> = { member: 0, coordinator: 1, leader: 2 };
 
 const teamRoleLabels: Readonly<Record<TeamRole, string>> = {
-  member: "Üye",
+  // Not "Üye": that is the paid yearly membership, and someone in a team may not have it
+  member: "Ekip üyesi",
   leader: "Lider",
   coordinator: "Koordinatör",
 };
@@ -136,12 +137,10 @@ type TeamDraft = {
 function interpretGroups(groups: readonly AccountGroup[]) {
   const teams = new Map<string, TeamDraft>();
   const privileges = new Set<PrivilegeKind>();
-  let membership: PermissionsViewModel["membership"] = "guest";
 
   for (const group of groups) {
     const segments = pathSegments(group.path);
     if (segments[0]?.toUpperCase() !== MEMBERS_ROOT) continue;
-    membership = "member";
     const below = segments.slice(1);
     if (below.length === 0) continue;
 
@@ -186,6 +185,9 @@ function interpretGroups(groups: readonly AccountGroup[]) {
     teamRoleRank[right.role] - teamRoleRank[left.role] ||
     collator.compare(left.name, right.name) ||
     left.path.localeCompare(right.path));
+
+  // The members root alone is no team: such a person has nothing to manage but the account
+  const membership: PermissionsViewModel["membership"] = teams.size > 0 || privileges.size > 0 ? "member" : "guest";
 
   return {
     membership,
