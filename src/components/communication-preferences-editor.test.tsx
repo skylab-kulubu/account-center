@@ -116,9 +116,9 @@ describe("CommunicationPreferencesEditor", () => {
   // switch off whatever the person's choice and its origin are, and on once they turn it on.
   it.each([null, true])("shows a switch a closed address keeps back as off, and on once the person turns it on (explicit %s)", async (explicit) => {
     const closed = structuredClone(view);
-    closed.club.duyuru = { ...closed.club.duyuru, explicit, enabled: false, origin: explicit ? "explicit" : "default", effective: false };
+    closed.club = { ...closed.club, duyuru: { ...closed.club.duyuru, explicit, enabled: false, origin: explicit ? "explicit" : "default", effective: false } };
     const opened = structuredClone(view);
-    opened.club.duyuru = { ...opened.club.duyuru, explicit: true, enabled: true, origin: "explicit", effective: true };
+    opened.club = { ...opened.club, duyuru: { ...opened.club.duyuru, explicit: true, enabled: true, origin: "explicit", effective: true } };
     fetch.mockResolvedValueOnce(respond({ preferences: opened }));
     renderEditor(null, closed);
 
