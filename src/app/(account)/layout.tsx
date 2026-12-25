@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { AccountShell } from "@/components/account-shell";
+import { MembershipProvider } from "@/components/membership-provider";
 import { MembershipStrip } from "@/components/membership-strip";
 import { ShellAccount } from "@/components/shell-account";
 import { ShellBrand } from "@/components/shell-brand";
@@ -26,7 +27,7 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   const embedded = (await cookies()).get(EMBEDDED_APP_COOKIE)?.value === "skyapp";
   const config = getAuthConfig();
 
-  return (
+  const shell = (
     <AccountShell
       logoutCsrfToken={services.sessions.csrfToken(session.session.id)}
       person={personKey(session.session.subject)}
@@ -52,4 +53,5 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
       <SudoProvider>{children}</SudoProvider>
     </AccountShell>
   );
+  return services.coreMembership ? <MembershipProvider>{shell}</MembershipProvider> : shell;
 }

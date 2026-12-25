@@ -27,11 +27,11 @@ export type Membership = {
   past: string[];
 };
 
-/** What the strip over every page says. */
-export type MembershipReminder = Pick<MembershipYear, "label" | "feeKurus" | "paymentNote">;
-
-/** `GET /api/account/membership`. */
-export type MembershipReminderPayload = { reminder: MembershipReminder | null };
+/**
+ * `GET /api/account/membership`. `known` is false when core gave no answer
+ * (slow, down): the browser may ask again later, and says nothing until then.
+ */
+export type MembershipPayload = { membership: Membership | null; known: boolean };
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const LABEL = /^[^\p{Cc}]{1,32}$/u;
@@ -75,7 +75,7 @@ function pastFrom(value: unknown): string[] | null {
   return value;
 }
 
-/** Core's answer; null for `no_year` and for anything that is not the documented answer. */
+/** Core's answer, or the same as the BFF passed it on; null for `no_year` and for anything that is not the documented answer. */
 export function membershipFrom(value: unknown): Membership | null {
   if (!isRecord(value) || (value.status !== "member" && value.status !== "not_member")) return null;
   const year = yearFrom(value.year);
@@ -88,20 +88,6 @@ export function membershipFrom(value: unknown): Membership | null {
   }
   if (value.payment !== undefined && value.payment !== null) return null;
   return { status: "not_member", year, payment: null, reminder: value.reminder, past };
-}
-
-export function membershipReminderOf(membership: Membership | null): MembershipReminder | null {
-  if (!membership?.reminder) return null;
-  const { label, feeKurus, paymentNote } = membership.year;
-  return { label, feeKurus, paymentNote };
-}
-
-/** The browser's reading of `GET /api/account/membership`; anything else is no reminder. */
-export function membershipReminderFrom(value: unknown): MembershipReminder | null {
-  if (!isRecord(value) || !isRecord(value.reminder)) return null;
-  const { label, feeKurus, paymentNote } = value.reminder;
-  const note = noteFrom(paymentNote);
-  return isLabel(label) && isAmount(feeKurus) && note !== undefined ? { label, feeKurus, paymentNote: note } : null;
 }
 
 /** `2027-08-31` as 31.08.2027. A calendar day, so no time zone is involved. */

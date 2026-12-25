@@ -5,8 +5,6 @@ import {
   membershipAmount,
   membershipDay,
   membershipFrom,
-  membershipReminderFrom,
-  membershipReminderOf,
   membershipStatusText,
 } from "@/lib/membership";
 
@@ -25,16 +23,18 @@ describe("core's own-membership answer", () => {
       past: ["2025–2026"],
     });
     expect(membershipStatusText(membership)).toBe("Üyesin, son gün 31.08.2027");
-    expect(membershipReminderOf(membership)).toBeNull();
+    // The browser reads the BFF's copy with the same parser
+    expect(membershipFrom(JSON.parse(JSON.stringify(membership)))).toEqual(membership);
   });
 
   it("reads a team member who has not paid, and a registered person who is in no team", () => {
     const reminded = membershipFrom(unpaid)!;
     expect(membershipStatusText(reminded)).toBe("Üye değilsin");
-    expect(membershipReminderOf(reminded)).toEqual({ label: "2026–2027", feeKurus: 2000, paymentNote: "Standa elden" });
+    expect(reminded.reminder).toBe(true);
+    expect(membershipFrom(JSON.parse(JSON.stringify(reminded)))).toEqual(reminded);
     const registered = membershipFrom({ ...unpaid, reminder: false })!;
     expect(registered.status).toBe("not_member");
-    expect(membershipReminderOf(registered)).toBeNull();
+    expect(registered.reminder).toBe(false);
   });
 
   it("takes a year without a payment note, and members it does not know", () => {
@@ -60,16 +60,6 @@ describe("core's own-membership answer", () => {
     ["nothing", null],
   ])("says nothing for %s", (_name, answer) => {
     expect(membershipFrom(answer)).toBeNull();
-  });
-});
-
-describe("the strip's own answer", () => {
-  it("is a reminder only in the documented shape", () => {
-    const reminder = { label: "2026–2027", feeKurus: 2000, paymentNote: null };
-    expect(membershipReminderFrom({ reminder })).toEqual(reminder);
-    for (const answer of [{ reminder: null }, {}, null, { reminder: { ...reminder, feeKurus: 0 } }, { reminder: { ...reminder, label: "" } }]) {
-      expect(membershipReminderFrom(answer)).toBeNull();
-    }
   });
 });
 

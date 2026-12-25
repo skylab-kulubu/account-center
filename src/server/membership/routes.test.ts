@@ -42,30 +42,32 @@ beforeEach(() => {
 });
 
 describe("GET /api/account/membership", () => {
-  it("answers what the strip says and nothing else of the person", async () => {
-    mocks.mine.mockResolvedValue(reminded);
+  it.each([
+    ["a team member who has not paid", reminded],
+    ["a member", member],
+  ])("answers the person's own membership for %s", async (_name, membership) => {
+    mocks.mine.mockResolvedValue(membership);
     const response = await ask();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
-    expect(await response.json()).toEqual({ reminder: { label: "2026–2027", feeKurus: 2000, paymentNote: "Standa elden" } });
+    expect(await response.json()).toEqual({ membership, known: true });
   });
 
   it.each([
-    ["a member", member],
-    ["a registered person who is in no team", { ...reminded, reminder: false }],
-    ["a core that is off, down or has no year", null],
-    ["a core that refuses the token", "unauthorized"],
-  ])("has no reminder for %s", async (_name, answer) => {
+    ["a core that is off or has no year", null, true],
+    ["a core that does not answer", "unavailable", false],
+    ["a core that refuses the token", "unauthorized", false],
+  ])("has none for %s, and says whether that is certain", async (_name, answer, known) => {
     mocks.mine.mockResolvedValue(answer);
     const response = await ask();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ reminder: null });
+    expect(await response.json()).toEqual({ membership: null, known });
     expect(mocks.revokeSession).not.toHaveBeenCalled();
   });
 
-  it("has no reminder when the token cannot be had, and keeps the session", async () => {
+  it("has none when the token cannot be had, and keeps the session", async () => {
     mocks.accessToken.mockRejectedValue(new Error("reauthenticate"));
-    expect(await (await ask()).json()).toEqual({ reminder: null });
+    expect(await (await ask()).json()).toEqual({ membership: null, known: false });
     expect(mocks.revokeSession).not.toHaveBeenCalled();
   });
 
@@ -77,24 +79,24 @@ describe("GET /api/account/membership", () => {
 
   it("asks core again on every call: a payment recorded meanwhile ends the reminder", async () => {
     mocks.mine.mockResolvedValueOnce(reminded).mockResolvedValueOnce(member);
-    expect((await (await ask()).json()).reminder).not.toBeNull();
-    expect((await (await ask()).json()).reminder).toBeNull();
+    expect((await (await ask()).json()).membership.reminder).toBe(true);
+    expect((await (await ask()).json()).membership.reminder).toBe(false);
   });
 });
 
 describe("readMembership", () => {
   const read = () => readMembership(mocks.services as Parameters<typeof readMembership>[0], session);
 
-  it("is null without core, and asks nothing", async () => {
+  it("has none without core, and asks nothing", async () => {
     mocks.services = services(false);
-    await expect(read()).resolves.toBeNull();
+    await expect(read()).resolves.toEqual({ membership: null, known: true });
     expect(mocks.accessToken).not.toHaveBeenCalled();
   });
 
   it("asks once more with a force-refreshed token when core refuses the bearer", async () => {
     mocks.accessToken.mockResolvedValueOnce("token-1").mockResolvedValueOnce("token-2");
     mocks.mine.mockResolvedValueOnce("unauthorized").mockResolvedValueOnce(member);
-    await expect(read()).resolves.toEqual(member);
+    await expect(read()).resolves.toEqual({ membership: member, known: true });
     expect(mocks.accessToken).toHaveBeenNthCalledWith(2, session, { forceRefresh: true });
     expect(mocks.mine.mock.calls).toEqual([["token-1"], ["token-2"]]);
   });

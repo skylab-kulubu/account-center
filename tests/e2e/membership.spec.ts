@@ -33,7 +33,7 @@ async function coreAnswers(inspector: APIRequestContext, subject: string, answer
   expect(response.status()).toBe(200);
 }
 
-const strip = (page: Page) => page.getByRole("status").filter({ hasText: "yılı üyesi değilsin" });
+const strip = (page: Page) => page.locator("[aria-live]").filter({ hasText: "yılı üyesi değilsin" });
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -79,6 +79,18 @@ test("a team member who has not paid is told on every page until the payment is 
     await expect(page.getByRole("heading", { level: 1, name: "Kişisel bilgiler" })).toBeVisible();
     await expect(strip(page)).toHaveCount(0);
 
+    // Back brings the page the router kept, whose row was read before the payment
+    const pageReads: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname === "/club-profile" && !request.headers()["next-router-prefetch"]) pageReads.push(request.url());
+    });
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: "Kulüp profili" })).toBeVisible();
+    await expect(row).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
+    await expect(strip(page)).toHaveCount(0);
+    expect(pageReads).toEqual([]);
+
     await page.goto("/club-profile");
     await expect(row).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
     await row.click();
@@ -101,7 +113,7 @@ test("a registered person in no team has the row and no strip", async ({ context
     await coreAnswers(inspector, fixture.subject, registered);
     const answered = page.waitForResponse((response) => response.url().endsWith("/api/account/membership"));
     await page.goto("/club-profile");
-    expect(await (await answered).json()).toEqual({ reminder: null });
+    expect(await (await answered).json()).toMatchObject({ membership: { status: "not_member", reminder: false }, known: true });
     await page.getByRole("button", { name: "2026–2027 yılı", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "2026–2027 yılı" });
     await expect(dialog.getByRole("region", { name: "Nasıl ödenir" })).toContainText("Havale: SKY LAB hesabı");
@@ -141,7 +153,7 @@ test("a core that is off shows nothing, and a slow one holds no page back", asyn
     await page.goto("/club-profile");
     const response = await answered;
     expect(response.status()).toBe(200);
-    expect(await response.json()).toEqual({ reminder: null });
+    expect(await response.json()).toEqual({ membership: null, known: true });
     await expect(page.getByText("SKY numarası")).toBeVisible();
     await expect(row).toHaveCount(0);
     await expect(strip(page)).toHaveCount(0);
@@ -151,7 +163,7 @@ test("a core that is off shows nothing, and a slow one holds no page back", asyn
     const late = page.waitForResponse((candidate) => candidate.url().endsWith("/api/account/membership"));
     await page.goto("/club-profile", { waitUntil: "commit" });
     await expect(page.getByText("SKY numarası")).toBeVisible({ timeout: 2_500 });
-    expect(await (await late).json()).toEqual({ reminder: null });
+    expect(await (await late).json()).toEqual({ membership: null, known: false });
     await expect(row).toHaveCount(0);
     await expect(strip(page)).toHaveCount(0);
   } finally {

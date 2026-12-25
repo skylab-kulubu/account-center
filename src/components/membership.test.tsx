@@ -1,8 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClubProfileMembership, HomeMembership } from "@/components/membership";
+import { MEMBERSHIP_ASK_GAP_MS, MembershipProvider } from "@/components/membership-provider";
+import { HomeMembershipRow, MembershipRow } from "@/components/membership-row";
 import { MembershipStrip } from "@/components/membership-strip";
-import type { Membership, MembershipReminder } from "@/lib/membership";
+import type { Membership, MembershipPayload } from "@/lib/membership";
 import { loadMembership } from "@/server/membership/read";
 
 vi.mock("@/server/membership/read", () => ({ loadMembership: vi.fn() }));
@@ -68,32 +71,57 @@ describe("the home page's membership row", () => {
   });
 });
 
+const reminded: Membership = { ...registered, reminder: true };
+const fetchMock = vi.fn<typeof fetch>();
+const answer = (membership: Membership | null, known = true) => {
+  const body: MembershipPayload = { membership, known };
+  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+};
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+const strip = () => document.querySelector("[aria-live]");
+
+let now = 1_000_000;
+/** The tab, or SkyApp, comes back to the front `after` milliseconds later. */
+async function comeBack(after = MEMBERSHIP_ASK_GAP_MS) {
+  now += after;
+  act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await settle();
+}
+
+beforeEach(() => {
+  currentPath.pathname = "/";
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(Date, "now").mockImplementation(() => now);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 describe("the strip over every page", () => {
-  const reminder: MembershipReminder = { label: "2026–2027", feeKurus: 2000, paymentNote: year.paymentNote };
-  const answer = (value: MembershipReminder | null) => new Response(JSON.stringify({ reminder: value }), { status: 200, headers: { "content-type": "application/json" } });
-  const fetchMock = vi.fn<typeof fetch>();
+  const tree = () => <MembershipProvider><MembershipStrip /></MembershipProvider>;
 
-  beforeEach(() => {
-    currentPath.pathname = "/";
-    fetchMock.mockReset();
-    vi.stubGlobal("fetch", fetchMock);
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("says it once, without a close button and without taking the focus", async () => {
-    fetchMock.mockResolvedValue(answer(reminder));
-    render(<><input aria-label="Alan" /><MembershipStrip /></>);
+  it("adds its text to a live region that was there before, once, without a close button or taking the focus", async () => {
+    fetchMock.mockResolvedValue(answer(reminded));
+    render(<MembershipProvider><input aria-label="Alan" /><MembershipStrip /></MembershipProvider>);
     screen.getByLabelText("Alan").focus();
-    const strip = await screen.findByRole("status");
-    expect(strip).toHaveTextContent("2026–2027 yılı üyesi değilsin. Yıllık ücret 20 TL.");
-    expect(within(strip).getAllByRole("button").map((button) => button.textContent)).toEqual(["Nasıl ödenir"]);
+    const region = strip()!;
+    expect(region).toBeEmptyDOMElement();
+    expect(region).toHaveAttribute("aria-live", "polite");
+    await settle();
+    expect(strip()).toBe(region);
+    expect(region).toHaveTextContent("2026–2027 yılı üyesi değilsin. Yıllık ücret 20 TL.");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(within(region as HTMLElement).getAllByRole("button").map((button) => button.textContent)).toEqual(["Nasıl ödenir"]);
     expect(screen.getByLabelText("Alan")).toHaveFocus();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/api/account/membership", expect.objectContaining({ cache: "no-store", credentials: "same-origin" }));
   });
 
   it("opens how to pay, and gives the focus back", async () => {
-    fetchMock.mockResolvedValue(answer(reminder));
-    render(<MembershipStrip />);
+    fetchMock.mockResolvedValue(answer(reminded));
+    render(tree());
     const button = await screen.findByRole("button", { name: "Nasıl ödenir" });
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: "Nasıl ödenir" });
@@ -104,46 +132,146 @@ describe("the strip over every page", () => {
   });
 
   it("has no button when the club wrote no note", async () => {
-    fetchMock.mockResolvedValue(answer({ ...reminder, paymentNote: null }));
-    render(<MembershipStrip />);
-    expect(within(await screen.findByRole("status")).queryByRole("button")).toBeNull();
+    fetchMock.mockResolvedValue(answer({ ...reminded, year: { ...year, paymentNote: null } }));
+    render(tree());
+    await settle();
+    expect(strip()).toHaveTextContent("üyesi değilsin");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("is gone on the next page once the payment is recorded", async () => {
-    fetchMock.mockResolvedValueOnce(answer(reminder)).mockResolvedValueOnce(answer(null));
-    const { rerender } = render(<MembershipStrip />);
-    await screen.findByRole("status");
+    fetchMock.mockResolvedValueOnce(answer(reminded)).mockResolvedValueOnce(answer(member));
+    const { rerender } = render(tree());
+    await settle();
+    expect(strip()).toHaveTextContent("üyesi değilsin");
     currentPath.pathname = "/security";
-    rerender(<MembershipStrip />);
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    rerender(tree());
+    await settle();
+    expect(strip()).toBeEmptyDOMElement();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("goes silent when a later answer fails, and comes back with the next one", async () => {
-    fetchMock.mockResolvedValueOnce(answer(reminder)).mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(answer(reminder));
-    const { rerender } = render(<MembershipStrip />);
-    await screen.findByRole("status");
-    currentPath.pathname = "/security";
-    rerender(<MembershipStrip />);
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
-    currentPath.pathname = "/email";
-    rerender(<MembershipStrip />);
-    expect(await screen.findByRole("status")).toBeInTheDocument();
+  it("is gone when the tab or SkyApp comes back to the front after the payment, and asks no more", async () => {
+    fetchMock.mockResolvedValueOnce(answer(reminded)).mockResolvedValueOnce(answer(member));
+    render(tree());
+    await settle();
+    await comeBack();
+    expect(strip()).toBeEmptyDOMElement();
+    await comeBack();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks once however often the person switches back and forth", async () => {
+    fetchMock.mockImplementation(async () => answer(reminded));
+    render(tree());
+    await settle();
+    await comeBack(MEMBERSHIP_ASK_GAP_MS - 1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await comeBack(1);
+    for (let turn = 0; turn < 5; turn += 1) await comeBack(100);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask while the tab goes to the back", async () => {
+    fetchMock.mockImplementation(async () => answer(reminded));
+    render(tree());
+    await settle();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await comeBack();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ["there is no reminder", () => answer(null)],
-    ["the session is over", () => new Response(JSON.stringify({ error: "authentication_required" }), { status: 401 })],
-    ["the answer is not the contract", () => new Response("<html>", { status: 200 })],
-  ])("draws nothing when %s, and does not ask again on the next page", async (_name, response) => {
-    fetchMock.mockImplementation(async () => response());
-    const { container, rerender } = render(<MembershipStrip />);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    ["core did not answer", async () => answer(null, false)],
+    ["the request failed", async () => { throw new TypeError("offline"); }],
+    ["the answer is not the contract", async () => new Response("<html>", { status: 200 })],
+  ])("asks again when the tab comes back if %s the first time", async (_name, first) => {
+    fetchMock.mockImplementationOnce(first).mockResolvedValueOnce(answer(reminded));
+    render(tree());
+    await settle();
+    expect(strip()).toBeEmptyDOMElement();
+    await comeBack();
+    expect(strip()).toHaveTextContent("üyesi değilsin");
+  });
+
+  it("goes silent when a later answer fails, and comes back with the next one", async () => {
+    fetchMock.mockResolvedValueOnce(answer(reminded)).mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(answer(reminded));
+    render(tree());
+    await settle();
+    await comeBack();
+    expect(strip()).toBeEmptyDOMElement();
+    await comeBack();
+    expect(strip()).toHaveTextContent("üyesi değilsin");
+  });
+
+  it.each([["a member", member], ["nobody core knows a year for", null]])("draws nothing for %s and does not ask again", async (_name, membership) => {
+    fetchMock.mockImplementation(async () => answer(membership));
+    const { rerender } = render(tree());
+    await settle();
     currentPath.pathname = "/security";
-    rerender(<MembershipStrip />);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    rerender(tree());
+    await comeBack();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(container).toBeEmptyDOMElement();
+    expect(strip()).toBeEmptyDOMElement();
+  });
+
+  it("draws nothing for a registered person who is in no team", async () => {
+    fetchMock.mockImplementation(async () => answer(registered));
+    render(tree());
+    await settle();
+    expect(strip()).toBeEmptyDOMElement();
+  });
+});
+
+describe("a row that is already on screen", () => {
+  const page = (row: ReactNode) => <MembershipProvider><ul>{row}</ul></MembershipProvider>;
+
+  it("says the same as the strip once the payment is recorded", async () => {
+    fetchMock.mockResolvedValueOnce(answer(registered)).mockResolvedValueOnce(answer(member));
+    render(page(<MembershipRow membership={registered} read="1" />));
+    await settle();
+    expect(screen.getByRole("button")).toHaveAccessibleDescription("Üye değilsin");
+    await comeBack();
+    expect(screen.getByRole("button")).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
+  });
+
+  it.each([
+    ["club profile", (membership: Membership) => <MembershipRow key="1" membership={membership} read="1" />],
+    ["home page", (membership: Membership) => <HomeMembershipRow key="1" membership={membership} read="1" />],
+  ])("does not say an old 'Üye değilsin' on the %s when Back brings the page from the router's cache", async (_name, row) => {
+    fetchMock.mockResolvedValueOnce(answer(registered)).mockResolvedValueOnce(answer(member));
+    const { rerender } = render(page(row(registered)));
+    await settle();
+    expect(screen.getByText("Üye değilsin")).toBeInTheDocument();
+    rerender(page(null));
+    rerender(page(row(registered)));
+    // Not even for a moment
+    expect(screen.queryByText("Üye değilsin")).toBeNull();
+    await settle();
+    expect(screen.getByText("Üyesin, son gün 31.08.2027")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("comes back as it was when core confirms it, and stays silent when core does not answer", async () => {
+    fetchMock.mockResolvedValueOnce(answer(registered)).mockResolvedValueOnce(answer(registered)).mockResolvedValueOnce(answer(null, false));
+    const row = <MembershipRow key="1" membership={registered} read="1" />;
+    const { rerender } = render(page(row));
+    await settle();
+    rerender(page(null));
+    rerender(page(row));
+    await settle();
+    expect(screen.getByText("Üye değilsin")).toBeInTheDocument();
+    rerender(page(null));
+    rerender(page(row));
+    await settle();
+    expect(screen.queryByText("Üye değilsin")).toBeNull();
+  });
+
+  it("keeps a member's row when core stops answering", async () => {
+    fetchMock.mockImplementation(async () => answer(null, false));
+    render(page(<MembershipRow membership={member} read="1" />));
+    await settle();
+    await comeBack();
+    expect(screen.getByRole("button")).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
   });
 });

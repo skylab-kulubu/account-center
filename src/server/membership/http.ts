@@ -2,8 +2,6 @@ import "server-only";
 
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { membershipReminderOf } from "@/lib/membership";
-import type { MembershipReminderPayload } from "@/lib/membership";
 import { accountAccessUnavailableResponse, authenticationRequiredResponse } from "@/server/access-gate/http";
 import { noStore, SESSION_COOKIE } from "@/server/auth/http";
 import { requestCorrelationId } from "@/server/auth/logging";
@@ -11,12 +9,12 @@ import { getAuthServices } from "@/server/auth/services";
 import { readMembership } from "@/server/membership/read";
 
 /**
- * `GET /api/account/membership`: the strip over every page. Only what the
- * strip says, and only when core asks for the reminder; once the session is
- * known, any failure is `200 { reminder: null }` and the session is never
- * ended by it.
+ * `GET /api/account/membership`: the browser's own reading for the strip over
+ * every page and for the rows already on screen (`MembershipProvider`). Only
+ * the person's own membership; once the session is known, any failure is a
+ * `200` without one and the session is never ended by it.
  */
-export async function membershipReminderRoute(request: NextRequest) {
+export async function membershipRoute(request: NextRequest) {
   const services = getAuthServices();
   const authorization = await services.sessionAccess.authenticate(
     request.cookies.get(SESSION_COOKIE)?.value,
@@ -26,8 +24,5 @@ export async function membershipReminderRoute(request: NextRequest) {
   if (authorization.status === "blocked") return authenticationRequiredResponse(true);
   if (authorization.status !== "active") return authenticationRequiredResponse();
 
-  const payload: MembershipReminderPayload = {
-    reminder: membershipReminderOf(await readMembership(services, authorization.value.session)),
-  };
-  return noStore(NextResponse.json(payload));
+  return noStore(NextResponse.json(await readMembership(services, authorization.value.session)));
 }

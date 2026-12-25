@@ -144,10 +144,12 @@ Sözleşme core'da: `docs/skypass-google-wallet.md`. Sayfa profil okunduktan son
 
 Sözleşme core'da: `docs/club-membership.md`, `GET /v1/users/me/membership`. Hesap Merkezi yalnız kişinin kendi durumunu okur ve hiçbir şey yazmaz. İki okuma vardır, ikisini de sayfa beklemez:
 
-- **Satır** (Kulüp profili "Üyelik" grubu ve Ana sayfa listesi): sunucuda okunur ve sayfaya sonradan akar (`src/components/membership.tsx`).
-- **Uyarı** (`src/components/membership-strip.tsx`): sayfa göründükten sonra tarayıcı `GET /api/account/membership`'i çağırır; yanıt yalnız uyarının yazdığını taşır (`{ reminder: { label, feeKurus, paymentNote } | null }`). Core `reminder` dediğinde (ekipte olup bu yıl üye olmayan kişi) her sayfanın üstünde durur, kapatma düğmesi yoktur ve `account_notice_dismissals`'a yazılmaz. Göründükten sonra her sayfa geçişinde yeniden sorulur, böylece ödeme işlenince sonraki sayfada kalkar; hiç görünmediyse tam sayfa açılışında bir kez sorulur.
+- **Satır** (Kulüp profili "Üyelik" grubu ve Ana sayfa listesi): sunucuda okunur ve sayfaya sonradan akar (`src/components/membership.tsx`). İki listede de sondadır; geldiğinde başka bir satırı kaydırmaz.
+- **Uyarı** (`src/components/membership-strip.tsx`): sayfa göründükten sonra tarayıcı `GET /api/account/membership`'i çağırır (`{ membership, known }`; `known: false` core'un yanıt vermediğini söyler). Core `reminder` dediğinde (ekipte olup bu yıl üye olmayan kişi) her sayfanın üstünde durur, kapatma düğmesi yoktur ve `account_notice_dismissals`'a yazılmaz.
 
-Ücretini ödemiş birine "üye değilsin" demek buradaki en kötü hatadır. Bu yüzden yanıt saklanmaz ve belirsiz her durumda susulur: `404` (core'da özellik yok ya da kapalı), `no_year`, 3 sn'lik zaman aşımı, başka bir hata, sözleşmeye uymayan ya da kendiyle çelişen bir yanıt (ödemesi olan ama üye olmayan, uyarılan üye) satırı da uyarıyı da göstermez, hata yazmaz ve oturumu kapatmaz. Core `401` derse token bir kez yenilenip yeniden sorulur.
+Tarayıcının okuması tektir (`src/components/membership-provider.tsx`); uyarı ve ekrandaki satır aynı yanıtı kullanır, birbiriyle çelişmez. Yeniden sorulduğu anlar: uyarı göründükten sonra her sayfa geçişi; kişi üye değilse ya da core yanıt vermemişse sekmenin ya da SkyApp'in yeniden öne gelmesi (en çok 10 saniyede bir); Geri tuşuyla yönlendiricinin sakladığı sayfanın dönmesi. Saklanan sayfadaki "Üye değilsin" satırı core doğrulayana kadar yazılmaz. Ödemiş kişi için yeniden sorulmaz.
+
+Ücretini ödemiş birine "üye değilsin" demek buradaki en kötü hatadır. Bu yüzden yanıt sunucuda saklanmaz ve belirsiz her durumda susulur: `404` (core'da özellik yok ya da kapalı), `no_year`, 3 sn'lik zaman aşımı, başka bir hata, sözleşmeye uymayan ya da kendiyle çelişen bir yanıt (ödemesi olan ama üye olmayan, uyarılan üye) satırı da uyarıyı da göstermez, hata yazmaz ve oturumu kapatmaz. Core `401` derse token bir kez yenilenip yeniden sorulur.
 
 SkyApp görünümünde üst çubuk olmadığından uyarı görünümün en üstünde, bir kez durur; sandbox'ta oraya sarkan "Sandbox" etiketinin altına iner.
 

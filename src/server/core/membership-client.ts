@@ -7,8 +7,8 @@ import type { Membership } from "@/lib/membership";
  * Client for core's `GET /v1/users/me/membership` (core
  * `docs/club-membership.md`): the person's own yearly membership, called with
  * their Account Center user token. Transport rules follow `shell-client.ts`
- * (canonical HTTPS origin, no redirects, bounded body, short timeout). Every
- * failure answers null and nothing is shown: a core without the route or with
+ * (canonical HTTPS origin, no redirects, bounded body, short timeout). No
+ * failure shows anything: a core without the route or with
  * the feature off (404), one that is slow or down, an answer that is not the
  * documented one. Nothing is logged: no person, no token, no amount.
  */
@@ -18,8 +18,11 @@ const BEARER_TOKEN = /^[\x21-\x7e]{1,8192}$/;
 export const MEMBERSHIP_TIMEOUT_MS = 3_000;
 const MAX_RESPONSE_BYTES = 16 * 1_024;
 
-/** `"unauthorized"` when core did not accept the bearer, so the caller may refresh the token once; null when there is nothing to show. */
-export type CoreMembershipAnswer = Membership | "unauthorized" | null;
+/**
+ * `"unauthorized"` when core did not accept the bearer, so the caller may refresh the token once;
+ * `"unavailable"` when core gave no answer now and may give one later; null when there is nothing to show.
+ */
+export type CoreMembershipAnswer = Membership | "unauthorized" | "unavailable" | null;
 
 export interface CoreMembershipClient {
   /** Never throws. */
@@ -55,7 +58,8 @@ export class CoreMembershipHttpClient implements CoreMembershipClient {
       });
       if (response.status !== 200) {
         await response.body?.cancel().catch(() => undefined);
-        return response.status === 401 ? "unauthorized" : null;
+        if (response.status === 401) return "unauthorized";
+        return response.status === 429 || response.status >= 500 ? "unavailable" : null;
       }
       const contentType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
       const declaredLength = Number(response.headers.get("content-length") ?? "0");
@@ -67,7 +71,7 @@ export class CoreMembershipHttpClient implements CoreMembershipClient {
       if (bytes.byteLength > MAX_RESPONSE_BYTES) return null;
       return membershipFrom(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
     } catch {
-      return null;
+      return "unavailable";
     }
   }
 }

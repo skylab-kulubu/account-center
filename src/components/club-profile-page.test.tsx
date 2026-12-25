@@ -88,8 +88,8 @@ describe("Kulüp profili page", () => {
     expect(screen.getByText("Okul e-postası")).toBeInTheDocument();
     expect(screen.getByText(/\+905551112233/)).toBeInTheDocument();
     expect(screen.getByText("Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller.")).toBeInTheDocument();
-    // This year's membership is the group's first row
-    expect(within(screen.getByRole("region", { name: "Üyelik" })).getAllByRole("listitem")[0]).toHaveTextContent("Bu yılın üyeliği");
+    // This year's membership arrives late: last, so it moves no other row
+    expect(within(screen.getByRole("region", { name: "Üyelik" })).getAllByRole("listitem").at(-1)).toHaveTextContent("Bu yılın üyeliği");
     const editor = screen.getByTestId("club-profile-editor");
     expect(editor).toHaveAttribute("data-csrf", "session-bound-csrf");
     expect(editor).toHaveTextContent("Elektrik-Elektronik Fakültesi");

@@ -123,10 +123,6 @@ body {
 }
 
 /* Bütün sayfaların üstündeki ince satır (`MembershipStrip`); sayfayla kayar, söyleyecek bir şey yokken yer tutmaz */
-.shell-strip:empty {
-  display: none;
-}
-
 .shell-strip__notice {
   align-items: center;
   border-width: 0 0 1px;

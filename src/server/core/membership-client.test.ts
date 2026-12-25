@@ -47,18 +47,17 @@ describe("Core membership HTTP client", () => {
     await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBe("unauthorized");
   });
 
-  it.each([403, 404, 500, 503])("answers null for core's %s", async (status) => {
+  it.each([[403, null], [404, null], [429, "unavailable"], [500, "unavailable"], [503, "unavailable"]])("answers core's %s with %s", async (status, expected) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(answer, status)));
-    await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBeNull();
+    await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBe(expected);
   });
 
-  it("answers null when core does not answer in time or at all", async () => {
+  it("says so when core does not answer in time or at all", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("timed out", "TimeoutError")));
-    await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBeNull();
+    await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBe("unavailable");
   });
 
   it.each([
-    ["not JSON", new Response("{", { status: 200, headers: { "content-type": "application/json" } })],
     ["another type", new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "text/html" } })],
     ["another body", json({ status: "member" })],
     ["a body past 16 KiB", json({ ...answer, pad: "x".repeat(17 * 1_024) })],
@@ -66,6 +65,11 @@ describe("Core membership HTTP client", () => {
   ])("answers null for %s", async (_name, response) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
     await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBeNull();
+  });
+
+  it("takes a body that was cut off as no answer", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{", { status: 200, headers: { "content-type": "application/json" } })));
+    await expect(new CoreMembershipHttpClient(baseUrl).mine(accessToken)).resolves.toBe("unavailable");
   });
 
   it("answers null without asking for a token that cannot be a bearer", async () => {

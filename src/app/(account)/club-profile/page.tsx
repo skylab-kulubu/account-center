@@ -69,10 +69,6 @@ export default async function ClubProfilePage() {
         footer="Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller."
         title="Üyelik"
       >
-        {/* Its own core read, streamed in: a slow core holds nothing back */}
-        <Suspense fallback={null}>
-          <ClubProfileMembership />
-        </Suspense>
         <SettingsRow
           detail={skyNumber ?? (club ? "Henüz verilmedi" : coreCopy)}
           icon={<Hash aria-hidden="true" />}
@@ -87,6 +83,10 @@ export default async function ClubProfilePage() {
           icon={<Phone aria-hidden="true" />}
           title="Telefon"
         />
+        {/* Its own core read, streamed in: a slow core holds nothing back. Last, so no row moves under a finger when it arrives */}
+        <Suspense fallback={null}>
+          <ClubProfileMembership />
+        </Suspense>
       </SettingsGroup>
 
       {club && data.skyPassWallet.status === "ready" ? (
