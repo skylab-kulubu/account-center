@@ -136,16 +136,15 @@ body {
 
 .shell-strip__notice > div > div {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 12px;
+  gap: 12px;
   color: var(--foreground);
   font-size: 14px;
 }
 
-/* Dar ekranda alta inen düğme metinle aynı hizadan başlar */
-.shell-strip__notice button {
-  padding-inline: 0;
+/* Telefonda iki cümle alt alta, düğme yanlarında durur: uyarı iki satırı geçmez */
+.shell-strip__notice p > span {
+  display: inline-block;
 }
 
 /* SkyApp'te sandbox: üst çubuk olmadığından "Sandbox" etiketi bu satırın üstüne sarkar */
