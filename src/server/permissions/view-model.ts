@@ -186,9 +186,11 @@ function interpretGroups(groups: readonly AccountGroup[]) {
     collator.compare(left.name, right.name) ||
     left.path.localeCompare(right.path));
 
+  // The members root alone is no team: such a person has nothing to manage but the account
+  const membership: PermissionsViewModel["membership"] = teams.size > 0 || privileges.size > 0 ? "member" : "guest";
+
   return {
-    // The members root alone is no team: such a person has nothing to manage but the account
-    membership: teams.size > 0 || privileges.size > 0 ? "member" : "guest",
+    membership,
     teams: memberships,
     privileges: privilegeLevels.filter(({ kind }) => privileges.has(kind)),
   };
