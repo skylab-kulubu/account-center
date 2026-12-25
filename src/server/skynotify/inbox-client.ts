@@ -16,7 +16,7 @@ import { log } from "@/server/observability/log";
 /**
  * Client for SkyNotify's person endpoints (`/v1/me/inbox…`, skynotify-backend
  * `docs/inbox.md`), called with the person's own Account Center user token:
- * SkyNotify wants `aud ∋ skynotify` (Keycloak, iletişim-servisi 04) and a
+ * SkyNotify wants `aud ∋ skynotify` (from Keycloak) and a
  * person's token, no role. Transport rules follow the core clients: an
  * HTTPS base, bounded timeouts and bodies, no retries, no redirects,
  * status-and-code-only errors and no upstream body in errors or logs.
@@ -67,7 +67,7 @@ export interface SkyNotifyInboxClient {
 }
 
 /**
- * `GET /v1/me/email-delivery` (skynotify-backend `docs`, hub rabbitmq-olaylar 10):
+ * `GET /v1/me/email-delivery` (skynotify-backend `docs`):
  * the person's own suppressed addresses. Only the address is used; `since`
  * is checked for shape and dropped.
  */

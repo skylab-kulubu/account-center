@@ -31,7 +31,7 @@ export class InboxService {
 
   /**
    * A token that does not name SkyNotify in its audience (a session from before e-skylab-keycloak's
-   * iletişim-servisi 04, or that release not out yet) is not sent: SkyNotify would answer 401, and
+   * release that added it, or that release not out yet) is not sent: SkyNotify would answer 401, and
    * forcing a refresh for the badge on every page would gain nothing. A SkyNotify 401 of a token that
    * names it is retried once with a force-refreshed token; every other failure surfaces unchanged.
    */

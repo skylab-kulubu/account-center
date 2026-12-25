@@ -2,6 +2,7 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 import { getAuthServices } from "@/server/auth/services";
 import { readCurrentCoreProfile } from "@/server/club-profile/current-profile";
 import { toClubProfileProblem } from "@/server/club-profile/problem";
@@ -123,7 +124,7 @@ export async function loadClubProfilePage(): Promise<ClubProfilePageData> {
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   const session = authorization.value.session;
   const csrfToken = services.sessions.csrfToken(session.id);
   const coreProfile = readCurrentCoreProfile(services, session);

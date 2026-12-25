@@ -2,7 +2,7 @@ name: PR title
 
 # Squash merges take the PR title: it follows Conventional Commits (feat, fix, perf, refactor, docs,
 # test, build, ci, chore, revert; ! for a breaking change). Release notes and the next version are
-# computed from these titles (ADR 0103).
+# computed from these titles.
 on:
   pull_request:
     branches: [main]   # release PRs into production are not checked

@@ -10,6 +10,7 @@ import { ShellBrand } from "@/components/shell-brand";
 import { ShellInboxContext } from "@/components/shell-inbox";
 import { accountRouteDepth, accountSections, matchAccountRoute } from "@/config/account-routes";
 import type { AccountSectionPath } from "@/config/account-routes";
+import { clearDraft, readDraft } from "@/lib/access-request-draft";
 import { INBOX_SEEN_EVENT } from "@/lib/inbox";
 import { refreshBrowserSession } from "@/lib/session-refresh";
 
@@ -63,7 +64,7 @@ export function useInboxUnseen(enabled: boolean, csrfToken: string) {
     if (!enabled) return;
     let cancelled = false;
     // After the session refresh the shell sends at the same moments (mount, focus): a read beside a
-    // rotating refresh would carry the handle the refresh is replacing (iletişim-servisi 07 review).
+    // rotating refresh would carry the handle the refresh is replacing.
     const read = () => {
       void refreshBrowserSession(csrfToken)
         .catch(() => undefined)
@@ -91,7 +92,7 @@ export function useInboxUnseen(enabled: boolean, csrfToken: string) {
 /** The sign-out the account menu submits (`SIGN_OUT_FORM_ID`): a same-origin POST with the session's CSRF token. */
 function SignOutForm({ csrfToken }: { csrfToken: string }) {
   return (
-    <form id={SIGN_OUT_FORM_ID} action="/api/auth/logout" method="post" hidden>
+    <form id={SIGN_OUT_FORM_ID} action="/api/auth/logout" method="post" hidden onSubmit={clearDraft}>
       <input type="hidden" name="csrfToken" value={csrfToken} />
     </form>
   );
@@ -135,6 +136,7 @@ function SectionLink({
 export function AccountShell({
   children,
   logoutCsrfToken,
+  person = null,
   account = null,
   brand = null,
   embedded = false,
@@ -143,6 +145,8 @@ export function AccountShell({
 }: Readonly<{
   children: React.ReactNode;
   logoutCsrfToken: string;
+  /** The signed-in person's opaque key (`personKey`). */
+  person?: string | null;
   /** The account button and menu at the top right (`ShellAccount`, streamed in by the layout). */
   account?: ReactNode;
   /** The mark and the product name at the top left (`ShellBrand`, streamed in by the layout with the apps core lists); the plain brand without it. */
@@ -161,11 +165,18 @@ export function AccountShell({
   const inbox = useMemo(() => ({ enabled: inboxEnabled, unseen }), [inboxEnabled, unseen]);
   const content = usePageSlide(pathname);
 
+  // An unsent access request that is old or somebody else's is deleted by the read, whichever page opens.
+  useEffect(() => {
+    if (person !== null) readDraft(person);
+  }, [person]);
+
   useEffect(() => {
     const refresh = () => {
       void refreshBrowserSession(logoutCsrfToken)
         .then((response) => {
-          if (response.status === 401) router.replace("/login");
+          if (response.status !== 401) return;
+          const { pathname: page, search } = window.location;
+          router.replace(`/login?returnTo=${encodeURIComponent(page + search)}`);
         })
         .catch(() => undefined);
     };

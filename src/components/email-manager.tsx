@@ -51,7 +51,7 @@ export type EmailPayload = {
   /** The read-only Club e-mail; `null` for none (also for an older BFF without the member). */
   clubEmail: string | null;
   csrfToken: string;
-  /** K4c: the nudge the BFF says to show, `null` for none (also for an older BFF without the member). */
+  /** The nudge the BFF says to show, `null` for none (also for an older BFF without the member). */
   primaryEmailNudge: PrimaryEmailNudge | null;
   /** Which addresses SkyNotify no longer mails; `[]` for none (also for an older BFF without the member). */
   undeliverable: UndeliverableEmailKind[];
@@ -94,7 +94,7 @@ export const emailCopy = {
     detail: "Kulüp adresiyle giriş yapabilirsin; değiştirilemez.",
   },
   /**
-   * A1c: the primary is an address set before v2 that is neither the school
+   * The primary is an address set before v2 that is neither the school
    * nor a personal address. Proving it with the code makes it the personal
    * e-mail; it stays the primary.
    */
@@ -172,7 +172,7 @@ type PageNoticeState = { tone: "positive" | "warning"; title: string; detail: st
 type Flow =
   /**
    * Adding a first personal address, replacing the existing one (`change`),
-   * or proving the legacy primary as the personal address (`prove`, A1c);
+   * or proving the legacy primary as the personal address (`prove`);
    * `waiting` restores the code panel.
    */
   | { kind: "add" | "change" | "prove"; waiting?: PendingEmailChange }
@@ -286,7 +286,7 @@ function sameAddress(a: string, b: string) {
 }
 
 /**
- * A1c: the Primary e-mail when it is neither the school nor a personal
+ * The Primary e-mail when it is neither the school nor a personal
  * address (set before v2) and the person has no personal address yet;
  * otherwise `null`. Its code makes it the personal address, and it stays
  * the primary (the SPI keeps a proven current primary primary).
@@ -382,7 +382,7 @@ function PersonalEmailFlow({
 }: FlowCallbacks & {
   payload: EmailPayload;
   replacing: string | null;
-  /** The legacy primary this flow proves (A1c): no address to type, the code goes to it. */
+  /** The legacy primary this flow proves: no address to type, the code goes to it. */
   proving: string | null;
   waiting?: PendingEmailChange;
   onDone: (address: string) => void;
@@ -830,7 +830,7 @@ function PrimarySelector({
   payload: EmailPayload;
   busy: boolean;
   /**
-   * K4c: the choice the nudge asked for, selected (when it can be chosen) with
+   * The choice the nudge asked for, selected (when it can be chosen) with
    * the focus on the save button; saving still runs Sudo mode as always.
    */
   preselect?: PrimaryEmailChoice;
@@ -1112,7 +1112,7 @@ function RemoveDialog({
  */
 export function EmailManager({ intent = null }: {
   /**
-   * K4c: the nudge the person followed from the home page
+   * The primary e-mail nudge the person followed from the home page
    * (`/email?intent=…`). Applied once after the first read, when the addresses
    * still allow it and no waiting code was restored; then dropped from the
    * address bar so a reload does not repeat it.
@@ -1141,7 +1141,7 @@ export function EmailManager({ intent = null }: {
   const waitingButton = useRef<HTMLButtonElement>(null);
   const noticeRef = useRef<HTMLDivElement | null>(null);
   const focusNotice = useRef(false);
-  /** Bumped by the K4c nudge: rebuilds the primary choice with the personal address preselected. */
+  /** Bumped by the primary e-mail nudge: rebuilds the primary choice with the personal address preselected. */
   const [primaryRequest, setPrimaryRequest] = useState(0);
   const intentRef = useRef(intent);
 

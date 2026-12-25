@@ -8,14 +8,14 @@ const requiredAccountRoles = ["manage-account", "view-profile"] as const;
 
 /**
  * Exact audience sets of an Account Center user token: the
- * `account-center-account-api` scope (K2 realm reconcile) adds the `core`
+ * `account-center-account-api` scope (realm reconcile) adds the `core`
  * audience (for the person's own core `/v1/users/me` endpoints) without any
- * core roles, and, once e-skylab-keycloak's iletişim-servisi 04 is released,
+ * core roles, and, once e-skylab-keycloak's release that adds it is out,
  * `skynotify` too (the person's own inbox, SkyNotify `/v1/me/inbox`, no role).
  * Both sets are accepted so that the Keycloak release can follow this one.
  * Matched with set semantics (order-free; a duplicate, missing or extra
- * audience rejects the token). The pre-K2 `account`-only token is rejected on
- * purpose: the cutover that accepted it (A0b) is over.
+ * audience rejects the token). The legacy `account`-only token is rejected on
+ * purpose: the cutover that accepted it is over.
  */
 export const ACCEPTED_AUDIENCE_SETS = [
   ["account", "core"],
@@ -30,7 +30,7 @@ const roleNameShape = /^[^\p{Cc}\p{Cf}\p{Z}](?:[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*[^\p{
 
 /**
  * Flat read model of the `sky_authorization` claim: client ID → client roles
- * the person holds. The claim is emitted by the K2 client-role mapper as
+ * the person holds. The claim is emitted by the client-role mapper as
  * `sky_authorization.${client_id}.roles` and is informational only; it never
  * grants anything inside Account Center and is rendered by the Permissions view.
  */

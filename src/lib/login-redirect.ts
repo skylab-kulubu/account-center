@@ -13,6 +13,14 @@ export const LOGIN_REDIRECT_COOKIE = "__Host-sky-account-login-hop";
 export const LOGIN_REDIRECT_COOKIE_SECONDS = 30;
 
 /**
+ * The page a request asked for, with its allow-listed query, from the proxy to
+ * the server's pages (`@/server/access-gate/login-redirect`). The proxy overwrites whatever the
+ * browser sends under this name, and readers still go through
+ * `normalizeReturnTo`.
+ */
+export const RETURN_TO_HEADER = "x-sky-return-to";
+
+/**
  * The `/login` states that exist to tell the person something: a failed
  * sign-in (`error`), a finished sign-out (`loggedOut=1`) or a session the
  * account gate ended (`sessionEnded=1`). These keep the page; sending them

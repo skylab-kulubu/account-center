@@ -311,7 +311,7 @@ databaseDescribe("PostgreSQL account deletion intents", () => {
     })).resolves.toMatchObject({ status: "completed", completedAt: new Date("2026-09-20T12:00:03.000Z") });
   });
 
-  // Ticket 13: an older core wrote the next attempt's time into updatedAt,
+  // An older core wrote the next attempt's time into updatedAt,
   // so a stored status could carry a future stamp.
   it("does not let a stored future updatedAt hide a newer status", async () => {
     const at = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
@@ -394,7 +394,7 @@ databaseDescribe("PostgreSQL account deletion intents", () => {
     )).rejects.toThrow(/check constraint/i);
   });
 
-  // A7d: the local receipt reaches the browser at `prepare`, before the typed
+  // The local receipt reaches the browser at `prepare`, before the typed
   // confirmation, so the confirmation is its own durable record, bound to the
   // proof it was typed under, and core acceptance requires it.
   it("records a confirmation only for the current proof, session and receipt inside the window", async () => {

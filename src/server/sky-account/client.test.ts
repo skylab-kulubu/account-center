@@ -742,7 +742,7 @@ describe("SkyAccountHttpClient", () => {
       });
       const unproven = transport(() => json({ ...identityFixture, personalEmailVerified: false }));
       await expect(unproven.client.identity(bearer)).resolves.toMatchObject({ personalEmailVerified: false });
-      // An SPI release before the e-mail endpoints (K3c) omits the member: never assume the address was proven.
+      // An SPI release before the e-mail endpoints omits the member: never assume the address was proven.
       const older = transport(() => json(Object.fromEntries(
         Object.entries(identityFixture).filter(([key]) => key !== "personalEmailVerified"),
       )));

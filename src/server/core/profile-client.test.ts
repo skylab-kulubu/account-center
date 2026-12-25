@@ -115,7 +115,7 @@ describe("Core profile HTTP client", () => {
   it("reads whether university, faculty and department follow the YTÜ login", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...meFixture, ytuLinked: true })));
     await expect(new CoreProfileHttpClient(baseUrl).getMe(accessToken)).resolves.toMatchObject({ ytuLinked: true });
-    // A core older than C2 does not send the member: nobody is YTÜ-linked then.
+    // An older core does not send the member: nobody is YTÜ-linked then.
     const olderCore = Object.fromEntries(Object.entries(meFixture).filter(([key]) => key !== "ytuLinked"));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(olderCore)));
     await expect(new CoreProfileHttpClient(baseUrl).getMe(accessToken)).resolves.toMatchObject({ ytuLinked: false });

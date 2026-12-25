@@ -159,7 +159,7 @@ export class AccountDeletionOrchestrator {
     private readonly cipher: SecretCipher,
     private readonly hmacSecret: Buffer,
     private readonly clock: () => Date = () => new Date(),
-    /** Account Center's own per-person data beside the sessions: the dismissed e-mail nudges (K4c). */
+    /** Account Center's own per-person data beside the sessions: the dismissed e-mail nudges. */
     private readonly localSubjectData: { forget(subject: string): Promise<void> } | null = null,
   ) {}
 
@@ -337,7 +337,7 @@ export class AccountDeletionOrchestrator {
 
     // The typed confirmation is recorded before core hears anything. It is
     // what lets the status route recover this intent if core's answer is
-    // lost, and nothing else does (A7d).
+    // lost, and nothing else does.
     let confirmed: AwaitingConfirmationIntent | null;
     try {
       confirmed = await this.repository.confirm(intent, this.clock());

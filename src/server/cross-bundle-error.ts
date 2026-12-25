@@ -6,7 +6,7 @@
  * that created the services. Under `next dev` a route compiled later runs a
  * fresh copy of the same module, its class is another object, and a plain
  * `error instanceof X` misses: the Sudo mode gate answered `500` instead of
- * `428` (account-center A9). The optimized server (`next build`) keeps one
+ * `428`. The optimized server (`next build`) keeps one
  * copy of every module in one webpack runtime, so production does not see
  * this; the brand keeps the checks right in both.
  *

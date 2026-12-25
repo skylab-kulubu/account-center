@@ -7,7 +7,7 @@ import { EMBEDDED_APP_COOKIE, SESSION_COOKIE } from "@/server/auth/http";
 import "./globals.css";
 import "./account.css";
 
-// skylcn-ui's tokens read the faces from these two variables (ADR 0055).
+// skylcn-ui's tokens read the faces from these two variables.
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin", "latin-ext"],
   variable: "--skylcn-font-sans",
