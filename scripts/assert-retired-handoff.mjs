@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 /**
  * Runs against the optimized server: the retired native handoff endpoints
- * (ADR-0048) answer 404 without a session, so an old SkyApp build or a
+ * (Keycloak's Web handoff took their place) answer 404 without a session, so an old SkyApp build or a
  * leftover handoff link never lands on a login form inside its WebView, and
  * the global header policy still applies.
  */

@@ -4,6 +4,7 @@ import { HomeEmailDeliveryWarning } from "@/components/email-delivery-warning";
 import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
+import { HomeTeamInvitations } from "@/components/team-invitations";
 import type { AccountRoutePath } from "@/config/account-routes";
 import type { AccountOverview } from "@/server/keycloak-account/types";
 
@@ -163,6 +164,7 @@ export function Overview({ overview, pictureUrl = null }: { overview: AccountOve
       <HomeTitle />
       <Person overview={overview} pictureUrl={pictureUrl} />
       <ProfileCard overview={overview} pictureUrl={pictureUrl} />
+      <HomeTeamInvitations />
       <HomeEmailDeliveryWarning />
       <HomePrimaryEmailNudge />
       <HomeSettingsList securityAdvice={openAdvice(securityChecks(overview))} />

@@ -2,8 +2,8 @@ import { isClubDomainAddress } from "@/lib/email-fields";
 import type { PrimaryEmailChoice } from "@/lib/email-fields";
 
 /**
- * K4c: the nudge shown to a person whose Primary e-mail is the School e-mail.
- * "Şifremi unuttum" mails only the Primary e-mail (K4b), and a graduate's
+ * The nudge shown to a person whose Primary e-mail is the School e-mail.
+ * "Şifremi unuttum" mails only the Primary e-mail, and a graduate's
  * school mailbox may close, so the person is asked to make a proven Personal
  * e-mail primary (`make-personal-primary`) or, without one, to add one
  * (`add-personal`). A Personal e-mail that is not proven cannot become

@@ -3,6 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import type { AppPreferenceSummary } from "@/lib/app-preferences";
 import { currentAccountSession } from "@/server/access-gate/current-session";
+import { loginRedirectPath } from "@/server/access-gate/login-redirect";
 import { toAppPreferencesProblem } from "@/server/app-preferences/http";
 import { appPreferencesServiceFor } from "@/server/app-preferences/service";
 import { getAuthServices } from "@/server/auth/services";
@@ -23,7 +24,7 @@ export async function loadAppPreferencesPage(): Promise<AppPreferencesPageData> 
   const authorization = await currentAccountSession();
   if (authorization.status === "blocked") redirect("/api/auth/session/end");
   if (authorization.status === "unavailable") redirect("/api/auth/unavailable");
-  if (authorization.status !== "active") redirect("/login");
+  if (authorization.status !== "active") redirect(await loginRedirectPath());
   const session = authorization.value.session;
   const csrfToken = services.sessions.csrfToken(session.id);
   const service = appPreferencesServiceFor(services);

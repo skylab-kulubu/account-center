@@ -2,6 +2,7 @@ import { AccountDataProblem } from "@/components/account-data-problem";
 import { HomeEmailDeliveryWarning } from "@/components/email-delivery-warning";
 import { HomeSettingsList, HomeTitle } from "@/components/home-settings";
 import { HomePrimaryEmailNudge } from "@/components/primary-email-nudge";
+import { HomeTeamInvitations } from "@/components/team-invitations";
 import { Overview } from "@/components/overview";
 import { accountRoute } from "@/config/account-routes";
 import { loadProfilePictureUrl } from "@/server/account-shell/identity";
@@ -20,6 +21,7 @@ export default async function OverviewPage() {
       <div className="page-stack">
         <HomeTitle onWide="screen-reader" />
         <AccountDataProblem problem={data.problem} retryHref="/" />
+        <HomeTeamInvitations />
         <HomeEmailDeliveryWarning />
         <HomePrimaryEmailNudge />
         <HomeSettingsList />

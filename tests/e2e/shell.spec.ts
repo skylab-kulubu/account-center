@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import {
@@ -449,6 +450,22 @@ test("mobile protected pages preserve the safe return path without a session", a
     "href",
     "/api/auth/login?returnTo=%2Fsessions",
   );
+});
+
+test("a session that is over brings the person back to the page they asked for", async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
+  await armLoginHopGuard(context);
+  // The cookie of a session the server no longer has
+  await context.addCookies([
+    { name: sessionCookieName, value: randomBytes(32).toString("base64url"), url: baseUrl, httpOnly: true, secure: true, sameSite: "Lax" },
+  ]);
+  for (const [address, returnTo] of [["/sessions", "/sessions"], ["/email?intent=add-personal&next=https://attacker.invalid", "/email?intent=add-personal"]]) {
+    await page.goto(address!);
+    await expect(page.getByRole("link", { name: "SKY LAB ile giriş yap" })).toHaveAttribute(
+      "href",
+      `/api/auth/login?returnTo=${encodeURIComponent(returnTo!)}`,
+    );
+  }
 });
 
 test("retired native handoff endpoints answer 404 instead of a login form", async ({ playwright }, testInfo) => {

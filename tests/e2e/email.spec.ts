@@ -529,7 +529,7 @@ test("changing the personal address that is primary moves the primary to the new
   expect(errors).toEqual([]);
 });
 
-// A1c: a primary set before v2 that is neither the school nor a personal address.
+// A primary set before v2 that is neither the school nor a personal address.
 test("a legacy primary is shown as not yet proven and becomes the personal e-mail with its own code, staying primary", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
   await installAuthenticatedSession(context, `email-legacy-${testInfo.retry}`);
@@ -751,7 +751,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
 
-      // Without a personal address, the primary left from before v2 (A1c) is offered for its code.
+      // Without a personal address, the primary left from before v2 is offered for its code.
       state.personalEmail = null;
       state.personalEmailVerified = false;
       state.primary = "none";

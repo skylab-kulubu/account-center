@@ -39,7 +39,7 @@ export class PostgresNoticeDismissalRepository implements NoticeDismissalReposit
 }
 
 /**
- * The nudges a person dismissed for good (K4c), kept server-side so the
+ * The nudges a person dismissed for good, kept server-side so the
  * choice follows them to every device. The person is addressed by an HMAC of
  * their Keycloak subject under its own purpose, so this table can be joined
  * neither to the subject nor to the deletion intents without the secret.

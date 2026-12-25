@@ -78,7 +78,7 @@ Keycloak'ın iç algoritması `HS512`), `typ`, `iss`, `aud` içinde `sky-account
 `azp`, `jti`, `sub` ve `sid` bearer'ın değerleriyle eşit, `iat`/`nbf` gelecekte
 değil (10 sn tolerans), `exp` geçmemiş.
 
-`aud` içindeki `core` (K3e) core'un hesap silmede (A7b, `X-Sky-Sudo`) sudo
+`aud` içindeki `core`, core'un hesap silmede (`X-Sky-Sudo`) sudo
 kanıtını doğrulayabilmesi içindir: token Keycloak'ın iç HMAC anahtarıyla
 imzalandığı için core onu kendisi doğrulayamaz, Keycloak'ın introspection
 ucuna kendi gizli `core` istemcisiyle sorar. Keycloak 26.7 introspection'ı
@@ -433,7 +433,7 @@ Yayın bağımlılığı: önce SkyNotify'ın `purpose=sudo` şablonu seed edili
 olmalı; ardından Keycloak, sonra account-center. Bu uçların imaja eklenmesi,
 uygun mevcut kullanıcıların e-posta Sudo yolunu API üzerinden açar; bağımsız
 bir feature flag yoktur. Kayıt akışını veya canlı realm ayarını kendiliğinden
-açmaz. #106 kayıt yayını öncesinde sandbox yürüyüşü ve bağımsız güvenlik
+açmaz. Kayıt yayını öncesinde sandbox yürüyüşü ve bağımsız güvenlik
 incelemesi tamamlanmalıdır.
 
 ### `POST sudo/password`
@@ -691,7 +691,7 @@ Kişisel e-posta iki yoldan doğar:
 
 1. **Kodla** (`email/change-request` → `email/confirm`, aşağıda). Her yeni adresin yolu
    budur.
-2. **Bir kereye mahsus devralma (A1c, 2026-09).** v2'den önce Keycloak `email`'i okul
+2. **Bir kereye mahsus devralma (2026-09).** v2'den önce Keycloak `email`'i okul
    adresi olmayan ve hiç `personalEmail`'i olmayan hesaplarda (eski birincil) Keycloak
    adresi kayıt sırasında link ile doğrulamışsa (`emailVerified=true`), operatör
    `config/adopt-legacy-personal-email.sh` ile adresi kişisel e-posta olarak yazar.
@@ -713,7 +713,7 @@ e-posta doğrulayıcısından (`EmailValidator`, realm SMTP ayarıyla birlikte) 
   (`field: "address"`) — değiştirilecek bir şey yoktur. Keycloak `email` tek başına
   sayılmaz: birincil adres bu ikisinden biridir, ikisi de olmayan bir birincil (v2'den
   önce konmuş eski birincil) tam da kişinin kodla kanıtlayıp kişisel e-postası yapacağı
-  adrestir (A1c). Kişinin kendi `email`'i olduğu için tekliği de engellemez.
+  adrestir. Kişinin kendi `email`'i olduğu için tekliği de engellemez.
 - Adres başka kişideyse `409 email_taken`. Denetim üç yerde yapılır: Keycloak'ın
   kendi `getUserByEmail` araması (büyük/küçük harf duyarsız; realm
   `duplicateEmailsAllowed=false` olduğu sürece belirleyici) ve `schoolEmail` ile
@@ -779,7 +779,7 @@ olurdu. Ardından:
 - `personalEmail` ve `personalEmailVerifiedAt` yazılır;
 - `makePrimary` istendiyse, kişinin henüz hiç `email` alanı yoksa, yeni adres
   birincil olan kişisel adresin yerini alıyorsa, **ya da** kanıtlanan adres zaten
-  birincilse (eski birincil, A1c) Keycloak `email` bu adres olur ve `emailVerified=true` yazılır (olay `UPDATE_EMAIL`,
+  birincilse (eski birincil) Keycloak `email` bu adres olur ve `emailVerified=true` yazılır (olay `UPDATE_EMAIL`,
   `previous_email`/`updated_email`; adres zaten doğrulanmış birincilse hiçbir şey
   yazılmaz). İkinci durum kişinin yerine bir seçim yapmaz:
   `email`'i boş bir hesabın giriş yapabileceği ve posta alabileceği başka bir adres

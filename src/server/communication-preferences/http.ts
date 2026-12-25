@@ -33,7 +33,7 @@ import { forbiddenResponse, problemResponse } from "@/server/error-response";
  * tercihleri", core `docs/communication-preferences.md`). Reading needs an
  * active session behind the access gate; writing also needs the exact
  * configured origin and the session-bound CSRF proof, like the club-profile
- * writes. Neither needs Sudo mode (bilet 09): these are mail choices, and
+ * writes. Neither needs Sudo mode: these are mail choices, and
  * every News mail carries a one-click link that changes them without any
  * sign-in at all.
  */

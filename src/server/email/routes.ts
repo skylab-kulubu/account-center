@@ -356,7 +356,7 @@ const EMAIL_PAGE_DELIVERY_BUDGET_MS = 1_500;
 
 /**
  * `GET /api/account/email`: both addresses, the primary, the CSRF proof, the
- * K4c nudge and which addresses SkyNotify no longer mails. The nudge and the
+ * primary e-mail nudge and which addresses SkyNotify no longer mails. The nudge and the
  * delivery state are optional: when the person's dismissals cannot be read
  * the page shows no nudge rather than one they may have dismissed, and when
  * SkyNotify cannot be asked it shows no warning.
@@ -380,7 +380,7 @@ export function emailRoute(request: NextRequest) {
 }
 
 /**
- * `GET /api/account/email/nudge`: the overview's K4c nudge alone, read with
+ * `GET /api/account/email/nudge`: the overview's primary e-mail nudge alone, read with
  * the session cookie like the other reads. It is advice and never in the
  * way: once the session is known, any failure (the bearer, the SPI, the
  * dismissal store) is answered `200 { primaryEmailNudge: null }`, and unlike
@@ -527,7 +527,7 @@ export function removePersonalEmailRoute(request: NextRequest) {
 }
 
 /**
- * `POST /api/account/email/nudge/dismiss`: `{ nudge }` → the K4c nudge stays
+ * `POST /api/account/email/nudge/dismiss`: `{ nudge }` → the primary e-mail nudge stays
  * dismissed for this person on every device. Exact origin, session CSRF,
  * access gate and session; no Sudo mode, no SPI call and no budget, because
  * it changes nothing about the account and writes at most one row per nudge

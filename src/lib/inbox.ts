@@ -1,6 +1,6 @@
 /**
  * The person's in-app inbox ("Bildirimlerim"), as SkyNotify serves it
- * (skynotify-backend `docs/inbox.md`, iletişim-servisi 05 and 07). Shared by
+ * (skynotify-backend `docs/inbox.md`). Shared by
  * the BFF, which checks SkyNotify's answers, and the page, which shows them:
  * an item that is not the documented shape is left out and counted, a page
  * that is not is refused. An item is plain text: nothing here is ever read as HTML.
@@ -142,7 +142,7 @@ const SKYLAB_HOST = /^(?:[a-z0-9-]+\.)*yildizskylab\.com$/;
 /**
  * Where an item opens on the web: an https address on yildizskylab.com or
  * one of its subdomains, as SkyNotify allowed it. An in-app path (`/events/…`,
- * `/news/…`) belongs to sky-app, which opens it itself (iletişim-servisi 08);
+ * `/news/…`) belongs to sky-app, which opens it itself;
  * the web has no page for it, so the item shows without a link here. Nothing
  * else is ever followed: the check is SkyNotify's again, so a later SkyNotify rule
  * change cannot turn an item into an open redirect.

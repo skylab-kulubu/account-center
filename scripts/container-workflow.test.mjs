@@ -65,7 +65,7 @@ test("triggers the production Dokploy deployment only after the gate passed", ()
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
 });
 
-test("tags every published and promoted image sha-<sha7>, the tag a release finds it by (ADR 0103)", () => {
+test("tags every published and promoted image sha-<sha7>, the tag a release finds it by", () => {
   const publish = job("publish");
   const promote = job("promote");
   const scan = job("scan");
@@ -76,5 +76,7 @@ test("tags every published and promoted image sha-<sha7>, the tag a release find
   assert.match(promote, /for target in "\$IMAGE:production" "\$IMAGE:production-\$\{GITHUB_SHA::7\}" "\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do/);
   assert.match(scan, /needs: publish/);
   assert.match(scan, /imaj-tarama\.yml@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+  // One code scanning category per branch; a category per commit would keep its alerts open for good.
+  assert.match(scan, /etiketler: \$\{\{ github\.ref_name \}\}/);
   assert.doesNotMatch(job("gate"), /scan/);
 });

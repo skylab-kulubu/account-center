@@ -3,7 +3,7 @@
  * `GET /v1/users/me/communication-preferences` screen projected onto the one
  * channel Account Center shows (e-mail), the change items the browser sends,
  * and the `?kanal=…&kategori=…` focus a mail's "tercihlerini yönet" link
- * carries (core `docs/communication-preferences.md`, bilet 09). No
+ * carries (core `docs/communication-preferences.md`). No
  * server-only imports: the edge proxy and client components read it too.
  */
 

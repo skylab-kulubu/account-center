@@ -233,7 +233,7 @@ describe("e-mail BFF routes", () => {
     });
   });
 
-  describe("K4c primary e-mail nudge", () => {
+  describe("primary e-mail nudge", () => {
     it("names the nudge for a school-primary person and asks the store by the session's subject", async () => {
       routeMocks.identity.mockResolvedValue({ ...identityFixture, personalEmail: null, personalEmailVerified: false });
       const body = await (await read()).json();

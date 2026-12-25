@@ -10,7 +10,7 @@ import { csrfTokenFor, seedAuthenticatedSession } from "./auth-session";
  * hence the `realm-` session label). The page is rendered first, so the
  * services shared on `globalThis` are built by another bundle than the
  * routes': under `next dev` that once turned the gate's error check into a
- * `500` (account-center A9). Deletion's two steps run on the erasure server
+ * `500`. Deletion's two steps run on the erasure server
  * (`account-deletion-enforce.spec.ts`).
  */
 

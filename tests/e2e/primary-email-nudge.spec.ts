@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { csrfTokenFor, noticeDismissalsOf, seedAuthenticatedSession } from "./auth-session";
 
 /**
- * K4c in the browser: a person whose Primary e-mail is the School e-mail is
+ * The nudge in the browser: a person whose Primary e-mail is the School e-mail is
  * nudged on the overview and on `/email` to make a proven Personal e-mail
  * primary or to add one. The e-mail read and the existing e-mail and Sudo
  * mode routes are answered by `page.route` in the BFF's shapes (their

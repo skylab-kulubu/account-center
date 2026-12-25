@@ -7,19 +7,21 @@ import {
   automaticLoginTarget,
   LOGIN_REDIRECT_COOKIE,
   LOGIN_REDIRECT_COOKIE_SECONDS,
+  RETURN_TO_HEADER,
 } from "@/lib/login-redirect";
 import { REQUEST_ID_HEADER, requestIdFor } from "@/lib/request-id";
 import { allowedReturnQuery } from "@/lib/return-query";
+import { TEAM_INVITATION_DECLINE_PATH } from "@/lib/team-invitations";
 
 const sessionCookie = "__Host-sky-account";
 /** Read once per process; an invalid value fails the proxy at startup instead of shipping a broken policy. */
 const profilePictureOrigin = parseProfilePictureOrigin(process.env.PROFILE_PICTURE_ORIGIN);
 /** Forms may post only here and to Keycloak (read once per process, like the picture origin). */
 const keycloakOrigin = parseKeycloakOrigin(process.env.OIDC_ISSUER);
-const publicPages = new Set(["/login", "/account-deletion"]);
+const publicPages = new Set(["/login", "/account-deletion", TEAM_INVITATION_DECLINE_PATH]);
 const PREFERENCES_PATH = "/communication-preferences";
 /**
- * The retired native handoff endpoints (ADR-0048). No route answers them any
+ * The retired native handoff endpoints (Keycloak's Web handoff took their place). No route answers them any
  * more; skipping the login redirect lets the router say 404, so an old SkyApp
  * build or a leftover handoff link never shows a login form inside its
  * WebView. It needs no database table; keep it while SkyApp builds that
@@ -30,7 +32,7 @@ const retiredNativeHandoffPaths = new Set(["/handoff", "/v1/native-handoff"]);
 
 /**
  * Account Center has no internal routes left (the native handoff redeem
- * endpoint was the last, retired with ADR-0048), so everything under
+ * endpoint was the last, retired with the native handoff), so everything under
  * `/internal` answers a bare 404 before the session check, whichever way the
  * request arrived. There is no in-cluster caller to tell apart from a request
  * that came through the public edge, so no forwarding header is consulted:
@@ -174,6 +176,8 @@ function routeRequest(request: NextRequest, requestId: string) {
     !request.cookies.has(sessionCookie);
   // Only an allow-listed query (`return-query.ts`) survives the login round trip.
   const returnTo = pathname + allowedReturnQuery(pathname, searchParams);
+  // A cookie does not prove a session: the page checks it, and needs the way back when it is over.
+  requestHeaders.set(RETURN_TO_HEADER, returnTo);
   const response = needsLogin
     ? NextResponse.redirect(
         new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, request.url),
