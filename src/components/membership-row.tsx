@@ -15,18 +15,29 @@ export function MembershipRow({ read, membership: loaded }: { read: string; memb
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   if (!membership) return null;
-  const { year, payment, past } = membership;
+  const { status, year, payment, past } = membership;
   const title = `${year.label} yılı`;
+  const details = [
+    ...(status === "not_member" ? [{ label: "Yıllık ücret", value: membershipAmount(year.feeKurus) }] : []),
+    ...(payment
+      ? [
+          { label: "Ödeme günü", value: membershipDay(payment.receivedOn) },
+          { label: "Tutar", value: membershipAmount(payment.amountKurus) },
+        ]
+      : []),
+    ...(past.length > 0 ? [{ label: "Geçmiş yıllar", value: past.join(", ") }] : []),
+  ];
   return (
     <>
       <SettingsRow
         buttonRef={trigger}
         detail={membershipStatusText(membership)}
         icon={<CalendarCheck aria-hidden="true" />}
-        onPress={() => setOpened(true)}
+        // A member whose payment is not linked yet may have nothing to open
+        onPress={details.length > 0 ? () => setOpened(true) : undefined}
         title={title}
       />
-      {opened ? (
+      {opened && details.length > 0 ? (
         <TaskDialog
           description={membershipStatusText(membership)}
           finalFocus={trigger}
@@ -34,18 +45,8 @@ export function MembershipRow({ read, membership: loaded }: { read: string; memb
           title={title}
         >
           <TaskBody>
-            <TaskDetails
-              items={[
-                ...(payment
-                  ? [
-                      { label: "Ödeme günü", value: membershipDay(payment.receivedOn) },
-                      { label: "Tutar", value: membershipAmount(payment.amountKurus) },
-                    ]
-                  : [{ label: "Yıllık ücret", value: membershipAmount(year.feeKurus) }]),
-                ...(past.length > 0 ? [{ label: "Geçmiş yıllar", value: past.join(", ") }] : []),
-              ]}
-            />
-            {!payment && year.paymentNote ? <MembershipPaymentNote note={year.paymentNote} titled /> : null}
+            <TaskDetails items={details} />
+            {status === "not_member" && year.paymentNote ? <MembershipPaymentNote note={year.paymentNote} titled /> : null}
           </TaskBody>
         </TaskDialog>
       ) : null}

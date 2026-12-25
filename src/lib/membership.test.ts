@@ -37,6 +37,13 @@ describe("core's own-membership answer", () => {
     expect(registered.reminder).toBe(false);
   });
 
+  it.each([["no payment", undefined], ["a null payment", null]])("reads a member with %s: core has not linked the record yet", (_name, payment) => {
+    const membership = membershipFrom({ ...paid, payment })!;
+    expect(membership).toMatchObject({ status: "member", payment: null, reminder: false });
+    expect(membershipStatusText(membership)).toBe("Üyesin, son gün 31.08.2027");
+    expect(membershipFrom(JSON.parse(JSON.stringify(membership)))).toEqual(membership);
+  });
+
   it("takes a year without a payment note, and members it does not know", () => {
     const bare: Partial<typeof year> = { ...year };
     delete bare.paymentNote;
@@ -48,7 +55,9 @@ describe("core's own-membership answer", () => {
     ["no year is set", { status: "no_year", reminder: false, past: ["2025–2026"] }],
     ["a status it does not know", { ...unpaid, status: "expired" }],
     ["no year in the answer", { ...unpaid, year: undefined }],
-    ["a member without a payment", { ...paid, payment: undefined }],
+    ["a payment that is not one", { ...paid, payment: "2000" }],
+    ["a payment without its day", { ...paid, payment: { amountKurus: 2000, method: "cash" } }],
+    ["a payment without its amount", { ...paid, payment: { method: "cash", receivedOn: "2026-12-24" } }],
     ["a member who is reminded", { ...paid, reminder: true }],
     ["a payment on someone who is no member", { ...paid, status: "not_member" }],
     ["no reminder member", { ...unpaid, reminder: undefined }],

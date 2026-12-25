@@ -15,6 +15,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => currentPath.pathname }));
 
 const year = { label: "2026–2027", endsOn: "2027-08-31", feeKurus: 2000, paymentNote: "Çarşamba standında elden.\nHavale: SKY LAB" };
 const member: Membership = { status: "member", year, payment: { amountKurus: 2000, receivedOn: "2026-12-24" }, reminder: false, past: ["2025–2026", "2024–2025"] };
+/** Has just verified the address they paid with; core links the record within minutes. */
+const unlinked: Membership = { ...member, payment: null };
 const registered: Membership = { status: "not_member", year, payment: null, reminder: false, past: [] };
 
 afterEach(cleanup);
@@ -48,6 +50,22 @@ describe("the club profile's membership row", () => {
     expect(dialog).toHaveTextContent("Yıllık ücret20 TL");
     expect(within(dialog).getByRole("region", { name: "Nasıl ödenir" })).toHaveTextContent("Çarşamba standında elden.");
     expect(dialog).not.toHaveTextContent("Geçmiş yıllar");
+  });
+
+  it("says a member whose payment is not linked yet is one, with no amount, day or how to pay", async () => {
+    await show(unlinked);
+    const row = screen.getByRole("button", { name: "2026–2027 yılı" });
+    expect(row).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
+    fireEvent.click(row);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Geçmiş yıllar2025–2026, 2024–2025");
+    for (const text of ["Ödeme günü", "Tutar", "Yıllık ücret", "Nasıl ödenir"]) expect(dialog).not.toHaveTextContent(text);
+  });
+
+  it("does not open when there is nothing behind it", async () => {
+    await show({ ...unlinked, past: [] });
+    expect(screen.getByText("Üyesin, son gün 31.08.2027")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("is not there while there is nothing certain to say", async () => {
@@ -293,6 +311,21 @@ describe("a row that is already on screen", () => {
     await settle();
     expect(strip()).toBeEmptyDOMElement();
     expect(screen.getByRole("button")).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the payment once core has linked it and the tab comes back, and asks no more", async () => {
+    fetchMock.mockImplementationOnce(async () => answer(unlinked)).mockImplementation(async () => answer(member));
+    render(<MembershipProvider><MembershipStrip /><ul><MembershipRow membership={{ ...unlinked, past: [] }} read="1" /></ul></MembershipProvider>);
+    await settle();
+    expect(strip()).toBeEmptyDOMElement();
+    // Nothing asks by itself, nor within the limit
+    await comeBack(MEMBERSHIP_ASK_GAP_MS - 1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await comeBack(1);
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Ödeme günü24.12.2026");
+    await comeBack();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

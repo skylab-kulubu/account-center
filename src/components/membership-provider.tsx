@@ -42,13 +42,15 @@ async function readMembershipAnswer(signal: AbortSignal): Promise<MembershipPayl
  * never contradict each other. Asked after the page is shown, so no page waits for core. Asked
  * again on the next page once the strip has been shown, when the tab or SkyApp comes back to the
  * front while the person counts as unpaid or core has not answered, when Back brings an old
- * "Üye değilsin" row, and when a page read again already shows the payment. Someone who paid is not asked about again.
+ * "Üye değilsin" row, and when a page read again already shows the payment. A member whose payment
+ * core has not linked yet is asked about when the tab comes back; one whose payment is known is
+ * not asked about again.
  */
 export function MembershipProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [latest, setLatest] = useState<Latest | null>(null);
   const reads = useRef(new Set<string>());
-  const state = useRef({ asked: 0, askedAt: 0, queued: false, known: false, unpaid: false, reminded: false });
+  const state = useRef({ asked: 0, askedAt: 0, queued: false, known: false, unpaid: false, unlinked: false, reminded: false });
   const request = useRef<AbortController | null>(null);
 
   /** Asks once for everything that wanted to ask in the same moment; a newer question replaces the older. */
@@ -67,6 +69,7 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
         if (answer.known) {
           state.current.known = true;
           state.current.unpaid = answer.membership?.status === "not_member";
+          state.current.unlinked = answer.membership?.status === "member" && answer.membership.payment === null;
         }
         if (answer.membership?.reminder) state.current.reminded = true;
         setLatest({ ...answer, order });
@@ -82,8 +85,8 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onVisible = () => {
-      const { asked, askedAt, known, unpaid } = state.current;
-      if (document.visibilityState !== "visible" || asked === 0 || (known && !unpaid)) return;
+      const { asked, askedAt, known, unpaid, unlinked } = state.current;
+      if (document.visibilityState !== "visible" || asked === 0 || (known && !unpaid && !unlinked)) return;
       if (Date.now() - askedAt >= MEMBERSHIP_ASK_GAP_MS) ask();
     };
     document.addEventListener("visibilitychange", onVisible);

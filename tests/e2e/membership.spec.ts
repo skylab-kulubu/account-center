@@ -123,6 +123,35 @@ test("a registered person in no team has the row and no strip", async ({ context
   }
 });
 
+test("a member whose payment is not linked yet is a member, and sees the payment after a reload", async ({ context, page, playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one browser-backed check is sufficient");
+  const fixture = await installSession(context, `membership-unlinked-${testInfo.retry}`);
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  const row = page.getByRole("button", { name: "2026–2027 yılı", exact: true });
+  const dialog = page.getByRole("dialog", { name: "2026–2027 yılı" });
+  try {
+    await coreAnswers(inspector, fixture.subject, { status: "member", year, reminder: false, past: ["2025–2026"] });
+    const answered = page.waitForResponse((response) => response.url().endsWith("/api/account/membership"));
+    await page.goto("/club-profile");
+    expect(await (await answered).json()).toMatchObject({ membership: { status: "member", payment: null }, known: true });
+    await expect(row).toHaveAccessibleDescription("Üyesin, son gün 31.08.2027");
+    await expect(strip(page)).toHaveCount(0);
+    await row.click();
+    await expect(dialog).toContainText("2025–2026");
+    await expect(dialog).not.toContainText("Ödeme günü");
+    await expect(dialog).not.toContainText("Tutar");
+    await expect(dialog).not.toContainText("Nasıl ödenir");
+
+    await coreAnswers(inspector, fixture.subject, paid);
+    await page.reload();
+    await row.click();
+    await expect(dialog).toContainText("24.12.2026");
+    await expect(strip(page)).toHaveCount(0);
+  } finally {
+    await inspector.dispose();
+  }
+});
+
 test("inside SkyApp the strip is there once, at the top of the view", async ({ context, page, playwright }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "SkyApp opens it on a phone");
   const fixture = await installSession(context, `membership-skyapp-${testInfo.retry}`);

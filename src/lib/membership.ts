@@ -19,7 +19,10 @@ export type MembershipYear = {
 export type Membership = {
   status: "member" | "not_member";
   year: MembershipYear;
-  /** The person's own payment; only a member has one. */
+  /**
+   * The person's own payment; only a member has one. A member who has just verified the address
+   * they paid with has none for the few minutes until core links the record to the account.
+   */
   payment: { amountKurus: number; receivedOn: string } | null;
   /** Core asks for the reminder: the person is in a team and is not a member this year. */
   reminder: boolean;
@@ -75,18 +78,23 @@ function pastFrom(value: unknown): string[] | null {
   return value;
 }
 
+/** The payment, null while core has none to tell, undefined for anything else. */
+function paymentFrom(value: unknown): Membership["payment"] | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value) || !isAmount(value.amountKurus) || !isDay(value.receivedOn)) return undefined;
+  return { amountKurus: value.amountKurus, receivedOn: value.receivedOn };
+}
+
 /** Core's answer, or the same as the BFF passed it on; null for `no_year` and for anything that is not the documented answer. */
 export function membershipFrom(value: unknown): Membership | null {
   if (!isRecord(value) || (value.status !== "member" && value.status !== "not_member")) return null;
   const year = yearFrom(value.year);
   const past = pastFrom(value.past);
   if (!year || !past || typeof value.reminder !== "boolean") return null;
-  if (value.status === "member") {
-    const { payment } = value;
-    if (!isRecord(payment) || !isAmount(payment.amountKurus) || !isDay(payment.receivedOn) || value.reminder) return null;
-    return { status: "member", year, payment: { amountKurus: payment.amountKurus, receivedOn: payment.receivedOn }, reminder: false, past };
-  }
-  if (value.payment !== undefined && value.payment !== null) return null;
+  const payment = paymentFrom(value.payment);
+  if (payment === undefined) return null;
+  if (value.status === "member") return value.reminder ? null : { status: "member", year, payment, reminder: false, past };
+  if (payment) return null;
   return { status: "not_member", year, payment: null, reminder: value.reminder, past };
 }
 
