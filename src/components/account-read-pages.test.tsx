@@ -71,7 +71,7 @@ const permissionsFixture: PermissionsPageData = {
     membership: "member",
     teams: [
       { path: "/UYELER/ARGE/WEBLAB", name: "WebLab", role: "leader", roleLabel: "Lider", publicListing: true, doorScan: true },
-      { path: "/UYELER/GECEKODU", name: "GECEKODU", role: "member", roleLabel: "Üye", publicListing: false, doorScan: false },
+      { path: "/UYELER/GECEKODU", name: "GECEKODU", role: "member", roleLabel: "Ekip üyesi", publicListing: false, doorScan: false },
     ],
     privileges: [{ kind: "board", label: "Yönetim Kurulu", description: "Kulüp kaynaklarını ekip sınırı olmadan yönetebilirsin." }],
     applications: [
@@ -333,7 +333,7 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByText("Ekip kapı taraması açık")).toBeInTheDocument();
     expect(screen.getByText("Herkese açık listede")).toBeInTheDocument();
     expect(screen.getByText("GECEKODU")).toBeInTheDocument();
-    expect(screen.getByText("Üye")).toBeInTheDocument();
+    expect(screen.getByText("Ekip üyesi")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Yetki seviyesi" })).toBeInTheDocument();
     expect(screen.getByText("Yönetim Kurulu")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Uygulama yetkileri" })).toBeInTheDocument();
@@ -385,16 +385,35 @@ describe("Account REST-backed pages", () => {
     expect(screen.getByText("Kullanıcı")).toBeInTheDocument();
   });
 
+  it("calls a team member a team member, in the team's row and at the level", async () => {
+    vi.mocked(loadPermissions).mockResolvedValue({
+      ok: true,
+      teamsProblem: null,
+      value: {
+        membership: "member",
+        teams: [{ path: "/UYELER/GECEKODU", name: "GECEKODU", role: "member", roleLabel: "Ekip üyesi", publicListing: false, doorScan: false }],
+        privileges: [],
+        applications: [],
+        technical: { groupPaths: ["/UYELER/GECEKODU"], roles: [] },
+      },
+    });
+    render(await PermissionsPage());
+
+    expect(within(screen.getByRole("region", { name: "Ekiplerim" })).getByText("Ekip üyesi")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Yetki seviyesi" })).getByText("Ekip üyesi")).toBeInTheDocument();
+    expect(screen.queryByText("Üye")).not.toBeInTheDocument();
+  });
+
   it("renders the empty states for a person without teams or application roles", async () => {
     vi.mocked(loadPermissions).mockResolvedValue({
       ok: true,
       teamsProblem: null,
-      value: { membership: "member", teams: [], privileges: [], applications: [], technical: { groupPaths: ["/UYELER"], roles: [] } },
+      value: { membership: "guest", teams: [], privileges: [], applications: [], technical: { groupPaths: ["/UYELER"], roles: [] } },
     });
     render(await PermissionsPage());
 
     expect(screen.getByText("Ekibin yok")).toBeInTheDocument();
-    expect(screen.getByText("Üye")).toBeInTheDocument();
+    expect(screen.getByText("Kullanıcı")).toBeInTheDocument();
     expect(screen.getByText("Uygulama yetkin yok")).toBeInTheDocument();
     // Both empty sections keep the frame of the rows they stand in for.
     expect(screen.getByText("Ekibin yok").closest("[data-slot='list-panel']")).not.toBeNull();
