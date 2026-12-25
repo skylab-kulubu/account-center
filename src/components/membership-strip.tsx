@@ -29,9 +29,10 @@ export function MembershipStrip() {
         {year ? (
           // The region around it speaks; Notice's own role would make it speak twice
           <Notice className="shell-strip__notice" role={undefined} tone="warning">
-            {year.label} yılı üyesi değilsin. Yıllık ücret {fee}.
+            {/* A narrow screen breaks the line between the two sentences, not inside one */}
+            <p><span>{year.label} üyeliğin yok.</span> <span>Yıllık ücret {fee}.</span></p>
             {year.paymentNote ? (
-              <Button onClick={() => setOpenedOn(pathname)} ref={trigger} size="sm" type="button" variant="link">
+              <Button onClick={() => setOpenedOn(pathname)} ref={trigger} size="sm" type="button" variant="outline">
                 Nasıl ödenir
               </Button>
             ) : null}

@@ -129,7 +129,7 @@ describe("the strip over every page", () => {
     expect(region).toHaveAttribute("aria-live", "polite");
     await settle();
     expect(strip()).toBe(region);
-    expect(region).toHaveTextContent("2026–2027 yılı üyesi değilsin. Yıllık ücret 20 TL.");
+    expect(region).toHaveTextContent("2026–2027 üyeliğin yok. Yıllık ücret 20 TL.");
     expect(screen.queryByRole("status")).toBeNull();
     expect(within(region as HTMLElement).getAllByRole("button").map((button) => button.textContent)).toEqual(["Nasıl ödenir"]);
     expect(screen.getByLabelText("Alan")).toHaveFocus();
@@ -153,7 +153,7 @@ describe("the strip over every page", () => {
     fetchMock.mockResolvedValue(answer({ ...reminded, year: { ...year, paymentNote: null } }));
     render(tree());
     await settle();
-    expect(strip()).toHaveTextContent("üyesi değilsin");
+    expect(strip()).toHaveTextContent("üyeliğin yok");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -161,7 +161,7 @@ describe("the strip over every page", () => {
     fetchMock.mockResolvedValueOnce(answer(reminded)).mockResolvedValueOnce(answer(member));
     const { rerender } = render(tree());
     await settle();
-    expect(strip()).toHaveTextContent("üyesi değilsin");
+    expect(strip()).toHaveTextContent("üyeliğin yok");
     currentPath.pathname = "/security";
     rerender(tree());
     await settle();
@@ -225,7 +225,7 @@ describe("the strip over every page", () => {
     await settle();
     expect(strip()).toBeEmptyDOMElement();
     await comeBack();
-    expect(strip()).toHaveTextContent("üyesi değilsin");
+    expect(strip()).toHaveTextContent("üyeliğin yok");
   });
 
   it("goes silent when a later answer fails, and comes back with the next one", async () => {
@@ -235,7 +235,7 @@ describe("the strip over every page", () => {
     await comeBack();
     expect(strip()).toBeEmptyDOMElement();
     await comeBack();
-    expect(strip()).toHaveTextContent("üyesi değilsin");
+    expect(strip()).toHaveTextContent("üyeliğin yok");
   });
 
   it.each([["a member", member], ["nobody core knows a year for", null]])("draws nothing for %s and does not ask again", async (_name, membership) => {
@@ -306,7 +306,7 @@ describe("a row that is already on screen", () => {
     const whole = (row: ReactNode) => <MembershipProvider><MembershipStrip /><ul>{row}</ul></MembershipProvider>;
     const { rerender } = render(whole(<MembershipRow key="1" membership={reminded} read="1" />));
     await settle();
-    expect(strip()).toHaveTextContent("üyesi değilsin");
+    expect(strip()).toHaveTextContent("üyeliğin yok");
     rerender(whole(<MembershipRow key="2" membership={member} read="2" />));
     await settle();
     expect(strip()).toBeEmptyDOMElement();

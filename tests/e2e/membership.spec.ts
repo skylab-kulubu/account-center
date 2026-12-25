@@ -33,7 +33,7 @@ async function coreAnswers(inspector: APIRequestContext, subject: string, answer
   expect(response.status()).toBe(200);
 }
 
-const strip = (page: Page) => page.locator("[aria-live]").filter({ hasText: "yılı üyesi değilsin" });
+const strip = (page: Page) => page.locator("[aria-live]").filter({ hasText: "üyeliğin yok" });
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -54,11 +54,13 @@ test("a team member who has not paid is told on every page until the payment is 
     await coreAnswers(inspector, fixture.subject, unpaid);
     await page.goto("/club-profile");
     await expect(strip(page)).toHaveCount(1);
-    await expect(strip(page)).toContainText("2026–2027 yılı üyesi değilsin. Yıllık ücret 20 TL.");
+    await expect(strip(page)).toContainText("2026–2027 üyeliğin yok. Yıllık ücret 20 TL.");
     // Under the top bar, not behind it
     const bar = (await page.getByRole("banner").boundingBox())!;
     const line = (await strip(page).boundingBox())!;
     expect(line.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+    // Two lines of text at most, with the button beside them
+    expect(line.height).toBeLessThanOrEqual(66);
     await expectFits(page);
     await expectAccessible(page);
 
