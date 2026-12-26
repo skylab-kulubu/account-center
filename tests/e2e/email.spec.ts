@@ -1,8 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
 import { devices } from "@playwright/test";
 import type { BrowserContext, Page, Request as PlaywrightRequest, Route } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { escapeFrom, expect, settled, test } from "./browser-test";
+import { AxeBuilder, escapeFrom, expect, settled, test } from "./browser-test";
 
 /**
  * The e-mail page ("E-posta", under Kişisel bilgiler) in the browser: adding a Personal

@@ -1,3 +1,4 @@
+import Axe from "@axe-core/playwright";
 import { expect, test as base } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -25,6 +26,22 @@ async function everyPartInPlace(page: Page) {
 export async function escapeFrom(layer: Locator) {
   await expect.poll(() => layer.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   await layer.page().keyboard.press("Escape");
+}
+
+/**
+ * axe on a page that has its title. When the person moves inside the site, or
+ * the page refreshes itself, Next.js takes the old `<title>` away and puts the
+ * new one in a moment later. A page that never gets one still fails.
+ */
+export class AxeBuilder extends Axe {
+  constructor(private readonly target: { page: Page }) {
+    super(target);
+  }
+
+  override async analyze() {
+    await expect(this.target.page).toHaveTitle(/\S/);
+    return super.analyze();
+  }
 }
 
 /** `page`, whose `goto` and `reload` end when every part of the page is in its place. */

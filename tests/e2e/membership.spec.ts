@@ -1,7 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { escapeFrom, expect, test } from "./browser-test";
+import { AxeBuilder, escapeFrom, expect, test } from "./browser-test";
 
 /**
  * The yearly club membership end to end against the mock core: the strip over

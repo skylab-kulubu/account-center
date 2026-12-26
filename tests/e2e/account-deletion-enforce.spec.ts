@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import {
   contractShapedSudoToken,
@@ -7,7 +6,7 @@ import {
   seedSudoProof,
   sessionState,
 } from "./auth-session";
-import { expect, settled, test } from "./browser-test";
+import { AxeBuilder, expect, settled, test } from "./browser-test";
 
 /**
  * The enabled deletion flow, on the second browser-test server

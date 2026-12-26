@@ -1,8 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { expect, test } from "./browser-test";
+import { AxeBuilder, expect, test } from "./browser-test";
 
 /**
  * Team invitations end to end against the mock core: the overview's notice,

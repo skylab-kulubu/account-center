@@ -1,8 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
 import { devices } from "@playwright/test";
 import type { BrowserContext, BrowserContextOptions, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { expect, settled, test } from "./browser-test";
+import { AxeBuilder, expect, settled, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 
