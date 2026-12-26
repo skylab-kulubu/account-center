@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { expect, test } from "./browser-test";
+import { escapeFrom, expect, test } from "./browser-test";
 
 /**
  * Asking to join a Team end to end against the mock core: the list, the
@@ -159,7 +159,7 @@ test("what the person wrote outlives the session, for them only", async ({ conte
     await form("YAPAYZEKA").getByRole("textbox").fill(text);
     await page.reload();
     await expect(form("YAPAYZEKA").getByRole("textbox")).toHaveValue(text);
-    await page.keyboard.press("Escape");
+    await escapeFrom(page.getByRole("dialog"));
     await expect(page.getByRole("button", { name: "Ekibe katıl" })).toBeFocused();
     expect(await kept()).not.toContain("React");
 

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { devices } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { csrfTokenFor, seedAuthenticatedSession, seedSudoProof } from "./auth-session";
-import { expect, settled, test } from "./browser-test";
+import { escapeFrom, expect, settled, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
@@ -151,7 +151,7 @@ test("club profile fields and picture round-trip through the mock core", async (
       const dialog = page.getByRole("alertdialog", { name: "Fotoğraf kaldırılsın mı?" });
       await expect(dialog).toBeVisible();
       await expect(page.getByRole("main")).toHaveCount(0);
-      await page.keyboard.press("Escape");
+      await escapeFrom(dialog);
       await expect(dialog).toBeHidden();
       await expect(trigger).toBeFocused();
       expect((await mockCoreState(inspector, fixture.subject)).requests.filter(({ method }) => method === "DELETE")).toHaveLength(0);
@@ -430,7 +430,7 @@ test("SkyPass goes to Google Wallet in a new tab and comes off it again", async 
       await section.getByRole("button", { name: "Google Cüzdana ekle" }).click();
       const dialog = page.getByRole("dialog", { name: "Kimliğini doğrula" });
       await expect(dialog).toBeVisible();
-      await page.keyboard.press("Escape");
+      await escapeFrom(dialog);
       await expect(dialog).toHaveCount(0);
       expect(popups).toHaveLength(0);
 

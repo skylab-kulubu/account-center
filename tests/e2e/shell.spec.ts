@@ -6,7 +6,7 @@ import {
   sessionState,
   setSubjectGateMarker,
 } from "./auth-session";
-import { expect, test } from "./browser-test";
+import { escapeFrom, expect, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 const sessionCookieName = "__Host-sky-account";
@@ -943,7 +943,7 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
     await page.keyboard.press("Enter");
     const menu = page.getByRole("menu", { name: "SKY LAB uygulamaları" });
     await expect(menu).toBeVisible();
-    await page.keyboard.press("Escape");
+    await escapeFrom(menu);
     await expect(menu).toBeHidden();
     await expect(launcher).toBeFocused();
 
@@ -957,7 +957,7 @@ test("the brand opens the other SKY LAB apps core lists, and Uygulamalar opens t
     await expect(menu.getByRole("menuitem", { name: /^Yönetim/ })).toHaveAttribute("href", "https://admin.yildizskylab.com");
     await expect(menu.getByRole("menuitem", { name: /^Mail/ })).toHaveAttribute("href", "https://mail.yildizskylab.com");
     await expect(menu.getByRole("menuitem", { name: /^Hesap merkezi/ })).not.toHaveAttribute("href", /./);
-    await page.keyboard.press("Escape");
+    await escapeFrom(menu);
 
     await page.goto("/apps");
     const card = page.getByRole("region", { name: "Uygulamaları aç" });

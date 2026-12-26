@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { devices } from "@playwright/test";
 import type { BrowserContext, Page, Request as PlaywrightRequest } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { expect, settled, test } from "./browser-test";
+import { escapeFrom, expect, settled, test } from "./browser-test";
 
 /**
  * The identity page in the browser: the Verified YTÜ lock, the name change
@@ -306,7 +306,7 @@ test("username change: confirmation dialog, 428 → sudo dialog → success, the
   expect(attempts).toHaveLength(0);
 
   // Escape cancels: nothing was sent and the field keeps the value.
-  await page.keyboard.press("Escape");
+  await escapeFrom(confirmation);
   await expect(confirmation).toBeHidden();
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("ada.byron");
@@ -439,7 +439,7 @@ test("YTÜ link: the consequences dialog, the start call, the Keycloak round tri
   expect(starts).toHaveLength(0);
 
   // Escape cancels: nothing was sent and the trigger regains focus.
-  await page.keyboard.press("Escape");
+  await escapeFrom(dialog);
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeFocused();
   expect(starts).toHaveLength(0);
@@ -584,12 +584,12 @@ test("the identity page with its forms and dialog passes axe and fits a 320px We
       await form.getByRole("button", { name: "Devam et" }).click();
       await expect(page.getByRole("dialog", { name: "Kullanıcı adın değişsin mi?" })).toBeVisible();
       await analyze("confirmation dialog");
-      await page.keyboard.press("Escape");
+      await escapeFrom(page.getByRole("dialog", { name: "Kullanıcı adın değişsin mi?" }));
       await form.getByRole("button", { name: "Vazgeç" }).click();
 
       const ytuDialog = await openYtuDialog(page);
       await analyze("YTÜ link dialog");
-      await page.keyboard.press("Escape");
+      await escapeFrom(ytuDialog);
       await expect(ytuDialog).toBeHidden();
 
       expect(errors).toEqual([]);

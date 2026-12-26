@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
-import { expect, test } from "./browser-test";
+import { escapeFrom, expect, test } from "./browser-test";
 
 /**
  * The yearly club membership end to end against the mock core: the strip over
@@ -69,7 +69,7 @@ test("a team member who has not paid is told on every page until the payment is 
     const dialog = page.getByRole("dialog", { name: "Nasıl ödenir" });
     await expect(dialog).toContainText("Çarşamba günleri standda elden.");
     await expectAccessible(page);
-    await page.keyboard.press("Escape");
+    await escapeFrom(dialog);
     await expect(howToPay).toBeFocused();
 
     const row = page.getByRole("button", { name: "2026–2027 yılı", exact: true });
