@@ -522,9 +522,17 @@ function UsernameForm({
   };
 
   const titleId = `${baseId}-title`;
+  const asking = stage === "confirm" && candidate !== null;
   return (
     <>
-      <TaskDialog onDismiss={onCancel} pending={pending} title={identityCopy.username.formTitle} titleId={titleId}>
+      <TaskDialog
+        // The question below is a dialog beside this one, so an Escape pressed outside both reaches
+        // both; it is the question's. Inside this one it would lose its own dimming of the page.
+        onDismiss={() => { if (!asking) onCancel(); }}
+        pending={pending}
+        title={identityCopy.username.formTitle}
+        titleId={titleId}
+      >
         <form className={taskFormClass} aria-labelledby={titleId} noValidate onSubmit={submit}>
           <TaskBody>
             <FeedbackAlert feedback={feedback} waitSeconds={waitSeconds} />
@@ -559,7 +567,7 @@ function UsernameForm({
           </DialogFooter>
         </form>
       </TaskDialog>
-      {stage === "confirm" && candidate ? (
+      {asking ? (
         <TaskDialog
           description={identityCopy.username.confirm.lead(candidate)}
           finalFocus={input}
