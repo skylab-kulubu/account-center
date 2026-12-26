@@ -1,6 +1,6 @@
 /**
- * Preloaded (`node --import`) into the browser tests' dev server only, never
- * into a build or the optimized server. The tests keep the production realm
+ * Preloaded (`node --import`) into the browser tests' servers only, never into
+ * a build or the server production starts. The tests keep the production realm
  * issuer, which the account access gate pins in enforce mode, so the BFF's
  * sky-account calls and its read of the person's groups would leave for the
  * real realm. For subjects that start with `e2e-realm-` they go to the
