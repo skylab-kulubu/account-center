@@ -9,6 +9,9 @@ vi.mock("@/server/club-profile/page-data", () => ({
   loadClubProfilePage: vi.fn(),
 }));
 
+// Reads core itself, streamed in; membership.test.tsx covers it
+vi.mock("@/components/membership", () => ({ ClubProfileMembership: () => <li>Bu yılın üyeliği</li> }));
+
 vi.mock("@/components/skypass-wallet-card", () => ({
   SkyPassWalletCard: ({ initialIssued, csrfToken }: { initialIssued: boolean; csrfToken: string }) => (
     <div data-testid="skypass-wallet-card" data-csrf={csrfToken} data-issued={String(initialIssued)} />
@@ -85,6 +88,8 @@ describe("Kulüp profili page", () => {
     expect(screen.getByText("Okul e-postası")).toBeInTheDocument();
     expect(screen.getByText(/\+905551112233/)).toBeInTheDocument();
     expect(screen.getByText("Okul adresi YTÜ hesabından gelir; telefonu yönetim ekibi günceller.")).toBeInTheDocument();
+    // This year's membership arrives late: last, so it moves no other row
+    expect(within(screen.getByRole("region", { name: "Üyelik" })).getAllByRole("listitem").at(-1)).toHaveTextContent("Bu yılın üyeliği");
     const editor = screen.getByTestId("club-profile-editor");
     expect(editor).toHaveAttribute("data-csrf", "session-bound-csrf");
     expect(editor).toHaveTextContent("Elektrik-Elektronik Fakültesi");

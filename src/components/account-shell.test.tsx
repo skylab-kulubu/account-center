@@ -128,6 +128,19 @@ describe("AccountShell", () => {
     expect(shell.getByText("İçerik")).toBeInTheDocument();
   });
 
+  it("puts the strip between the top bar and the page, and keeps it in SkyApp's WebView, clear of the sandbox tab", () => {
+    const { container, rerender } = render(<AccountShell logoutCsrfToken="csrf-value" strip={<p>Üyesi değilsin</p>}><p>İçerik</p></AccountShell>);
+    const strip = container.querySelector(".shell-strip")!;
+    expect(strip).toHaveTextContent("Üyesi değilsin");
+    expect(strip.previousElementSibling).toBe(screen.getByRole("banner"));
+    expect(screen.getByRole("main")).not.toContainElement(screen.getByText("Üyesi değilsin"));
+    expect(strip).not.toHaveAttribute("data-under-tab");
+
+    rerender(<AccountShell embedded logoutCsrfToken="csrf-value" sandbox strip={<p>Üyesi değilsin</p>}><p>İçerik</p></AccountShell>);
+    expect(screen.getAllByText("Üyesi değilsin")).toHaveLength(1);
+    expect(strip).toHaveAttribute("data-under-tab", "true");
+  });
+
   it("marks the sandbox at the top and beside the account; production draws nothing", () => {
     const { unmount } = render(<AccountShell logoutCsrfToken="csrf-value"><p>İçerik</p></AccountShell>);
     expect(screen.queryByText("Sandbox")).toBeNull();

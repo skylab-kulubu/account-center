@@ -139,6 +139,7 @@ export function AccountShell({
   person = null,
   account = null,
   brand = null,
+  strip = null,
   embedded = false,
   inboxEnabled = false,
   sandbox = false,
@@ -151,6 +152,8 @@ export function AccountShell({
   account?: ReactNode;
   /** The mark and the product name at the top left (`ShellBrand`, streamed in by the layout with the apps core lists); the plain brand without it. */
   brand?: ReactNode;
+  /** A line over every page, under the top bar (`MembershipStrip`); it draws nothing until it has something to say. */
+  strip?: ReactNode;
   /** Opened inside SkyApp's WebView, whose own top bar handles back, close and the account. */
   embedded?: boolean;
   /** SkyNotify is configured (`SKYNOTIFY_API_URL`): Bildirimler is shown and its badge read. */
@@ -215,6 +218,9 @@ export function AccountShell({
           </div>
         </header>
       )}
+
+      {/* Without the top bar the sandbox's "Sandbox" tab hangs over this line */}
+      <div className="shell-strip" data-under-tab={(embedded && sandbox) || undefined}>{strip}</div>
 
       <div className="shell-body">
         <nav className="shell-nav" aria-label="Hesap ayarları">

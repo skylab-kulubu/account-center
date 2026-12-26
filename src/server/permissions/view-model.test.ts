@@ -26,7 +26,7 @@ describe("Permissions view model", () => {
         path: "/UYELER/ARGE/WEBLAB",
         name: "WebLab",
         role: "member",
-        roleLabel: "Üye",
+        roleLabel: "Ekip üyesi",
         publicListing: false,
         doorScan: false,
       }]);
@@ -102,7 +102,7 @@ describe("Permissions view model", () => {
         groups: [group("/UYELER"), group("/ARGE/WEBLAB", { display_name_tr: ["WebLab"] }), group("/EXTERNAL/PARTNER")],
         authorization: {},
       });
-      expect(model.membership).toBe("member");
+      expect(model.membership).toBe("guest");
       expect(model.teams).toEqual([]);
       expect(model.technical.groupPaths).toEqual(["/ARGE/WEBLAB", "/EXTERNAL/PARTNER", "/UYELER"]);
     });

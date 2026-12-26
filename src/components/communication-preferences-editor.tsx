@@ -482,7 +482,7 @@ export function CommunicationPreferencesEditor({
                 disabled={busy}
                 focusRef={key === "club" ? focusedRow : undefined}
                 focused={key === "club"}
-                hint="Tüm üyelere gidenler"
+                hint="Kayıtlı herkese gidenler"
                 kinds={view.club}
                 label="Kulüp geneli"
                 names={names}
@@ -550,7 +550,7 @@ export function CommunicationPreferencesEditor({
 
       <SettingsGroup
         bare
-        footer={view.followable.length ? "Yalnız herkese ve tüm üyelere açık duyurular gelir." : undefined}
+        footer={view.followable.length ? "Yalnız herkese ya da bütün kayıtlı kişilere açık duyurular gelir." : undefined}
         title="Ekip takip et"
       >
         {view.followable.length ? (
