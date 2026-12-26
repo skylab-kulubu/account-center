@@ -238,6 +238,32 @@ test("an unverified account edits its name in place; the core mirror's soft fail
   expect(errors).toEqual([]);
 });
 
+test("username change: Escape after a press on the dimmed page closes the question alone, and the form keeps its value", async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
+  await installAuthenticatedSession(context, `identity-username-escape-${testInfo.retry}`);
+  await mockIdentity(page, { ...verified });
+  await gotoIdentity(page);
+  await page.getByRole("button", { name: "Kullanıcı adı", exact: true }).click();
+  const form = page.getByRole("form", { name: "Kullanıcı adını değiştir" });
+  const input = form.getByLabel("Yeni kullanıcı adı");
+  await input.fill("ada.byron");
+  await form.getByRole("button", { name: "Devam et" }).click();
+  const question = page.getByRole("dialog", { name: "Kullanıcı adın değişsin mi?" });
+  await expect(question).toBeVisible();
+  await expect.poll(() => question.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+
+  // The press takes the focus out of the question, so the key reaches both dialogs.
+  await page.mouse.click(5, 5);
+  await page.keyboard.press("Escape");
+  await expect(question).toBeHidden();
+  await expect(input).toHaveValue("ada.byron");
+  await expect(input).toBeFocused();
+
+  // With the question gone, Escape closes the form as before.
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+});
+
 test("username change: confirmation dialog, 428 → sudo dialog → success, then taken and cooldown answers", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
   await installAuthenticatedSession(context, `identity-username-${testInfo.retry}`);
