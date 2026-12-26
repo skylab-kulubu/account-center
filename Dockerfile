@@ -27,8 +27,11 @@ ENV OTEL_SERVICE_NAME=account-center
 WORKDIR /app
 # The server needs node alone: npm, corepack and yarn (and the packages npm
 # bundles) leave the runtime image.
+# The base image still has BusyBox 1.38.0-r9; the apk upgrade takes its security
+# fix (CVE-2026-124747, 1.38.0-r12 and later). Drop it once the base image has it.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+ && apk upgrade --no-cache busybox busybox-binsh ssl_client \
  && addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
