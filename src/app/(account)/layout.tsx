@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { AccountShell } from "@/components/account-shell";
+import { MembershipProvider } from "@/components/membership-provider";
+import { MembershipStrip } from "@/components/membership-strip";
 import { ShellAccount } from "@/components/shell-account";
 import { ShellBrand } from "@/components/shell-brand";
 import { ShellLauncher } from "@/components/shell-launcher";
@@ -25,13 +27,14 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
   const embedded = (await cookies()).get(EMBEDDED_APP_COOKIE)?.value === "skyapp";
   const config = getAuthConfig();
 
-  return (
+  const shell = (
     <AccountShell
       logoutCsrfToken={services.sessions.csrfToken(session.session.id)}
       person={personKey(session.session.subject)}
       embedded={embedded}
       inboxEnabled={services.skynotifyInbox !== null}
       sandbox={isSandbox({ appUrl: config.appUrl, issuer: config.issuer })}
+      strip={services.coreMembership ? <MembershipStrip /> : null}
       // The app launcher is read beside the page (core GET /v1/users/me/shell): the plain brand
       // at once, the other apps when core lists them
       brand={embedded ? null : (
@@ -50,4 +53,5 @@ export default async function AccountLayout({ children }: Readonly<{ children: R
       <SudoProvider>{children}</SudoProvider>
     </AccountShell>
   );
+  return services.coreMembership ? <MembershipProvider>{shell}</MembershipProvider> : shell;
 }

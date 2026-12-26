@@ -67,6 +67,8 @@ describe("CommunicationPreferencesEditor", () => {
     }
     // The club-wide row names itself; no group heading repeats it
     expect(within(table).getAllByRole("rowheader", { name: /^Kulüp geneli/ })).toHaveLength(1);
+    // Everybody with an account, whether or not they paid the yearly membership
+    expect(within(table).getByText("Kayıtlı herkese gidenler")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Kulüp geneli · Haberler" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "WEBLAB · Haberler" })).toBeChecked();

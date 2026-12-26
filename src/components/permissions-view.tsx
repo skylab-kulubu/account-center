@@ -65,7 +65,7 @@ export function TeamsSection({
 
 const fallbackPrivilege: Readonly<Record<PermissionsViewModel["membership"], { title: string; description: string }>> = {
   member: {
-    title: "Üye",
+    title: "Ekip üyesi",
     description: "Ekiplerinin dışındaki kulüp kaynaklarını yönetemezsin.",
   },
   guest: {

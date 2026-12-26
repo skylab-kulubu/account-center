@@ -52,6 +52,12 @@ import { join } from "node:path";
  * order: admin, forms, notify, mail, account) or `status` (core failing:
  * every call answers it); the calls stay out of the profile `requests`.
  *
+ * The yearly club membership (`GET /v1/users/me/membership`, core
+ * `docs/club-membership.md`) starts off, as core does without
+ * `CLUB_MEMBERSHIP`: 404. `PUT /__e2e/membership/{sub}` sets `answer` (the
+ * body core gives, or null for off) and `delayMs` (a slow core); the calls
+ * stay out of the profile `requests`.
+ *
  * Team invitations (`/v1/users/me/invitations…`, core
  * `docs/team-invitations.md`) start off, as core does without
  * `TEAM_INVITATIONS`: every call answers 404. `PUT /__e2e/invitations/{sub}`
@@ -394,6 +400,7 @@ export function startMockCore({
     return state;
   };
   /** subject → the launcher's apps (catalog ids) or the status core fails with, and how many calls it got. */
+  const memberships = new Map();
   const shells = new Map();
   const shellFor = (sub) => {
     let state = shells.get(sub);
@@ -923,6 +930,17 @@ export function startMockCore({
         response.setHeader("cache-control", "no-store");
         return json(response, 200, { undeliverable: deliveries.get(claims.sub) ?? [] });
       }
+      const membershipInspection = /^\/__e2e\/membership\/([^/]+)$/.exec(url.pathname);
+      if (membershipInspection && request.method === "PUT") {
+        let body;
+        try {
+          body = JSON.parse((await readBody(request)).toString("utf8"));
+        } catch {
+          return problem(response, 400, "Bad Request");
+        }
+        memberships.set(decodeURIComponent(membershipInspection[1]), { answer: body?.answer ?? null, delayMs: body?.delayMs ?? 0 });
+        return json(response, 200, body);
+      }
       const consentInspection = /^\/__e2e\/consents\/([^/]+)$/.exec(url.pathname);
       if (consentInspection && request.method === "PUT") {
         let overrides;
@@ -979,6 +997,11 @@ export function startMockCore({
 
       const claims = decodeBearer(request.headers.authorization);
       if (!claims) return problem(response, 401, "Unauthorized");
+      if (url.pathname === "/v1/users/me/membership" && request.method === "GET") {
+        const { answer = null, delayMs = 0 } = memberships.get(claims.sub) ?? {};
+        if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return answer ? json(response, 200, answer) : problem(response, 404, "Not Found");
+      }
       if (url.pathname === "/v1/users/me/shell" && request.method === "GET") {
         const state = shellFor(claims.sub);
         state.calls += 1;
