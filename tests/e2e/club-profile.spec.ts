@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { devices, expect, test } from "@playwright/test";
+import { devices } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { csrfTokenFor, seedAuthenticatedSession, seedSudoProof } from "./auth-session";
+import { expect, settled, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
@@ -276,7 +277,7 @@ test("the editable club profile passes axe and fits a 320px WebView", async ({ b
     });
     try {
       await installSession(context, `club-profile-axe-${viewport.width}-${testInfo.retry}`);
-      const page = await context.newPage();
+      const page = settled(await context.newPage());
       const errors = collectPageErrors(page);
       await gotoClubProfile(page);
       await expect(page.getByRole("button", { name: "Fakülte", exact: true })).toBeVisible();
@@ -522,7 +523,7 @@ test("an iPhone gets a note instead of the Google Wallet button", async ({ brows
     const fixture = await installSession(context, `club-profile-wallet-ios-${testInfo.retry}`);
     const walletUrl = `${mockCoreUrl}/__e2e/wallet/${encodeURIComponent(fixture.subject)}`;
     expect((await inspector.put(walletUrl, { data: { available: true, issued: true } })).status()).toBe(200);
-    const page = await context.newPage();
+    const page = settled(await context.newPage());
     const errors = collectPageErrors(page);
     await gotoClubProfile(page);
     const section = page.getByRole("region", { name: "Google Cüzdan" });

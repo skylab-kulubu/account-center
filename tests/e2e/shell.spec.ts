@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import {
   seedAuthenticatedSession,
@@ -7,6 +6,7 @@ import {
   sessionState,
   setSubjectGateMarker,
 } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 const sessionCookieName = "__Host-sky-account";

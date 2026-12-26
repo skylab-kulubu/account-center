@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 /**
  * Asking to join a Team end to end against the mock core: the list, the

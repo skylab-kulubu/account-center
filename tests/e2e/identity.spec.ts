@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { devices, expect, test } from "@playwright/test";
+import { devices } from "@playwright/test";
 import type { BrowserContext, Page, Request as PlaywrightRequest } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { expect, settled, test } from "./browser-test";
 
 /**
  * The identity page in the browser: the Verified YTÜ lock, the name change
@@ -551,7 +552,7 @@ test("the identity page with its forms and dialog passes axe and fits a 320px We
     });
     try {
       await installAuthenticatedSession(context, `identity-axe-${viewport.width}-${testInfo.retry}`);
-      const page = await context.newPage();
+      const page = settled(await context.newPage());
       const errors = failOnPageErrors(page);
       await mockIdentity(page, unverified);
       await gotoIdentity(page);

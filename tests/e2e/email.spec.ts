@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { devices, expect, test } from "@playwright/test";
+import { devices } from "@playwright/test";
 import type { BrowserContext, Page, Request as PlaywrightRequest, Route } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { expect, settled, test } from "./browser-test";
 
 /**
  * The e-mail page ("E-posta", under Kişisel bilgiler) in the browser: adding a Personal
@@ -704,7 +705,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 
     });
     try {
       await installAuthenticatedSession(context, `email-axe-${viewport.width}-${testInfo.retry}`);
-      const page = await context.newPage();
+      const page = settled(await context.newPage());
       const errors = failOnPageErrors(page);
       const state: EmailState = {
         email: personalEmail,

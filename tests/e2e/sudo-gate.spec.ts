@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { csrfTokenFor, seedAuthenticatedSession } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 /**
  * The Sudo mode gate as the server answers it, with no `page.route` in

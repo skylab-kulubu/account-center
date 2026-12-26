@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { devices, expect, test } from "@playwright/test";
+import { devices } from "@playwright/test";
 import type { BrowserContext, BrowserContextOptions, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { expect, settled, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 
@@ -120,7 +121,7 @@ test("every account section and page remains accessible and responsive in the br
           context,
           `ui-matrix-${profile.name}-${testInfo.retry}`,
         );
-        const page = await context.newPage();
+        const page = settled(await context.newPage());
         const errors = collectPageErrors(page);
 
         await page.route("**/api/account/sessions", async (route) => {
@@ -234,7 +235,7 @@ test("the core- and SkyNotify-backed pages remain accessible and responsive in t
       });
       try {
         await installSession(context, `ui-matrix-contract-${profile.name}-${testInfo.retry}`, true);
-        const page = await context.newPage();
+        const page = settled(await context.newPage());
         const errors = collectPageErrors(page);
         for (const route of contractRoutes) {
           await test.step(`${profile.name} ${route.href}`, () => checkRoute(page, route));

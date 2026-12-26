@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { csrfTokenFor, seedAuthenticatedSession } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 /**
  * SkyNotify no longer mails one of the person's addresses: the overview shows one line linking to `/email`, where the

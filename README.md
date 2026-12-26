@@ -362,7 +362,7 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 | --- | --- |
 | `scope` | Kipi seçer: `main`'e açılan PR'da **fast** (her iş yalnız okuduğu yollar değiştiyse koşar; yalnız `docs/`, `examples/` ve `*.md` değişen PR'da test koşmaz), `main` push'unda, elle koşuda ve `full-ci` etiketli PR'da **full**, `main`'de aynı ağacı yeşil test etmiş `production` push'unda **tested** |
 | `verify` | Lint, tip, birim ve entegrasyon testleri (PostgreSQL 18, Redis 7.4.2), derleme, derlenmiş sunucuda `test:retired-handoff` ve `test:edge-paths` |
-| `browser` | Derlenmiş uygulamaya karşı Playwright, dört paralel parça |
+| `browser` | Derlenmiş uygulamaya karşı Playwright, iki paralel iş |
 | `migration-compatibility` | Migration'lar PostgreSQL 17 ve 18'de iki kez |
 | `image` | Aday imajın derlenmesi ve smoke testi (migrate, prune, `/api/ready`, kenar yolları, `503` sayfası) |
 | `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main`, `main-<sha7>` ve `sha-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { csrfTokenFor, noticeDismissalsOf, seedAuthenticatedSession } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 /**
  * The nudge in the browser: a person whose Primary e-mail is the School e-mail is
