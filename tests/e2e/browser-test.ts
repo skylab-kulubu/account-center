@@ -3,14 +3,18 @@ import type { Locator, Page } from "@playwright/test";
 
 /**
  * A part of a page that was still waiting for data when the page started
- * arrives in a hidden element at the end of the body. React marks its place
- * with the comment "$~" and moves it there up to 300 ms later, which can be
- * after the page has loaded. Until then the same text can be on the page twice,
- * and a text locator that finds both fails at once. Opening a page here also
- * waits until no place carries that mark.
+ * arrives in a hidden element at the end of the body. React keeps it in a queue
+ * (`$RB`) and moves it into its place up to 300 ms later, which can be after
+ * the page has loaded. Until then the same text can be on the page twice, and a
+ * text locator that finds both fails at once. Opening a page here also waits
+ * until that queue is empty.
  */
 async function everyPartInPlace(page: Page) {
-  await expect(page.locator("xpath=//comment()[.='$~']/..")).toHaveCount(0);
+  await expect.poll(
+    // A page that is already on its way to another one has no answer; the next one is asked.
+    () => page.evaluate(() => (window as { $RB?: unknown[] }).$RB?.length ?? 0).catch(() => "no answer"),
+    { message: "parts of the page still to be moved into their place", intervals: [50] },
+  ).toBe(0);
 }
 
 /**
