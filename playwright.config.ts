@@ -49,8 +49,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], baseURL: erasureAppUrl },
     },
     {
-      // Runs once every route has been compiled by the projects above, so the
-      // stateful club-profile flow is not interrupted by a dev-server reload.
+      // On `next dev` (a run without E2E_SERVER=build) this waits until the
+      // projects above have compiled every route, so a reload does not interrupt
+      // the stateful club-profile flow. CI runs the built application and passes
+      // --no-deps.
       name: "account-ui-matrix",
       dependencies: ["desktop", "mobile", "reduced-motion"],
       testMatch: /(?:account-ui|club-profile)\.spec\.ts/,
