@@ -82,6 +82,11 @@ export const accountRoutes = [
   { href: "/app-preferences", section: "/apps", documentTitle: "Uygulama ayarları", title: "Uygulama ayarları" },
 ] as const satisfies readonly AccountRoute[];
 
+/** What the browser tab says for a page: its name and the product's. */
+export function documentTitleOf(name: string): string {
+  return `${name} | SKY LAB Hesap Merkezi`;
+}
+
 export function accountRoute(path: AccountRoutePath): AccountRoute {
   const route = accountRoutes.find(({ href }) => href === path);
   if (!route) {
