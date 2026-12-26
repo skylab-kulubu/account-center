@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page, Route } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { escapeFrom, expect, test } from "./browser-test";
 
 /**
  * Sudo mode in the browser. The BFF routes under `/api/account/sudo/*` are
@@ -304,7 +304,7 @@ test("lockout and Microsoft fallback states render the Turkish copy and the allo
   await expect(form.locator("input[name='csrfToken']")).toHaveValue(csrfToken);
   await expect(form.locator("input[name='returnTo']")).toHaveValue("/security");
   await expect(dialog.getByRole("button", { name: "YTÜ hesabıyla doğrula" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await escapeFrom(dialog);
   expect(await fallback).toMatchObject({ verified: false });
 });
 
@@ -531,6 +531,6 @@ test("mobile dialog stays inside the viewport with its tabs in one row and a ful
   const submitBox = (await submit.boundingBox())!;
   const panelBox = (await dialog.getByRole("tabpanel").boundingBox())!;
   expect(Math.abs(submitBox.width - panelBox.width)).toBeLessThanOrEqual(2);
-  await page.keyboard.press("Escape");
+  await escapeFrom(dialog);
   expect(await outcome).toMatchObject({ verified: false });
 });

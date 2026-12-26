@@ -1,5 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import {
   contractShapedSudoToken,
@@ -8,6 +6,7 @@ import {
   seedSudoProof,
   sessionState,
 } from "./auth-session";
+import { AxeBuilder, expect, settled, test } from "./browser-test";
 
 /**
  * The enabled deletion flow, on the second browser-test server
@@ -21,7 +20,7 @@ import {
  * the way core's introspection does and records which proof headers arrived.
  */
 
-// One worker, in file order: on a cold dev server a route compiled for one
+// One worker, in file order: on `next dev` (a run without E2E_SERVER=build) a route compiled for one
 // test reloads the pages another test has open (see the account-ui-matrix
 // project), and these tests each hold a confirmation page open while the
 // others compile the deletion routes.
@@ -176,8 +175,8 @@ test("the receipt from prepare never starts a deletion before the typed confirma
   const errors = failOnPageErrors(page);
   await mockActiveSudo(page);
   // Load the public status page (and its endpoint) first, before the delete
-  // page opens, so a cold dev server never rebuilds under the flow.
-  const sameSite = await context.newPage();
+  // page opens, so `next dev` never rebuilds under the flow.
+  const sameSite = settled(await context.newPage());
   await sameSite.goto("/account-deletion");
   await expect(sameSite.getByRole("heading", { name: "Silme isteği bulunamadı" })).toBeVisible();
   await gotoDeletePage(page);
@@ -200,7 +199,7 @@ test("the receipt from prepare never starts a deletion before the typed confirma
 
   // Cross site: a link on another site opens the status endpoint. The
   // receipt cookie is SameSite=Strict, so it does not even travel.
-  const attacker = await context.newPage();
+  const attacker = settled(await context.newPage());
   await attacker.route("https://attacker.example/**", (route) => route.fulfill({
     contentType: "text/html",
     body: `<!doctype html><a id="go" href="${baseUrl}/api/account/deletion/status">devam</a>`,
