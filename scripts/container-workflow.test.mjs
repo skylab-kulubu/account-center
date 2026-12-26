@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 const workflow = readFileSync(
@@ -49,7 +52,7 @@ test("promotes the digest main published to production without rebuilding it", (
   assert.match(promote, /source="\$IMAGE@\$published"/);
   assert.doesNotMatch(promote, /main-\$\{TESTED_SHA/);
   assert.match(promote, /imagetools create --prefer-index=false/);
-  assert.match(promote, /test "\$\(digest "\$target"\)" = "\$source_digest"/);
+  assert.match(promote, /test "\$\(pushed_digest "\$target"\)" = "\$source_digest"/);
   assert.doesNotMatch(promote, /build-push-action/);
 });
 
@@ -79,4 +82,63 @@ test("tags every published and promoted image sha-<sha7>, the tag a release find
   // One code scanning category per branch; a category per commit would keep its alerts open for good.
   assert.match(scan, /etiketler: \$\{\{ github\.ref_name \}\}/);
   assert.doesNotMatch(job("gate"), /scan/);
+});
+
+/** Every copy of a shell function in the workflow (each step runs in its own shell). */
+function shellFunctions(name) {
+  return [...workflow.matchAll(new RegExp(`^ {10}${name}\\(\\) \\{\\n[\\s\\S]*?^ {10}\\}\\n`, "gm"))].map((m) => m[0]);
+}
+
+/** Runs `call` with a docker that gives `answers` in turn ("ok" or an error text); the last one repeats. */
+function runWithRegistry(name, call, answers) {
+  const directory = mkdtempSync(join(tmpdir(), "registry-"));
+  try {
+    const script = `set -euo pipefail
+sleep() { :; }
+docker() {
+  echo x >>"$RUNNER_TEMP/calls"
+  local n; n=$(grep -c x "$RUNNER_TEMP/calls")
+  (( n <= \${#ANSWERS[@]} )) || n=\${#ANSWERS[@]}
+  if [[ \${ANSWERS[n-1]} == ok ]]; then printf manifest; else echo "\${ANSWERS[n-1]}" >&2; return 1; fi
+}
+ANSWERS=("$@")
+${shellFunctions(name)[0]}
+${call}
+`;
+    const run = spawnSync("bash", ["-c", script, "bash", ...answers], {
+      encoding: "utf8",
+      env: { ...process.env, RUNNER_TEMP: directory },
+    });
+    return {
+      status: run.status,
+      output: run.stdout.trim(),
+      calls: readFileSync(join(directory, "calls"), "utf8").trim().split("\n").length,
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const NOT_FOUND = "ERROR: r:t: not found";
+const UNAVAILABLE = "ERROR: r:t: 503 Service Unavailable";
+
+test("takes a tag as missing only when the registry says not found", () => {
+  assert.equal(new Set(shellFunctions("tag_exists")).size, 1);
+  const call = "if tag_exists r:t; then echo yes; else echo no; fi";
+  assert.deepEqual(runWithRegistry("tag_exists", call, ["ok"]), { status: 0, output: "yes", calls: 1 });
+  assert.deepEqual(runWithRegistry("tag_exists", call, [NOT_FOUND]), { status: 0, output: "no", calls: 1 });
+  assert.deepEqual(runWithRegistry("tag_exists", call, [UNAVAILABLE, "ok"]), { status: 0, output: "yes", calls: 2 });
+  assert.deepEqual(runWithRegistry("tag_exists", call, [UNAVAILABLE]), { status: 1, output: "", calls: 3 });
+  assert.doesNotMatch(workflow, /imagetools inspect --raw "[^"]+" >\/dev\/null 2>&1/);
+});
+
+test("waits for a tag it just pushed to appear, and stops on any other error", () => {
+  assert.equal(new Set(shellFunctions("pushed_digest")).size, 1);
+  const call = "digest=$(pushed_digest r:t); echo \"$digest\"";
+  const read = runWithRegistry("pushed_digest", call, [NOT_FOUND, "ok"]);
+  assert.equal(read.status, 0);
+  assert.equal(read.calls, 2);
+  assert.match(read.output, /^[0-9a-f]{64}$/);
+  assert.deepEqual(runWithRegistry("pushed_digest", call, [NOT_FOUND]), { status: 1, output: "", calls: 5 });
+  assert.deepEqual(runWithRegistry("pushed_digest", call, [UNAVAILABLE]), { status: 1, output: "", calls: 1 });
 });
