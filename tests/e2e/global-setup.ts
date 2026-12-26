@@ -166,6 +166,8 @@ async function warmErasureServer(config: FullConfig) {
 }
 
 export default async function globalSetup(config: FullConfig) {
+  // The built application has every route compiled already.
+  if (process.env.E2E_SERVER === "build") return;
   const baseURL = config.projects[0]?.use.baseURL ?? "https://127.0.0.1:3100";
   const context = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
   try {

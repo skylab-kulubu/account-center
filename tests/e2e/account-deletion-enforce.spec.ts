@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import {
   contractShapedSudoToken,
@@ -8,6 +7,7 @@ import {
   seedSudoProof,
   sessionState,
 } from "./auth-session";
+import { expect, settled, test } from "./browser-test";
 
 /**
  * The enabled deletion flow, on the second browser-test server
@@ -177,7 +177,7 @@ test("the receipt from prepare never starts a deletion before the typed confirma
   await mockActiveSudo(page);
   // Load the public status page (and its endpoint) first, before the delete
   // page opens, so a cold dev server never rebuilds under the flow.
-  const sameSite = await context.newPage();
+  const sameSite = settled(await context.newPage());
   await sameSite.goto("/account-deletion");
   await expect(sameSite.getByRole("heading", { name: "Silme isteği bulunamadı" })).toBeVisible();
   await gotoDeletePage(page);
@@ -200,7 +200,7 @@ test("the receipt from prepare never starts a deletion before the typed confirma
 
   // Cross site: a link on another site opens the status endpoint. The
   // receipt cookie is SameSite=Strict, so it does not even travel.
-  const attacker = await context.newPage();
+  const attacker = settled(await context.newPage());
   await attacker.route("https://attacker.example/**", (route) => route.fulfill({
     contentType: "text/html",
     body: `<!doctype html><a id="go" href="${baseUrl}/api/account/deletion/status">devam</a>`,

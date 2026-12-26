@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 /**
  * Account deletion under the production default, `ACCOUNT_ERASURE_MODE=off`:
