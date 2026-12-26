@@ -112,6 +112,28 @@ describe("CommunicationPreferencesEditor", () => {
     expect(sentItems(fetch)).toEqual([{ category: `team:${ids.back}:duyuru`, enabled: false }]);
   });
 
+  // Someone closed their address from a mail's link, then opened an account with it: core shows the
+  // switch off whatever the person's choice and its origin are, and on once they turn it on.
+  it.each([null, true])("shows a switch a closed address keeps back as off, and on once the person turns it on (explicit %s)", async (explicit) => {
+    const closed = structuredClone(view);
+    closed.club = { ...closed.club, duyuru: { ...closed.club.duyuru, explicit, enabled: false, origin: explicit ? "explicit" : "default", effective: false } };
+    const opened = structuredClone(view);
+    opened.club = { ...opened.club, duyuru: { ...opened.club.duyuru, explicit: true, enabled: true, origin: "explicit", effective: true } };
+    fetch.mockResolvedValueOnce(respond({ preferences: opened }));
+    renderEditor(null, closed);
+
+    const club = screen.getByRole("switch", { name: "Kulüp geneli · Duyurular" });
+    expect(club).not.toBeChecked();
+    expect(club).not.toHaveAccessibleDescription();
+    expect(screen.getByRole("switch", { name: "Duyuru ve haber e-postaları" })).toBeChecked();
+
+    fireEvent.click(club);
+
+    await screen.findByText("Kulüp geneli · Duyurular açıldı.");
+    expect(sentItems(fetch)).toEqual([{ category: "club:duyuru", enabled: true }]);
+    expect(screen.getByRole("switch", { name: "Kulüp geneli · Duyurular" })).toBeChecked();
+  });
+
   it("keeps every choice under a closed master switch and says nothing goes", async () => {
     const off = structuredClone(view);
     off.master = { ...off.master, explicit: false, enabled: false, origin: "explicit", effective: false };
