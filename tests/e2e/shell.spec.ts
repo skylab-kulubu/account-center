@@ -987,3 +987,27 @@ test("without core's list the brand stays the plain link home and Uygulamalar ha
     await inspector.dispose();
   }
 });
+
+test("a page opened before its prefetch is ready is still announced by its title", async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
+  await installCoreSession(context, `page-title-${testInfo.retry}`);
+  // As on a slow connection: the menu's pages are not in the browser yet when the person clicks.
+  await page.route("**/*", (route) =>
+    route.request().headers()["next-router-prefetch"] ? route.abort() : route.fallback());
+  await page.goto("/");
+  await page.evaluate(() => { (window as { sameDocument?: boolean }).sameDocument = true; });
+
+  const menu = page.getByRole("navigation", { name: "Hesap ayarları" });
+  // Next.js reads the title once, while the page is still loading, into its live region.
+  const announced = () => page.evaluate(
+    () => document.querySelector("next-route-announcer")?.shadowRoot?.textContent,
+  );
+  for (const name of ["Kişisel bilgiler", "Veri ve gizlilik"]) {
+    await menu.getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    expect(await announced()).toBe(`${name} | SKY LAB Hesap Merkezi`);
+    await expect(page.locator("title")).toHaveCount(1);
+    await expect(page).toHaveTitle(`${name} | SKY LAB Hesap Merkezi`);
+  }
+  expect(await page.evaluate(() => (window as { sameDocument?: boolean }).sameDocument)).toBe(true);
+});

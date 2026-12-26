@@ -3,6 +3,7 @@ import { Space_Grotesk, Space_Mono } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { ThemeScript } from "@skylab-kulubu/skylcn-ui";
+import { documentTitleOf } from "@/config/account-routes";
 import { EMBEDDED_APP_COOKIE, SESSION_COOKIE } from "@/server/auth/http";
 import "./globals.css";
 import "./account.css";
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://my.yildizskylab.com"),
   title: {
     default: "Hesap Merkezi | SKY LAB",
-    template: "%s | SKY LAB Hesap Merkezi",
+    template: documentTitleOf("%s"),
   },
   description: "SKY LAB hesabını, giriş yöntemlerini ve oturumlarını yönet.",
   robots: { index: false, follow: false },
