@@ -93,7 +93,7 @@ test("Bildirimlerim lists the inbox, clears the badge, marks read and archives t
 });
 
 test("Bildirimlerim passes axe and fits a 320px WebView", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "account-ui-matrix", "one accessibility pass of the ready state is sufficient");
+  test.skip(testInfo.project.name !== "desktop", "one accessibility pass of the ready state is sufficient");
   const { defaultBrowserType: _browserType, ...pixel } = devices["Pixel 7"];
   void _browserType;
   for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 }]) {
