@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
-import { devices, expect, test } from "@playwright/test";
+import { devices } from "@playwright/test";
 import type { BrowserContext, Page, Request as PlaywrightRequest } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { AxeBuilder, escapeFrom, expect, settled, test } from "./browser-test";
 
 /**
  * The identity page in the browser: the Verified YTÜ lock, the name change
@@ -238,6 +238,32 @@ test("an unverified account edits its name in place; the core mirror's soft fail
   expect(errors).toEqual([]);
 });
 
+test("username change: Escape after a press on the dimmed page closes the question alone, and the form keeps its value", async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
+  await installAuthenticatedSession(context, `identity-username-escape-${testInfo.retry}`);
+  await mockIdentity(page, { ...verified });
+  await gotoIdentity(page);
+  await page.getByRole("button", { name: "Kullanıcı adı", exact: true }).click();
+  const form = page.getByRole("form", { name: "Kullanıcı adını değiştir" });
+  const input = form.getByLabel("Yeni kullanıcı adı");
+  await input.fill("ada.byron");
+  await form.getByRole("button", { name: "Devam et" }).click();
+  const question = page.getByRole("dialog", { name: "Kullanıcı adın değişsin mi?" });
+  await expect(question).toBeVisible();
+  await expect.poll(() => question.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+
+  // The press takes the focus out of the question, so the key reaches both dialogs.
+  await page.mouse.click(5, 5);
+  await page.keyboard.press("Escape");
+  await expect(question).toBeHidden();
+  await expect(input).toHaveValue("ada.byron");
+  await expect(input).toBeFocused();
+
+  // With the question gone, Escape closes the form as before.
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+});
+
 test("username change: confirmation dialog, 428 → sudo dialog → success, then taken and cooldown answers", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "desktop-only assertion");
   await installAuthenticatedSession(context, `identity-username-${testInfo.retry}`);
@@ -305,7 +331,7 @@ test("username change: confirmation dialog, 428 → sudo dialog → success, the
   expect(attempts).toHaveLength(0);
 
   // Escape cancels: nothing was sent and the field keeps the value.
-  await page.keyboard.press("Escape");
+  await escapeFrom(confirmation);
   await expect(confirmation).toBeHidden();
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("ada.byron");
@@ -438,7 +464,7 @@ test("YTÜ link: the consequences dialog, the start call, the Keycloak round tri
   expect(starts).toHaveLength(0);
 
   // Escape cancels: nothing was sent and the trigger regains focus.
-  await page.keyboard.press("Escape");
+  await escapeFrom(dialog);
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeFocused();
   expect(starts).toHaveLength(0);
@@ -551,7 +577,7 @@ test("the identity page with its forms and dialog passes axe and fits a 320px We
     });
     try {
       await installAuthenticatedSession(context, `identity-axe-${viewport.width}-${testInfo.retry}`);
-      const page = await context.newPage();
+      const page = settled(await context.newPage());
       const errors = failOnPageErrors(page);
       await mockIdentity(page, unverified);
       await gotoIdentity(page);
@@ -583,12 +609,12 @@ test("the identity page with its forms and dialog passes axe and fits a 320px We
       await form.getByRole("button", { name: "Devam et" }).click();
       await expect(page.getByRole("dialog", { name: "Kullanıcı adın değişsin mi?" })).toBeVisible();
       await analyze("confirmation dialog");
-      await page.keyboard.press("Escape");
+      await escapeFrom(page.getByRole("dialog", { name: "Kullanıcı adın değişsin mi?" }));
       await form.getByRole("button", { name: "Vazgeç" }).click();
 
       const ytuDialog = await openYtuDialog(page);
       await analyze("YTÜ link dialog");
-      await page.keyboard.press("Escape");
+      await escapeFrom(ytuDialog);
       await expect(ytuDialog).toBeHidden();
 
       expect(errors).toEqual([]);

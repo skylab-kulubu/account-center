@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
-import { devices, expect, test } from "@playwright/test";
+import { devices } from "@playwright/test";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { AxeBuilder, expect, settled, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 const mockCoreUrl = `https://127.0.0.1:${process.env.E2E_MOCK_CORE_PORT ?? "3101"}`;
@@ -93,7 +93,7 @@ test("Bildirimlerim lists the inbox, clears the badge, marks read and archives t
 });
 
 test("Bildirimlerim passes axe and fits a 320px WebView", async ({ browser }, testInfo) => {
-  test.skip(testInfo.project.name !== "account-ui-matrix", "one accessibility pass of the ready state is sufficient");
+  test.skip(testInfo.project.name !== "desktop", "one accessibility pass of the ready state is sufficient");
   const { defaultBrowserType: _browserType, ...pixel } = devices["Pixel 7"];
   void _browserType;
   for (const viewport of [{ width: 1280, height: 900 }, { width: 320, height: 720 }]) {
@@ -105,7 +105,7 @@ test("Bildirimlerim passes axe and fits a 320px WebView", async ({ browser }, te
     });
     try {
       await installSession(context, `notifications-axe-${viewport.width}-${testInfo.retry}`);
-      const page = await context.newPage();
+      const page = settled(await context.newPage());
       const errors = collectPageErrors(page);
       await page.goto("/notifications");
       await expect(page.getByText("Kodlama Gecesi biletin hazır")).toBeVisible();

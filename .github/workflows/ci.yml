@@ -5,7 +5,7 @@ name: CI
 #   pull requests into anything but main whose tree main has not tested, and pull requests into main
 #   labelled full-ci (the label is read when the PR is opened or pushed to). Every job runs.
 # - fast: pull requests into main. Each job runs only when the paths it reads changed (scope); the
-#   browser tests run in four parallel shards. A change only to docs/, examples/ or *.md runs none.
+#   browser tests run in two parallel jobs. A change only to docs/, examples/ or *.md runs none.
 # - tested: the push to production and pull requests into production whose tree a push to main has
 #   already tested green (production is a squash of main, so the tree is compared, not the commit).
 #   No test runs again and the image is not rebuilt: the main image of that tree is promoted to the
@@ -211,12 +211,11 @@ jobs:
           pnpm test:retired-handoff
           pnpm test:edge-paths
 
-  # Playwright in four parallel jobs. The account-ui-matrix project depends on desktop, mobile and
-  # reduced-motion, and Playwright runs a dependency project whole in every shard that needs it, so
-  # it runs alone with --no-deps (global-setup has compiled every route, the reason for that
-  # dependency, playwright.config.ts). Most tests run on desktop only (the others skip them), so
-  # desktop is split in two and the other three projects share one job (2026-10-19: a --shard=1/3
-  # of all four took 239 s, 3/3 85 s).
+  # Playwright in two parallel jobs of about the same length, each with its own build and servers.
+  # Most tests run on desktop only (the others skip them), so desktop has a job of its own. The
+  # account-ui-matrix project depends on desktop, mobile and reduced-motion, and Playwright would run
+  # those whole again here; --no-deps leaves them out (the application is built, so every route is
+  # compiled, the reason for that dependency, playwright.config.ts).
   browser:
     name: browser (${{ matrix.shard }})
     needs: scope
@@ -227,14 +226,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: desktop 1/2
-            args: --project=desktop --shard=1/2
-          - shard: desktop 2/2
-            args: --project=desktop --shard=2/2
-          - shard: mobile, reduced-motion, account-deletion-enforce
-            args: --project=mobile --project=reduced-motion --project=account-deletion-enforce
-          - shard: account-ui-matrix
-            args: --project=account-ui-matrix --no-deps
+          - shard: desktop
+            args: --project=desktop
+          - shard: mobile, reduced-motion, account-deletion-enforce, account-ui-matrix
+            args: --project=mobile --project=reduced-motion --project=account-deletion-enforce --project=account-ui-matrix --no-deps
     services:
       postgres:
         image: postgres:18
@@ -275,8 +270,17 @@ jobs:
       - run: pnpm db:migrate
         env:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/account_center_test
+      # The tests run against the built application: the development server compiled every route
+      # again in each job, half of its time. verify saves this cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'public/**', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
+          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm build
       - run: pnpm test:e2e ${{ matrix.args }}
         env:
+          E2E_SERVER: build
           APP_URL: https://127.0.0.1:3100
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/account_center_test
           SESSION_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

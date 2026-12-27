@@ -331,7 +331,7 @@ Güvenli örnek değerler [`.env.example`](.env.example) dosyasındadır; gerçe
 | `OTEL_SERVICE_NAME` | hayır | Log satırlarındaki `service` ve izlerdeki `service.name` (imajda `account-center`). |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | hayır | OTLP/HTTP toplayıcısı (ör. `http://otel-collector:4318`). **Tanımsız ya da boşsa iz dışa aktarılmaz ve hiçbir ağ denemesi yapılmaz**; `traceparent` ve `X-Request-Id` yine taşınır, log satırlarında `trace_id`/`span_id` yine yazılır. Öteki standart değişkenler de okunur: `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_TRACES_EXPORTER` (`otlp` ya da `none`), `OTEL_TRACES_SAMPLER` (+`_ARG`; varsayılan `parentbased_always_on`), `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_SDK_DISABLED`. |
 
-Okunmayan ya da emekli değişkenler: `NATIVE_BRIDGE_HMAC_SECRET` ve `NATIVE_BRIDGE_MTLS_CLIENT_SHA256` kaldırıldı ([web-handoff.md](docs/web-handoff.md)); `validate-env.mjs` yedi adlı değişkenin `NEXT_PUBLIC_` önekli hâlini (`DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`, `ACCOUNT_ACCESS_REDIS_PASSWORD`, `ACCOUNT_ACCESS_REDIS_TLS_KEY_FILE`, `CORE_API_URL`) tanımlı bulursa başlatmayı reddeder; başka `NEXT_PUBLIC_` değişkenleri denetlenmez. Yalnız geliştirme ve test için okunanlar: `TEST_DATABASE_URL`, `TEST_ACCOUNT_ACCESS_REDIS_URL`, `E2E_PORT`, `E2E_MOCK_CORE_PORT`, `E2E_ERASURE_PORT`, `E2E_ERASURE_MOCK_CORE_PORT`, `RETIRED_HANDOFF_TEST_ORIGIN`, `EDGE_PATHS_TEST_ORIGIN`, `NEXT_DIST_DIR` ve `CI`.
+Okunmayan ya da emekli değişkenler: `NATIVE_BRIDGE_HMAC_SECRET` ve `NATIVE_BRIDGE_MTLS_CLIENT_SHA256` kaldırıldı ([web-handoff.md](docs/web-handoff.md)); `validate-env.mjs` yedi adlı değişkenin `NEXT_PUBLIC_` önekli hâlini (`DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `OIDC_CLIENT_SECRET`, `ACCOUNT_ACCESS_REDIS_PASSWORD`, `ACCOUNT_ACCESS_REDIS_TLS_KEY_FILE`, `CORE_API_URL`) tanımlı bulursa başlatmayı reddeder; başka `NEXT_PUBLIC_` değişkenleri denetlenmez. Yalnız geliştirme ve test için okunanlar: `TEST_DATABASE_URL`, `TEST_ACCOUNT_ACCESS_REDIS_URL`, `E2E_SERVER`, `E2E_PORT`, `E2E_MOCK_CORE_PORT`, `E2E_ERASURE_PORT`, `E2E_ERASURE_MOCK_CORE_PORT`, `RETIRED_HANDOFF_TEST_ORIGIN`, `EDGE_PATHS_TEST_ORIGIN`, `NEXT_DIST_DIR` ve `CI`.
 
 ### Migration'lar
 
@@ -347,7 +347,7 @@ pnpm check
 
 `pnpm check`; lint, tip kontrolü, birim testleri (Vitest ve `scripts/*.test.mjs`) ve üretim derlemesini birlikte çalıştırır. Ayrı komutlar:
 
-- `pnpm test:e2e`: Playwright (önce `pnpm exec playwright install chromium`); gerçek HTTPS, PostgreSQL migration'ı ve gerçek opak oturum kaydıyla. Projeler: `desktop`, `mobile`, `reduced-motion`, `account-deletion-enforce` (ikinci sunucu, `ACCOUNT_ERASURE_MODE=enforce`) ve `account-ui-matrix`; core sahte sunucuyla (`scripts/e2e-mock-core.mjs`) taklit edilir, erişilebilirlik axe-core ile taranır.
+- `pnpm test:e2e`: Playwright (önce `pnpm exec playwright install chromium`); gerçek HTTPS, PostgreSQL migration'ı ve gerçek opak oturum kaydıyla. Projeler: `desktop`, `mobile`, `reduced-motion`, `account-deletion-enforce` (ikinci sunucu, `ACCOUNT_ERASURE_MODE=enforce`) ve `account-ui-matrix`; core sahte sunucuyla (`scripts/e2e-mock-core.mjs`) taklit edilir, erişilebilirlik axe-core ile taranır. Yerelde geliştirme sunucusuna karşı koşar; `pnpm build && E2E_SERVER=build pnpm test:e2e` CI'daki gibi derlenmiş uygulamaya karşı koşar.
 - `pnpm test:retired-handoff` ve `pnpm test:edge-paths`: üretim derlemesiyle çalışan sunucuya karşı; sırasıyla `RETIRED_HANDOFF_TEST_ORIGIN` ve `EDGE_PATHS_TEST_ORIGIN` ister.
 - PostgreSQL ve Redis entegrasyon testleri `TEST_DATABASE_URL` ve `TEST_ACCOUNT_ACCESS_REDIS_URL` tanımlıysa çalışır, tanımsızsa atlanır.
 - `docker build -t account-center:local .` imajı yerelde derler.
@@ -362,7 +362,7 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 | --- | --- |
 | `scope` | Kipi seçer: `main`'e açılan PR'da **fast** (her iş yalnız okuduğu yollar değiştiyse koşar; yalnız `docs/`, `examples/` ve `*.md` değişen PR'da test koşmaz), `main` push'unda, elle koşuda ve `full-ci` etiketli PR'da **full**, `main`'de aynı ağacı yeşil test etmiş `production` push'unda **tested** |
 | `verify` | Lint, tip, birim ve entegrasyon testleri (PostgreSQL 18, Redis 7.4.2), derleme, derlenmiş sunucuda `test:retired-handoff` ve `test:edge-paths` |
-| `browser` | Playwright, dört paralel parça |
+| `browser` | Derlenmiş uygulamaya karşı Playwright, iki paralel iş |
 | `migration-compatibility` | Migration'lar PostgreSQL 17 ve 18'de iki kez |
 | `image` | Aday imajın derlenmesi ve smoke testi (migrate, prune, `/api/ready`, kenar yolları, `503` sayfası) |
 | `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main`, `main-<sha7>` ve `sha-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |
