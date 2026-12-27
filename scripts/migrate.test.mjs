@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -9,7 +11,9 @@ import { fileURLToPath } from "node:url";
 // PostgreSQL cases need TEST_DATABASE_URL (CI's verify job) and run in a database of their own.
 
 const script = fileURLToPath(new URL("./migrate.mjs", import.meta.url));
-const files = readdirSync(new URL("../migrations", import.meta.url)).filter((name) => name.endsWith(".sql")).sort();
+const files = readdirSync(new URL("../migrations", import.meta.url))
+  .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
+  .sort();
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const unreachable = "postgres://nobody:secret-password@127.0.0.1:1/none?connect_timeout=1";
 
@@ -38,9 +42,9 @@ after(async () => {
 });
 
 /** Runs the job with only env (and PATH); resolves with its exit code, output and report. */
-function migrate(env, { onSpawn } = {}) {
+function migrate(env, { onSpawn, job = script } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [script], { env: { PATH: process.env.PATH, ...env } });
+    const child = spawn(process.execPath, [job], { env: { PATH: process.env.PATH, ...env } });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => {
@@ -105,6 +109,60 @@ test("applies every migration with DATABASE_MIGRATIONS_URL, then finds nothing t
     { from: again.report.from, to: again.report.to, applied: again.report.applied },
     { from: files.at(-1), to: files.at(-1), applied: [] },
   );
+});
+
+test("a verify file is never run or recorded, and the migrations before it stay as they were", database, async () => {
+  // Production records these names: the runner must keep finding them, in this order.
+  assert.deepEqual(files.slice(0, 10), [
+    "0001_bff_web_sessions.sql",
+    "0002_auth_security_controls.sql",
+    "0003_native_handoff.sql",
+    "0004_account_action_results.sql",
+    "0005_account_deletion_intents.sql",
+    "0006_account_sudo.sql",
+    "0007_account_deletion_confirmations.sql",
+    "0008_drop_native_handoff.sql",
+    "0009_account_notice_dismissals.sql",
+    "0010_account_session_rotation_salt.sql",
+  ]);
+  const directory = mkdtempSync(join(tmpdir(), "account-center-migrate-"));
+  const verifyDatabase = `${name}_verify`;
+  let client;
+  try {
+    const here = fileURLToPath(new URL(".", import.meta.url));
+    cpSync(join(here, "../migrations"), join(directory, "migrations"), { recursive: true });
+    mkdirSync(join(directory, "scripts"));
+    for (const file of ["migrate.mjs", "database-error.mjs", "json-log.mjs", "validate-env.mjs"]) {
+      cpSync(join(here, file), join(directory, "scripts", file));
+    }
+    symlinkSync(join(here, "../node_modules"), join(directory, "node_modules"));
+    // A misplaced verify file sorts after the last migration. It must not become the reported latest.
+    mkdirSync(join(directory, "migrations/verify"), { recursive: true });
+    writeFileSync(join(directory, "migrations/verify/9998.verify.sql"), "SELECT 1 / 0;");
+    writeFileSync(join(directory, "migrations/9999.verify.sql"), "SELECT 1 / 0;");
+    writeFileSync(join(directory, "migrations/9999_example.verify.sql"), "SELECT 1 / 0;");
+    writeFileSync(join(directory, "migrations/notes.sql"), "SELECT 1 / 0;");
+    writeFileSync(join(directory, "migrations/9998_example.sql"), "CREATE TABLE verify_example (id int);");
+
+    await admin.query(`CREATE DATABASE ${verifyDatabase}`);
+    const address = new URL(url);
+    address.pathname = `/${verifyDatabase}`;
+    const run = await migrate({ DATABASE_URL: address.toString() }, { job: join(directory, "scripts/migrate.mjs") });
+    assert.equal(run.code, 0, run.stdout + run.stderr);
+    const expected = [...files, "9998_example.sql"];
+    assert.deepEqual(run.report.applied, expected);
+    assert.equal(run.report.latest, "9998_example.sql");
+    assert.equal(run.report.to, "9998_example.sql");
+
+    client = new pg.Client({ connectionString: address.toString() });
+    await client.connect();
+    const { rows } = await client.query('SELECT name FROM account_center_schema_migrations ORDER BY name COLLATE "C"');
+    assert.deepEqual(rows.map((row) => row.name), expected);
+  } finally {
+    await client?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${verifyDatabase} WITH (FORCE)`);
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("waits while another process holds the migrations' lock", database, async () => {

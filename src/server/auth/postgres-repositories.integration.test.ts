@@ -601,7 +601,7 @@ databaseDescribe("PostgreSQL schema after every migration", () => {
   it("drops the retired native handoff tables, rows and all, and prune-auth still runs", async () => {
     const dropMigration = "0008_drop_native_handoff.sql";
     const migrationNames = (await readdir(resolve(process.cwd(), "migrations")))
-      .filter((name) => name.endsWith(".sql"))
+      .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
       .sort();
     expect(migrationNames).toContain(dropMigration);
     for (const name of migrationNames.filter((name) => name < dropMigration)) await applyMigration(name);

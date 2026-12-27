@@ -6,7 +6,7 @@ import { serializeDatabaseError } from "./database-error.mjs";
 import { log } from "./json-log.mjs";
 import { migrationsDatabaseUrl } from "./validate-env.mjs";
 
-// The migration job (README "Migration'lar"): applies migrations/*.sql and exits. It opens no port
+// The migration job (README "Migration'lar"): applies migrations/NNNN_name.sql and exits. It opens no port
 // and reads no setting but the database address: DATABASE_MIGRATIONS_URL (the role that owns the
 // schema), else DATABASE_URL. Its last line on stdout is the report, one JSON object:
 // {"event":"migrations","ok":true,"from":…,"to":…,"latest":…,"applied":[…],…} (file names; from and
@@ -38,7 +38,10 @@ async function newestRecorded() {
 }
 
 try {
-  const files = (await readdir(migrationsDirectory)).filter((name) => name.endsWith(".sql")).sort();
+  // Match the account-center rule in goc-denetimi.yml. Even a misplaced *.verify.sql must stay out.
+  const files = (await readdir(migrationsDirectory))
+    .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
+    .sort();
   // Read before the first file's lock: a process migrating in between makes `applied` miss what it
   // applied; `to` is always where the database is.
   const from = await newestRecorded();
