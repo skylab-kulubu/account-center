@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { seedAuthenticatedSession } from "./auth-session";
+import { expect, test } from "./browser-test";
 
 const baseUrl = "https://127.0.0.1:3100";
 
