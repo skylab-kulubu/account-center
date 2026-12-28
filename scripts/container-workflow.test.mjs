@@ -265,11 +265,15 @@ test("promotes a tree whose main run was green once, whatever the run's own resu
 });
 
 test("a production push stops when main has its tree but no green run of it", () => {
-  for (const look of [[null], ["completed", RED]]) {
-    const stopped = scope({ looks: [look] });
-    assert.deepEqual([chosen(stopped), looked(stopped)], [STOPPED, 1]);
-    assert.match(stopped.error, /main has this tree, but no run of it is green: stopped, nothing is rebuilt.* gh workflow run ci\.yml --ref production/);
-  }
+  const failed = scope({ looks: [["completed", RED]] });
+  assert.deepEqual([chosen(failed), looked(failed)], [STOPPED, 1]);
+  assert.match(failed.error, /main has this tree, but no run of it is green: stopped, nothing is rebuilt.* gh workflow run ci\.yml --ref production/);
+  // GitHub may list a run late: an empty list is read again for 5 minutes.
+  const late = scope({ looks: [[null], [null], ["in_progress"], ["completed", GREEN]] });
+  assert.deepEqual([chosen(late), looked(late)], [PROMOTED, 4]);
+  const missing = scope({ looks: [[null]] });
+  assert.deepEqual([chosen(missing), looked(missing)], [STOPPED, 6]);
+  assert.match(missing.error, /GitHub lists no run of it: stopped/);
   // A run still going is waited for, 30 minutes at most.
   const waited = scope({ looks: [["queued"], ["in_progress"], ["completed", GREEN]] });
   assert.deepEqual([chosen(waited), looked(waited)], [PROMOTED, 3]);
@@ -302,8 +306,69 @@ test("a tree main never had, and any pull request, still runs everything", () =>
   // A pull request publishes nothing, so it neither stops nor waits.
   const pull = { event: "pull_request", ref: "refs/pull/1/merge", base: "production" };
   assert.deepEqual(chosen(scope({ ...pull, failing: "runs" })), FULL);
-  for (const look of [["completed", RED], ["in_progress"]]) {
+  for (const look of [["completed", RED], ["in_progress"], [null]]) {
     const run = scope({ ...pull, looks: [look] });
     assert.deepEqual([chosen(run), looked(run)], [FULL, 1]);
   }
+});
+
+test("only the commit production points to moves its tags or deploys", () => {
+  assert.equal(shellFunctions("production_is_ours").length, 3);
+  assert.equal(new Set(shellFunctions("production_is_ours")).size, 1);
+  const ours = "a".repeat(40);
+  /** Runs a step while production is at `head` ("" when GitHub does not answer); returns what it changed. */
+  const step = (name, head, branch = "production") => {
+    const directory = mkdtempSync(join(tmpdir(), "production-"));
+    try {
+      const script = `sleep() { :; }
+gh() {
+  [[ $2 == repos/o/r/git/ref/heads/production ]] || { echo "unexpected: gh $*" >&2; return 9; }
+  if [[ -z $HEAD ]]; then echo "gh: HTTP 503" >&2; return 1; fi
+  echo "$HEAD"
+}
+curl() { echo deploy >>"$CHANGES"; printf 200; }
+docker() {
+  case "$*" in
+    "image inspect"*) echo "$PUBLISHED" ;;
+    "image tag"*) ;;
+    push*) echo "$2" >>"$CHANGES" ;;
+    "buildx imagetools create"*) while (( $# )); do [[ $1 != --tag ]] || echo "$2" >>"$CHANGES"; shift; done ;;
+    "buildx imagetools inspect"*:sha-*) [[ -e $CHANGES ]] || { echo "ERROR: $5: not found" >&2; return 1; }; printf manifest ;;
+    "buildx imagetools inspect"*) printf manifest ;;
+    *) echo "unexpected: docker $*" >&2; return 9 ;;
+  esac
+}
+${stepScript(name)}`;
+      const changes = join(directory, "changes");
+      const run = spawnSync("bash", ["-c", script], {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH, RUNNER_TEMP: directory, GITHUB_STEP_SUMMARY: join(directory, "summary"), CHANGES: changes,
+          IMAGE: "r", BRANCH: branch, CANDIDATE_IMAGE: "r:candidate", PUBLISHED: sha256("manifest"), DOKPLOY_DEPLOY_HOOK: "hook",
+          GITHUB_REPOSITORY: "o/r", GITHUB_SHA: ours, HEAD: head,
+        },
+      });
+      return { status: run.status, changed: existsSync(changes) ? readFileSync(changes, "utf8").trim().split("\n") : [], error: run.stderr };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
+  const tags = ["r:production", "r:production-aaaaaaa", "r:sha-aaaaaaa"];
+  for (const [name, changed] of [
+    ["Promote the tested main image to production", tags],
+    ["Publish the verified image without rebuilding", tags],
+    ["Trigger the production Dokploy deployment", ["deploy"]],
+  ]) {
+    // The branch is where this run's commit is: a normal push, or a manual run on production.
+    const current = step(name, ours);
+    assert.deepEqual([current.status, current.changed], [0, changed], current.error);
+    const older = step(name, "d".repeat(40));
+    assert.deepEqual([older.status, older.changed], [1, []]);
+    assert.match(older.error, /production is at d{40} now, not at a{40}/);
+    const unread = step(name, "");
+    assert.deepEqual([unread.status, unread.changed], [1, []]);
+    assert.match(unread.error, /could not be read from GitHub: this run stops here/);
+  }
+  // A push to main does not ask where production is.
+  assert.equal(step("Publish the verified image without rebuilding", "", "main").status, 0);
 });
