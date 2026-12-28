@@ -6,6 +6,7 @@ import { DELETE } from "@/app/api/account/communication-preferences/devices/[id]
 import { GET } from "@/app/api/account/communication-preferences/devices/route";
 import { AccountReauthenticationRequiredError } from "@/server/keycloak-account/service";
 import { SkyNotifyInboxHttpClient } from "@/server/skynotify/inbox-client";
+import { spyOnLog } from "@/test/log-capture";
 
 const mocks = vi.hoisted(() => ({
   authenticate: vi.fn(), authenticateMutation: vi.fn(), accessToken: vi.fn(), revokeSession: vi.fn(),
@@ -57,7 +58,10 @@ describe("SkyNotify devices through the Account Center session", () => {
       skynotifyDevices: new SkyNotifyInboxHttpClient(base),
     };
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it("lists only the seven device fields in order without forwarding cookies, bearer or extra fields", async () => {
     const other = { ...phone, id: phone.id.slice(0, -1) + "1", platform: "android", app_version: "", os_permission: "provisional" };
@@ -161,7 +165,7 @@ describe("SkyNotify devices through the Account Center session", () => {
     const refused = await list();
     expect(refused.status).toBe(401);
     expect(refused.headers.get("content-type")).toBe("application/problem+json");
-    await expect(refused.json()).resolves.toMatchObject({ code: "inbox_reauthentication", instance: path.pathname });
+    await expect(refused.json()).resolves.toMatchObject({ code: "devices_reauthentication", instance: path.pathname });
     expect(transport).toHaveBeenCalledTimes(2);
     expect(mocks.revokeSession).not.toHaveBeenCalled();
     mocks.accessToken.mockRejectedValueOnce(new AccountReauthenticationRequiredError());
@@ -172,11 +176,34 @@ describe("SkyNotify devices through the Account Center session", () => {
   });
 
   it.each([
-    {}, { items: Array(11).fill(phone) }, { items: [{ ...phone, id: "invalid" }] },
-    { items: [{ ...phone, app: "other" }] }, { items: [{ ...phone, platform: "desktop" }] },
-    { items: [{ ...phone, app_version: "x".repeat(65) }] }, { items: [{ ...phone, os_permission: "other" }] },
-    { items: [{ ...phone, last_seen_at: "invalid" }] }, { items: [{ ...phone, created_at: null }] },
-  ])("rejects malformed list %#", async (body) => {
+    { ...phone, id: "invalid" }, { ...phone, app: "other" }, { ...phone, platform: "desktop" },
+    { ...phone, app_version: "x".repeat(65) }, { ...phone, os_permission: "other" },
+    { ...phone, last_seen_at: "invalid" }, { ...phone, created_at: null }, null,
+  ])("skips unreadable device %# and logs only how many", async (row) => {
+    const warnings = spyOnLog("warn");
+    transport.mockResolvedValueOnce(Response.json({ items: [row, phone] }));
+    const response = await list();
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ items: [phone], skipped: 1 });
+    expect(warnings).toHaveBeenCalledTimes(1);
+    const line = JSON.parse(String(warnings.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(line).toMatchObject({ msg: "devices_skipped", skipped: 1, shown: 1 });
+    expect(Object.keys(line).sort()).toEqual(["level", "msg", "service", "shown", "skipped", "time"]);
+  });
+
+  it.each([
+    [403, 403, "devices_forbidden"], [400, 400, "devices_rejected"],
+    [503, 503, "devices_unreachable"], [200, 502, "devices_contract"],
+  ])("names the failed action when SkyNotify answers %i", async (upstream, status, code) => {
+    transport.mockImplementation(async () => Response.json({}, { status: upstream }));
+    for (const [send, title] of [[list, "Cihazlar yüklenemedi"], [remove, "Cihaz kaldırılamadı"]] as const) {
+      const response = await send();
+      expect(response.status).toBe(status);
+      await expect(response.json()).resolves.toMatchObject({ code, title });
+    }
+  });
+
+  it.each([{}, { items: Array(11).fill(phone) }])("rejects malformed list %#", async (body) => {
     transport.mockResolvedValueOnce(Response.json(body));
     expect((await list()).status).toBe(502);
   });

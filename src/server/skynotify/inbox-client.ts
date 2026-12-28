@@ -186,6 +186,8 @@ export class SkyNotifyInboxHttpClient implements SkyNotifyInboxClient, SkyNotify
   async listDevices(accessToken: string) {
     const devices = parseDevices(await this.#request("GET", "v1/me/devices", accessToken));
     if (!devices) throw new SkyNotifyInboxError("contract");
+    // The numbers only: which device it is and whose stay out of the log.
+    if (devices.skipped) log("warn", "devices_skipped", { skipped: devices.skipped, shown: devices.items.length });
     return devices;
   }
 
