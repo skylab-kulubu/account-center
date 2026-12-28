@@ -7,8 +7,9 @@ import {
   parseCommunicationPreferencesView,
   TEAM_WORK_KIND,
 } from "@/lib/communication-preferences";
-import type { CommunicationPreferencesView, PreferenceChange } from "@/lib/communication-preferences";
+import type { CommunicationPreferencesView, PreferenceCell, PreferenceChange } from "@/lib/communication-preferences";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
+import { log } from "@/server/observability/log";
 
 /**
  * Client for core `GET/PUT /v1/users/me/communication-preferences` (core
@@ -17,10 +18,8 @@ import { brandCrossBundleError } from "@/server/cross-bundle-error";
  * HTTPS origin, bounded timeouts and bodies, no retries, no redirects,
  * status-and-code-only errors and no upstream body in errors or logs.
  *
- * Core gives every switch once per channel (`{"email": Cell}`); the screen
- * shows e-mail only, so the parser keeps that channel's cell and ignores the
- * others and every member it does not know. A screen without an e-mail cell
- * where one is due is a contract failure.
+ * News uses the e-mail channel. Event switches have their own channel
+ * combinations and can be written even when Core cannot read the team tree.
  */
 
 const BEARER_TOKEN = /^[\x21-\x7e]{1,8192}$/;
@@ -66,10 +65,32 @@ export class CoreCommunicationPreferencesError extends Error {
   }
 }
 
+export type EventPreferenceChange = { enabled: boolean | null } & (
+  | { category: "all" | "event:updates" | "event:reminders" | "event:messages"; channel: "push" }
+  | { category: "event:messages"; channel: "email" }
+);
+
+type EventPreferences = {
+  pushMaster: PreferenceCell;
+  updates: { push: PreferenceCell };
+  reminders: { push: PreferenceCell };
+  messages: { email: PreferenceCell; push: PreferenceCell };
+};
+
+/** Without `eventPreferences` when Core sent none, or sent switches that could not be read. */
+export type CorePreferencesView = CommunicationPreferencesView & { eventPreferences?: EventPreferences };
+
+/** On a partial answer Core's empty News fields must never replace the previous screen. */
+export type EventPreferenceUpdate = { eventPreferences: EventPreferences } & (
+  | { partial: true }
+  | ({ partial: false } & CommunicationPreferencesView)
+);
+
 export interface CoreCommunicationPreferencesClient {
-  read(accessToken: string): Promise<CommunicationPreferencesView>;
+  read(accessToken: string): Promise<CorePreferencesView>;
   /** Writes the changes on the e-mail channel in one transaction and answers the new screen. */
-  update(accessToken: string, changes: PreferenceChange[]): Promise<CommunicationPreferencesView>;
+  update(accessToken: string, changes: PreferenceChange[]): Promise<CorePreferencesView>;
+  updateEvents(accessToken: string, changes: readonly EventPreferenceChange[]): Promise<EventPreferenceUpdate>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,10 +179,15 @@ function rowOf(value: unknown, depth: number): unknown {
   };
 }
 
-/** Core's screen projected onto the e-mail channel, then checked by the shared fail-closed parser. */
-export function parseCoreScreen(value: unknown): CommunicationPreferencesView {
+/**
+ * Read the News e-mail screen and, when present, every Event switch. The two
+ * fail apart: Event switches that cannot be read are left out and logged, and
+ * the News screen stays.
+ */
+export function parseCoreScreen(value: unknown): CorePreferencesView {
   if (
     !isRecord(value) ||
+    (value.partial !== undefined && value.partial !== false) ||
     !Array.isArray(value.channels) ||
     !value.channels.includes(COMMUNICATION_CHANNEL) ||
     !Array.isArray(value.teams) ||
@@ -178,7 +204,76 @@ export function parseCoreScreen(value: unknown): CommunicationPreferencesView {
   };
   const view = parseCommunicationPreferencesView(projected);
   if (!view) throw new CoreCommunicationPreferencesError("contract");
-  return view;
+  if (value.events === undefined) return view;
+  try {
+    return { ...view, eventPreferences: parseEvents(value) };
+  } catch (error) {
+    if (!(error instanceof CoreCommunicationPreferencesError)) throw error;
+    log("warn", "event_preferences_unreadable");
+    return view;
+  }
+}
+
+/** Event switches default to on and never inherit from a team. Only push has a master switch. */
+function eventCell(row: unknown, channel: "push" | "email", master = true): PreferenceCell {
+  const cell = isRecord(row) ? row[channel] : undefined;
+  if (!isRecord(cell)) throw new CoreCommunicationPreferencesError("contract");
+  const { explicit, enabled, effective } = cell;
+  const origin = explicit === null ? "default" : "explicit";
+  if (
+    (explicit !== null && typeof explicit !== "boolean") ||
+    enabled !== (explicit ?? true) ||
+    cell.origin !== origin ||
+    effective !== (enabled && master) ||
+    cell.from != null
+  ) throw new CoreCommunicationPreferencesError("contract");
+  return { explicit, enabled, origin, effective, from: null };
+}
+
+function parseEvents(value: Record<string, unknown>): EventPreferences {
+  if (!isRecord(value.events)) throw new CoreCommunicationPreferencesError("contract");
+  const pushMaster = eventCell(value.master, "push");
+  const { updates, reminders, messages } = value.events;
+  return {
+    pushMaster,
+    updates: { push: eventCell(updates, "push", pushMaster.enabled) },
+    reminders: { push: eventCell(reminders, "push", pushMaster.enabled) },
+    messages: { email: eventCell(messages, "email"), push: eventCell(messages, "push", pushMaster.enabled) },
+  };
+}
+
+function parseEventUpdate(value: unknown): EventPreferenceUpdate {
+  if (!isRecord(value) || !isRecord(value.master)) throw new CoreCommunicationPreferencesError("contract");
+  if (value.partial !== true) {
+    const view = parseCoreScreen(value);
+    if (!view.eventPreferences) throw new CoreCommunicationPreferencesError("contract");
+    return { ...view, partial: false, eventPreferences: view.eventPreferences };
+  }
+  const empty = (row: unknown) => isRecord(row) && Object.keys(row).length === 0;
+  if (
+    !Array.isArray(value.channels) || !value.channels.includes(COMMUNICATION_CHANNEL) ||
+    "email" in value.master || !isRecord(value.club) || !empty(value.club.duyuru) || !empty(value.club.haber) ||
+    ![value.teams, value.following, value.followable].every((rows) => Array.isArray(rows) && rows.length === 0)
+  ) throw new CoreCommunicationPreferencesError("contract");
+  return { partial: true, eventPreferences: parseEvents(value) };
+}
+
+/** The BFF and Core client accept the same pairs, each at most once. */
+export function isEventPreferenceBatch(changes: unknown): changes is EventPreferenceChange[] {
+  if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_PREFERENCE_CHANGES) return false;
+  const seen = new Set<string>();
+  for (const change of changes) {
+    if (!isRecord(change) || Object.keys(change).some((key) => !["category", "channel", "enabled"].includes(key))) return false;
+    const { category, channel, enabled } = change;
+    const valid = channel === "push"
+      ? category === "all" || category === "event:updates" || category === "event:reminders" || category === "event:messages"
+      : channel === "email" && category === "event:messages";
+    if (!valid || (enabled !== null && typeof enabled !== "boolean")) return false;
+    const key = `${category}:${channel}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
 }
 
 /** Core's PUT body: at least one item (core `docs/communication-preferences.md`). */
@@ -187,7 +282,11 @@ function requestBody(changes: PreferenceChange[]) {
     throw new CoreCommunicationPreferencesError("invalid_input");
   }
   const seen = new Set<string>();
-  const items = changes.map(({ category, enabled }) => {
+  const items = changes.map((change) => {
+    if (!isRecord(change) || ("channel" in change && change.channel !== COMMUNICATION_CHANNEL)) {
+      throw new CoreCommunicationPreferencesError("invalid_input");
+    }
+    const { category, enabled } = change;
     if (!isPreferenceCategory(category) || seen.has(category) || (enabled !== null && typeof enabled !== "boolean")) {
       throw new CoreCommunicationPreferencesError("invalid_input");
     }
@@ -239,8 +338,13 @@ export class CoreCommunicationPreferencesHttpClient implements CoreCommunication
 
   async update(accessToken: string, changes: PreferenceChange[]) {
     const body = await this.#request("PUT", accessToken, JSON.stringify(requestBody(changes)));
-    // Core answers `partial` only to a tracking-only change, which this client never sends.
-    if (isRecord(body) && body.partial === true) throw new CoreCommunicationPreferencesError("contract");
     return parseCoreScreen(body);
+  }
+
+  async updateEvents(accessToken: string, changes: readonly EventPreferenceChange[]) {
+    if (!isEventPreferenceBatch(changes)) throw new CoreCommunicationPreferencesError("invalid_input");
+    const items = changes.map(({ category, channel, enabled }) => ({ category, channel, enabled }));
+    const body = await this.#request("PUT", accessToken, JSON.stringify({ items }));
+    return parseEventUpdate(body);
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categoryGroupId,
+  eventMessageFocus,
   isPreferenceCategory,
   parseCommunicationPreferencesView,
   preferenceFocus,
@@ -48,6 +49,7 @@ describe("communication preference categories", () => {
     "club",
     "club:news",
     "club:calisma",
+    "event:messages",
     "all:duyuru",
     "team::duyuru",
     "team:-leading:duyuru",
@@ -65,6 +67,28 @@ describe("communication preference categories", () => {
 });
 
 describe("the mail link's focus", () => {
+  it("keeps the Event message link separate from News switches", () => {
+    const focus = eventMessageFocus("email", "event:messages");
+    expect(focus).toBe("event:messages");
+    expect(preferenceFocus("email", focus)).toBeNull();
+    const path = "/communication-preferences?kanal=email&kategori=event%3Amessages";
+    expect(preferencesPath(focus)).toBe(path);
+    expect(preferencesLoginHref(focus)).toBe(`/login?returnTo=${encodeURIComponent(path)}`);
+    expect(normalizeReturnTo(path)).toBe(path);
+    expect(normalizeReturnTo(`https://example.invalid${path}`)).toBe("/");
+    expect(allowedReturnQuery("/security", new URLSearchParams(path.split("?")[1]))).toBe("");
+  });
+
+  it.each([
+    "kategori=event:messages", "kanal=email", "kanal=push&kategori=event:messages",
+    "kanal=email&kanal=email&kategori=event:messages", "kanal=email&kategori=event:messages&kategori=event:messages",
+    "kanal=email&kategori=event:reminders", "kanal=email&kategori=event:updates", "kanal=email&kategori=event:messages:extra",
+  ])("does not focus an Event switch for %s", (query) => {
+    const params = new URLSearchParams(query);
+    expect(eventMessageFocus(params.getAll("kanal"), params.getAll("kategori"))).toBeNull();
+    expect(allowedReturnQuery("/communication-preferences", params)).not.toContain("kategori=");
+  });
+
   it("keeps a well-formed category on the e-mail channel", () => {
     expect(preferenceFocus("email", `team:${groupId}:duyuru`)).toBe(`team:${groupId}:duyuru`);
     expect(preferenceFocus(undefined, "club:haber")).toBe("club:haber");
