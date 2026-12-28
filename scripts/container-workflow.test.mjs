@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -54,7 +54,7 @@ test("promotes the digest main published to production without rebuilding it", (
   assert.match(promote, /source="\$IMAGE@\$PUBLISHED"/);
   assert.doesNotMatch(promote, /main-\$\{TESTED_SHA/);
   assert.match(promote, /imagetools create --prefer-index=false/);
-  assert.match(promote, /test "\$\(pushed_digest "\$target"\)" = "\$source_digest"/);
+  assert.match(promote, /tag_shows "\$target" "sha256:\$source_digest"/);
   assert.doesNotMatch(promote, /build-push-action/);
 });
 
@@ -90,7 +90,7 @@ function shellFunctions(name) {
   return [...workflow.matchAll(new RegExp(`^ {10}${name}\\(\\) \\{\\n[\\s\\S]*?^ {10}\\}\\n`, "gm"))].map((m) => m[0]);
 }
 
-/** Runs `call` with a docker that gives `answers` in turn ("ok" or an error text); the last one repeats. */
+/** Runs `call` with a docker that gives `answers` in turn ("ok", "stale" or an error text); the last one repeats. */
 function runWithRegistry(name, call, answers) {
   const directory = mkdtempSync(join(tmpdir(), "registry-"));
   try {
@@ -100,7 +100,7 @@ docker() {
   echo x >>"$RUNNER_TEMP/calls"
   local n; n=$(grep -c x "$RUNNER_TEMP/calls")
   (( n <= \${#ANSWERS[@]} )) || n=\${#ANSWERS[@]}
-  if [[ \${ANSWERS[n-1]} == ok ]]; then printf manifest; else echo "\${ANSWERS[n-1]}" >&2; return 1; fi
+  if [[ \${ANSWERS[n-1]} == ok ]]; then printf manifest; elif [[ \${ANSWERS[n-1]} == stale ]]; then printf old; else echo "\${ANSWERS[n-1]}" >&2; return 1; fi
 }
 ANSWERS=("$@")
 ${shellFunctions(name)[0]}
@@ -133,15 +133,28 @@ test("takes a tag as missing only when the registry says not found", () => {
   assert.doesNotMatch(workflow, /imagetools inspect --raw "[^"]+" >\/dev\/null 2>&1/);
 });
 
-test("waits for a tag it just pushed to appear, and stops on any other error", () => {
-  assert.equal(new Set(shellFunctions("pushed_digest")).size, 1);
-  const call = "digest=$(pushed_digest r:t); echo \"$digest\"";
-  const read = runWithRegistry("pushed_digest", call, [NOT_FOUND, "ok"]);
-  assert.equal(read.status, 0);
-  assert.equal(read.calls, 2);
-  assert.match(read.output, /^[0-9a-f]{64}$/);
-  assert.deepEqual(runWithRegistry("pushed_digest", call, [NOT_FOUND]), { status: 1, output: "", calls: 5 });
-  assert.deepEqual(runWithRegistry("pushed_digest", call, [UNAVAILABLE]), { status: 1, output: "", calls: 1 });
+test("reads a tag it just pushed again while GHCR shows the old one, and stops on any other error", () => {
+  assert.equal(shellFunctions("tag_shows").length, 2);
+  assert.equal(new Set(shellFunctions("tag_shows")).size, 1);
+  // The fake registry answers "manifest" for "ok" and "old" for "stale".
+  const tag = (...answers) => runWithRegistry("tag_shows", `stale=0
+tag_shows r:t ${sha256("manifest")} 2>&1`, answers);
+  assert.deepEqual(tag("ok"), { status: 0, output: "", calls: 1 });
+  const late = tag("stale", NOT_FOUND, "ok");
+  assert.equal(late.status, 0);
+  assert.equal(late.calls, 3);
+  const never = tag("stale");
+  assert.equal(never.status, 1);
+  assert.equal(never.calls, 7);
+  assert.ok(never.output.endsWith(`(read 7 of 7): expected ${sha256("manifest")}, got ${sha256("old")}`));
+  const unavailable = tag(UNAVAILABLE);
+  assert.equal(unavailable.status, 1);
+  assert.equal(unavailable.calls, 1);
+  // The seven reads are shared by the tags of one step.
+  const both = runWithRegistry("tag_shows", `stale=0
+for t in 1 2; do tag_shows r:$t ${sha256("manifest")} 2>&1; done`, ["stale", "stale", "ok", "stale"]);
+  assert.equal(both.status, 1);
+  assert.equal(both.calls, 8);
 });
 
 /** The shell script of one named step. */
@@ -184,41 +197,82 @@ ${stepScript("Publish the verified image without rebuilding")}`;
   assert.match(rebuilt.error, /^r:sha-aaaaaaa zaten var; değişmez etiket yeniden yazılmaz/);
 });
 
-test("promotes a tree whose main run was green once, even if a later re-run is red", () => {
-  const sha = "b".repeat(40);
-  /** The main run that tested the tree, for one run and the jobs of all its attempts. */
-  const tested = (run, jobs) => {
-    const answers = {
-      commits: { tree: { sha: "tree" } },
-      jobs: { jobs: jobs.map(([conclusion, name]) => ({ conclusion, name })) },
-      runs: { workflow_runs: [{ id: 7, head_sha: sha, ...run }] },
-    };
-    const script = `set -euo pipefail
-git() { echo tree; }
+/**
+ * Runs the scope step for a tree that the main commits `onMain` have. `failing` names the GitHub
+ * answers that cannot be read ("runs", "jobs").
+ */
+function scope({ event = "push", ref = "refs/heads/production", base = "", onMain = ["b"], run = {}, jobs = [], failing = "" }) {
+  const directory = mkdtempSync(join(tmpdir(), "scope-"));
+  try {
+    const script = `git() {
+  case "$1" in
+    rev-parse) echo tree ;;
+    log) echo "${"c".repeat(40)} other"; for c in $ON_MAIN; do echo "$c tree"; done ;;
+    *) echo "unexpected: git $*" >&2; return 9 ;;
+  esac
+}
+sleep() { :; }
 gh() {
   local answer
-  case "$*" in
-    *git/commits*) answer=commits ;;
-    *'/jobs?filter=all&'*) answer=jobs ;;
-    *ci.yml/runs*) answer=runs ;;
-    *) echo "unexpected: $*" >&2; return 9 ;;
+  case "$2" in
+    */ci.yml/runs?head_sha=*"&branch=main&event=push&"*) answer=runs ;;
+    */jobs?filter=all*) answer=jobs ;;
+    *) echo "unexpected: gh $*" >&2; return 9 ;;
   esac
-  while [[ $1 != --jq ]]; do shift; done
-  jq -r ".$answer | $2" <<<"$ANSWERS"
+  echo "$answer" >>"$CALLS"
+  if [[ $answer == "$FAILING" ]]; then echo '{"message":"down"}'; echo "gh: HTTP 503" >&2; return 1; fi
+  jq -r ".$answer | $4" <<<"$ANSWERS"
 }
-${shellFunctions("tested_on_main")[0]}
-tested_on_main || echo none`;
+${stepScript("Choose the mode and the jobs")}`;
     const reply = spawnSync("bash", ["-c", script], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: "o/r", ANSWERS: JSON.stringify(answers) },
+      env: {
+        PATH: process.env.PATH, GITHUB_REPOSITORY: "o/r", EVENT: event, REF: ref, BASE_REF: base, FULL_CI_LABEL: "false",
+        GITHUB_OUTPUT: join(directory, "output"), GITHUB_STEP_SUMMARY: join(directory, "summary"), CALLS: join(directory, "calls"),
+        ON_MAIN: onMain.map((c) => c.repeat(40)).join(" "), FAILING: failing,
+        ANSWERS: JSON.stringify({
+          jobs: { jobs: jobs.map(([conclusion, name]) => ({ conclusion, name })) },
+          runs: { workflow_runs: [{ id: 7, conclusion: "success", run_attempt: 1, ...run }] },
+        }),
+      },
     });
-    assert.equal(reply.stderr, "");
-    return reply.stdout.trim();
+    const read = (name) => (existsSync(join(directory, name)) ? readFileSync(join(directory, name), "utf8").trim().split("\n") : []);
+    const output = Object.fromEntries(read("output").map((line) => line.split("=")));
+    return { status: reply.status, mode: output.mode, tested: output["tested-sha"], calls: read("calls"), error: reply.stderr };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const GREEN = [["success", "publish"], ["success", "gate"]];
+const RED = [["failure", "publish"], ["failure", "gate"]];
+
+test("promotes a tree whose main run was green once, even if a later re-run is red", () => {
+  const promoted = { mode: "tested", tested: "b".repeat(40) };
+  const mode = (options) => {
+    const { status, mode: chosen, tested } = scope(options);
+    assert.equal(status, 0);
+    return { mode: chosen, tested };
   };
-  const green = [["success", "publish"], ["success", "gate"]];
-  const red = [["failure", "publish"], ["failure", "gate"]];
-  assert.equal(tested({ conclusion: "success", run_attempt: 1 }, green), sha);
-  assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...green, ...red]), sha);
-  assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...red, ...red]), "none");
-  assert.equal(tested({ conclusion: "failure", run_attempt: 1 }, red), "none");
+  assert.deepEqual(mode({ jobs: GREEN }), promoted);
+  assert.deepEqual(mode({ run: { conclusion: "failure", run_attempt: 2 }, jobs: [...GREEN, ...RED] }), promoted);
+  assert.deepEqual(mode({ run: { conclusion: "failure", run_attempt: 2 }, jobs: [...RED, ...RED] }), { mode: "full", tested: undefined });
+  assert.deepEqual(mode({ run: { conclusion: "failure" }, jobs: RED }), { mode: "full", tested: undefined });
+});
+
+test("a production push stops when main has its tree but GitHub cannot be read", () => {
+  for (const failing of ["runs", "jobs"]) {
+    const { status, mode, calls, error } = scope({ jobs: GREEN, failing });
+    assert.equal(status, 1);
+    assert.equal(mode, undefined);
+    assert.equal(calls.filter((call) => call === failing).length, 3);
+    assert.match(error, /gh: HTTP 503/);
+    assert.match(error, /main has this tree, but its test run could not be read from GitHub: stopped, nothing is rebuilt/);
+  }
+  // A tree main never had (a hotfix) is tested and built, whether GitHub answers or not.
+  const hotfix = scope({ onMain: [], failing: "runs" });
+  assert.deepEqual([hotfix.status, hotfix.mode, hotfix.calls], [0, "full", []]);
+  // A pull request publishes nothing: it runs everything instead.
+  const pull = scope({ event: "pull_request", ref: "refs/pull/1/merge", base: "production", failing: "runs" });
+  assert.deepEqual([pull.status, pull.mode], [0, "full"]);
 });
