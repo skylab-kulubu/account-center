@@ -9,6 +9,7 @@ import {
 } from "@/lib/communication-preferences";
 import type { CommunicationPreferencesView, PreferenceCell, PreferenceChange } from "@/lib/communication-preferences";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
+import { log } from "@/server/observability/log";
 
 /**
  * Client for core `GET/PUT /v1/users/me/communication-preferences` (core
@@ -76,7 +77,7 @@ type EventPreferences = {
   messages: { email: PreferenceCell; push: PreferenceCell };
 };
 
-/** Older Core versions return only the News screen. */
+/** Without `eventPreferences` when Core sent none, or sent switches that could not be read. */
 export type CorePreferencesView = CommunicationPreferencesView & { eventPreferences?: EventPreferences };
 
 /** On a partial answer Core's empty News fields must never replace the previous screen. */
@@ -178,7 +179,11 @@ function rowOf(value: unknown, depth: number): unknown {
   };
 }
 
-/** Read the News e-mail screen and, when present, every Event switch. */
+/**
+ * Read the News e-mail screen and, when present, every Event switch. The two
+ * fail apart: Event switches that cannot be read are left out and logged, and
+ * the News screen stays.
+ */
 export function parseCoreScreen(value: unknown): CorePreferencesView {
   if (
     !isRecord(value) ||
@@ -199,7 +204,14 @@ export function parseCoreScreen(value: unknown): CorePreferencesView {
   };
   const view = parseCommunicationPreferencesView(projected);
   if (!view) throw new CoreCommunicationPreferencesError("contract");
-  return value.events === undefined ? view : { ...view, eventPreferences: parseEvents(value) };
+  if (value.events === undefined) return view;
+  try {
+    return { ...view, eventPreferences: parseEvents(value) };
+  } catch (error) {
+    if (!(error instanceof CoreCommunicationPreferencesError)) throw error;
+    log("warn", "event_preferences_unreadable");
+    return view;
+  }
 }
 
 /** Event switches default to on and never inherit from a team. Only push has a master switch. */

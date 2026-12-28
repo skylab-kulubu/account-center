@@ -132,7 +132,7 @@ describe("SkyNotify devices through the Account Center session", () => {
     transport.mockResolvedValueOnce(new Response("private", { status: 404 }));
     const response = await remove();
     expect(response.status).toBe(503);
-    await expect(response.json()).resolves.toEqual({ error: "devices_unavailable" });
+    await expect(response.json()).resolves.toEqual({ error: "devices_unavailable", code: "devices_unavailable" });
     expect(response.headers.get("set-cookie")).toContain("__Host-sky-account=rotated");
     expect(mocks.revokeSession).not.toHaveBeenCalled();
   });
@@ -158,7 +158,10 @@ describe("SkyNotify devices through the Account Center session", () => {
 
   it("ends the session only on a Keycloak refusal, never on the second SkyNotify 401", async () => {
     transport.mockImplementation(async () => new Response(null, { status: 401 }));
-    expect((await list()).status).toBe(401);
+    const refused = await list();
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get("content-type")).toBe("application/problem+json");
+    await expect(refused.json()).resolves.toMatchObject({ code: "inbox_reauthentication", instance: path.pathname });
     expect(transport).toHaveBeenCalledTimes(2);
     expect(mocks.revokeSession).not.toHaveBeenCalled();
     mocks.accessToken.mockRejectedValueOnce(new AccountReauthenticationRequiredError());

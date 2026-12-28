@@ -8,6 +8,7 @@ import {
   CoreCommunicationPreferencesHttpClient,
   parseCoreScreen,
 } from "@/server/core/communication-preferences-client";
+import { spyOnLog } from "@/test/log-capture";
 
 const baseUrl = new URL("https://api.yildizskylab.com");
 const accessToken = "server-held-user-token";
@@ -34,7 +35,10 @@ async function failureOf(promise: Promise<unknown>) {
   return error as CoreCommunicationPreferencesError;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const on = { explicit: null, enabled: true, origin: "default", effective: true };
 const off = { explicit: false, enabled: false, origin: "explicit", effective: false };
@@ -186,12 +190,21 @@ describe("Core communication preferences HTTP client", () => {
   });
 
   it.each([
-    ["no e-mail channel", { ...fixture, channels: ["push"] }],
-    ["partial GET", { ...fixture, partial: true }],
-    ["invalid partial flag", { ...fixture, partial: "false" }],
     ["missing push master for Event switches", { ...fixture, events }],
     ["missing organizers' e-mail", { ...full, events: { ...events, messages: { push: muted } } }],
     ["push still effective under a muted master", { ...full, events: { ...events, updates: { push: on } } }],
+    ["Event switches that are not an object", { ...full, events: null }],
+  ])("keeps the News screen on %s", (_, body) => {
+    const warnings = spyOnLog("warn");
+    expect(parseCoreScreen(body)).toEqual(parseCoreScreen(fixture));
+    expect(warnings).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(warnings.mock.calls[0]?.[0]))).toMatchObject({ msg: "event_preferences_unreadable" });
+  });
+
+  it.each([
+    ["no e-mail channel", { ...fixture, channels: ["push"] }],
+    ["partial GET", { ...fixture, partial: true }],
+    ["invalid partial flag", { ...fixture, partial: "false" }],
     ["a cell without e-mail", { ...fixture, master: { push: {} } }],
     ["teams that are not a list", { ...fixture, teams: {} }],
     ["no followable list", { ...fixture, followable: undefined }],

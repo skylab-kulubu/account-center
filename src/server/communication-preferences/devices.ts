@@ -6,6 +6,7 @@ import { accountAccessUnavailableResponse, authenticationRequiredResponse } from
 import { noStore, SESSION_COOKIE, sessionMutationHasExactOrigin, setSessionCookie } from "@/server/auth/http";
 import { logAuthEvent, requestCorrelationId } from "@/server/auth/logging";
 import { getAuthServices } from "@/server/auth/services";
+import { errorResponse, forbiddenResponse, problemResponse } from "@/server/error-response";
 import { toInboxProblem } from "@/server/inbox/problem";
 import { namesSkyNotify } from "@/server/inbox/service";
 import { isDeviceId } from "@/server/skynotify/devices";
@@ -13,21 +14,17 @@ import { SkyNotifyInboxError } from "@/server/skynotify/inbox-client";
 
 type DeviceAction = { kind: "list" } | { kind: "remove"; id: string };
 
-function failure(status: number, error: string) {
-  return noStore(NextResponse.json({ error }, { status }));
-}
-
 /** Keep the device endpoint independent of Core and of the person's sign-in sessions. */
 export async function handleDevices(request: NextRequest, action: DeviceAction) {
   const services = getAuthServices();
   const handle = request.cookies.get(SESSION_COOKIE)?.value;
   if (action.kind === "remove" && !sessionMutationHasExactOrigin(request, services.config)) {
-    return failure(403, "forbidden");
+    return forbiddenResponse();
   }
   const access = action.kind === "list"
     ? await services.sessionAccess.authenticate(handle)
     : await services.sessionAccess.authenticateMutation(handle, request.headers.get("x-csrf-token") ?? undefined, { allowRotation: true });
-  if (access.status === "forbidden") return failure(403, "forbidden");
+  if (access.status === "forbidden") return forbiddenResponse();
   if (access.status === "unavailable") return accountAccessUnavailableResponse();
   if (access.status !== "active") return authenticationRequiredResponse(access.status === "blocked");
 
@@ -37,8 +34,8 @@ export async function handleDevices(request: NextRequest, action: DeviceAction) 
     return response;
   };
   const client = services.skynotifyDevices;
-  if (!client) return finish(failure(503, "devices_unavailable"));
-  if (action.kind === "remove" && !isDeviceId(action.id)) return finish(failure(400, "invalid_device"));
+  if (!client) return finish(errorResponse({ error: "devices_unavailable" }, { status: 503 }));
+  if (action.kind === "remove" && !isDeviceId(action.id)) return finish(errorResponse({ error: "invalid_device" }, { status: 400 }));
 
   const send = async (token: string) => {
     if (!namesSkyNotify(token)) throw new SkyNotifyInboxError("not_enabled");
@@ -69,9 +66,7 @@ export async function handleDevices(request: NextRequest, action: DeviceAction) 
       return authenticationRequiredResponse(true);
     }
     // A missing registration returns 204. A 404 means the upstream lacks this route.
-    if (problem.status === 404 || problem.code === "inbox_not_enabled") return finish(failure(503, "devices_unavailable"));
-    return finish(noStore(NextResponse.json(problem, {
-      status: problem.status, headers: { "content-type": "application/problem+json" },
-    })));
+    if (problem.status === 404 || problem.code === "inbox_not_enabled") return finish(errorResponse({ error: "devices_unavailable" }, { status: 503 }));
+    return finish(problemResponse(request, problem));
   }
 }
