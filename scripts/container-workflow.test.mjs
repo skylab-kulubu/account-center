@@ -45,12 +45,13 @@ test("promotes the digest main published to production without rebuilding it", (
   const publish = job("publish");
   const promote = job("promote");
   assert.ok(publish.indexOf('docker push "$target"') < publish.indexOf("Record the digest the registry stored"));
-  assert.match(publish, /name: account-center-published-\$\{\{ github\.sha \}\}/);
 
   assert.match(promote, /needs\.scope\.outputs\.mode == 'tested'/);
-  assert.match(promote, /name: account-center-published-\$\{\{ needs\.scope\.outputs\.tested-sha \}\}/);
-  assert.match(promote, /run-id: \$\{\{ needs\.scope\.outputs\.tested-run-id \}\}/);
-  assert.match(promote, /source="\$IMAGE@\$published"/);
+  // The tag alone is not trusted: the attestation must name main and the tested commit.
+  assert.match(promote, /inspect --raw "\$IMAGE:sha-\$\{TESTED_SHA::7\}"/);
+  assert.match(promote, /--source-ref refs\/heads\/main \\\n +--source-digest "\$TESTED_SHA" \\\n +--signer-workflow "\$SIGNER"/);
+  assert.match(promote, /PUBLISHED: \$\{\{ steps\.tested\.outputs\.digest \}\}/);
+  assert.match(promote, /source="\$IMAGE@\$PUBLISHED"/);
   assert.doesNotMatch(promote, /main-\$\{TESTED_SHA/);
   assert.match(promote, /imagetools create --prefer-index=false/);
   assert.match(promote, /test "\$\(pushed_digest "\$target"\)" = "\$source_digest"/);
@@ -190,7 +191,6 @@ test("promotes a tree whose main run was green once, even if a later re-run is r
     const answers = {
       commits: { tree: { sha: "tree" } },
       jobs: { jobs: jobs.map(([conclusion, name]) => ({ conclusion, name })) },
-      artifacts: { artifacts: [{ expired: false }] },
       runs: { workflow_runs: [{ id: 7, head_sha: sha, ...run }] },
     };
     const script = `set -euo pipefail
@@ -200,7 +200,6 @@ gh() {
   case "$*" in
     *git/commits*) answer=commits ;;
     *'/jobs?filter=all&'*) answer=jobs ;;
-    */artifacts*) answer=artifacts ;;
     *ci.yml/runs*) answer=runs ;;
     *) echo "unexpected: $*" >&2; return 9 ;;
   esac
@@ -218,8 +217,8 @@ tested_on_main || echo none`;
   };
   const green = [["success", "publish"], ["success", "gate"]];
   const red = [["failure", "publish"], ["failure", "gate"]];
-  assert.equal(tested({ conclusion: "success", run_attempt: 1 }, green), `${sha} 7`);
-  assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...green, ...red]), `${sha} 7`);
+  assert.equal(tested({ conclusion: "success", run_attempt: 1 }, green), sha);
+  assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...green, ...red]), sha);
   assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...red, ...red]), "none");
   assert.equal(tested({ conclusion: "failure", run_attempt: 1 }, red), "none");
 });

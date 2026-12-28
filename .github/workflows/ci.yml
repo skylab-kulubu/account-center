@@ -46,7 +46,6 @@ jobs:
       migrations: ${{ steps.scope.outputs.migrations }}
       docker: ${{ steps.scope.outputs.docker }}
       tested-sha: ${{ steps.scope.outputs.tested-sha }}
-      tested-run-id: ${{ steps.scope.outputs.tested-run-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,10 +67,10 @@ jobs:
             echo "mode $1: every job" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           }
-          # A push to main whose gate passed tested this tree in full, published main-<sha7> and kept
-          # the digest it pushed (artifact account-center-published-<sha>, read by promote). The jobs of
-          # every attempt count: "Re-run all jobs" of a published commit ends red (publish does not
-          # overwrite the image), and the first attempt's image is still the tested one.
+          # A push to main whose gate passed tested this tree in full and published its image as
+          # sha-<sha7>, which promote reads. The jobs of every attempt count: "Re-run all jobs" of a
+          # published commit ends red (publish does not overwrite the image), and the first attempt's
+          # image is still the tested one.
           tested_on_main() {
             local tree run_id head_sha jobs
             tree=$(git rev-parse 'HEAD^{tree}')
@@ -83,11 +82,8 @@ jobs:
               if ! grep -qxF 'success gate' <<<"$jobs" || ! grep -qxF 'success publish' <<<"$jobs"; then
                 continue
               fi
-              if [[ $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?name=account-center-published-$head_sha" \
-                --jq '[.artifacts[] | select(.expired | not)] | length') -gt 0 ]]; then
-                echo "$head_sha $run_id"
-                return 0
-              fi
+              echo "$head_sha"
+              return 0
               # Success is filtered with jq, not the API's status= filter: that list leaves some green runs out
               # for hours (2026-12-04: a tested main run was missing, so a production push rebuilt instead of promoting).
             done < <(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
@@ -100,10 +96,8 @@ jobs:
             [[ $FULL_CI_LABEL == true ]] && select_all full
           elif [[ ($EVENT == push && $REF == refs/heads/production) || $EVENT == pull_request ]]; then
             if tested=$(tested_on_main); then
-              read -r tested_sha tested_run_id <<<"$tested"
-              printf 'mode=tested\ncode=false\ne2e=false\nmigrations=false\ndocker=false\ntested-sha=%s\ntested-run-id=%s\n' \
-                "$tested_sha" "$tested_run_id" >> "$GITHUB_OUTPUT"
-              echo "mode tested: main $tested_sha already tested this tree; nothing runs again" | tee -a "$GITHUB_STEP_SUMMARY"
+              printf 'mode=tested\ncode=false\ne2e=false\nmigrations=false\ndocker=false\ntested-sha=%s\n' "$tested" >> "$GITHUB_OUTPUT"
+              echo "mode tested: main $tested already tested this tree; nothing runs again" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             select_all full
@@ -544,9 +538,6 @@ jobs:
           for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
             test "sha256:$(pushed_digest "$target")" = "$digest"
           done
-          mkdir -p "$RUNNER_TEMP/published"
-          printf '%s\n' "$digest" > "$RUNNER_TEMP/published/digest"
-          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/published/commit"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
       # SLSA build provenance of the published digest, signed by this workflow (Sigstore) and pushed
@@ -558,13 +549,6 @@ jobs:
           subject-digest: ${{ steps.record.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
-      # promote reads the digest from here, not from the mutable main-<sha7> tag.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: account-center-published-${{ github.sha }}
-          path: ${{ runner.temp }}/published
-          if-no-files-found: error
-          retention-days: 90
 
   # Trivy scan (HIGH and CRITICAL, into code scanning) of the image publish pushed, by e-skylab's
   # shared workflow, pinned to a full commit SHA and its release. It reports, it never
@@ -586,8 +570,8 @@ jobs:
   # tested mode, push to production: the main image of the same tree gets the production tags and
   # the production commit's sha-<sha7>. No
   # build: the registry copies the manifest, so production runs the bytes main tested. The source is
-  # the digest publish recorded in that main run, not the main-<sha7> tag, which anyone with write
-  # access to the package could move.
+  # that main commit's sha-<sha7>. Anyone with write access to the package could move the tag, so its
+  # digest is promoted only with an attestation that this workflow built it from that commit on main.
   promote:
     needs: scope
     if: needs.scope.outputs.mode == 'tested' && github.event_name == 'push' && github.ref == 'refs/heads/production'
@@ -596,56 +580,51 @@ jobs:
     permissions:
       contents: read
       packages: write
-      actions: read
       # Reads the tested digest's attestation.
       attestations: read
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: account-center-published-${{ needs.scope.outputs.tested-sha }}
-          path: ${{ runner.temp }}/published
-          run-id: ${{ needs.scope.outputs.tested-run-id }}
-          github-token: ${{ github.token }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # The tested digest must carry this repository's attestation, signed by this
-      # workflow on a GitHub-hosted runner. Otherwise the job fails here: nothing is promoted, nothing
+      # The tested digest must carry this repository's attestation for the tested main commit, signed by
+      # this workflow on a GitHub-hosted runner. Otherwise the job fails here: nothing is promoted, nothing
       # is rebuilt.
       - name: Verify the tested image's attestation
+        id: tested
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNER: ${{ github.repository }}/.github/workflows/ci.yml
+          TESTED_SHA: ${{ needs.scope.outputs.tested-sha }}
         run: |
           set -euo pipefail
-          published=$(cat "$RUNNER_TEMP/published/digest")
-          [[ $published =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ $TESTED_SHA =~ ^[0-9a-f]{40}$ ]]
+          published=sha256:$(docker buildx imagetools inspect --raw "$IMAGE:sha-${TESTED_SHA::7}" | sha256sum | cut -d' ' -f1)
           # Three tries for a network error; a failed verification also fails the job after the third.
           for i in 1 2 3; do
             if gh attestation verify "oci://$IMAGE@$published" \
               --repo "$GITHUB_REPOSITORY" \
+              --source-ref refs/heads/main \
+              --source-digest "$TESTED_SHA" \
               --signer-workflow "$SIGNER" \
               --deny-self-hosted-runners; then
+              echo "digest=$published" >> "$GITHUB_OUTPUT"
               echo "Attestation verified: \`$IMAGE@$published\` (signer $SIGNER)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             if (( i < 3 )); then sleep 10; fi
           done
-          echo "$IMAGE@$published has no valid attestation from $GITHUB_REPOSITORY signed by $SIGNER: not promoted, not rebuilt." >&2
+          echo "$IMAGE@$published has no valid attestation from $GITHUB_REPOSITORY main $TESTED_SHA signed by $SIGNER: not promoted, not rebuilt." >&2
           exit 1
       - name: Promote the tested main image to production
         env:
-          TESTED_SHA: ${{ needs.scope.outputs.tested-sha }}
+          PUBLISHED: ${{ steps.tested.outputs.digest }}
         run: |
           set -euo pipefail
-          [[ $TESTED_SHA =~ ^[0-9a-f]{40}$ ]]
-          test "$(cat "$RUNNER_TEMP/published/commit")" = "$TESTED_SHA"
-          published=$(cat "$RUNNER_TEMP/published/digest")
-          [[ $published =~ ^sha256:[0-9a-f]{64}$ ]]
-          source="$IMAGE@$published"
+          [[ $PUBLISHED =~ ^sha256:[0-9a-f]{64}$ ]]
+          source="$IMAGE@$PUBLISHED"
           # tag_exists REF: 0 it exists, 1 it does not. Only the registry's "not found" for this tag
           # means no; any other error is tried three times, then stops the job. Call it in a condition.
           tag_exists() {
@@ -675,7 +654,7 @@ jobs:
           }
           digest() { docker buildx imagetools inspect --raw "$1" | sha256sum | cut -d' ' -f1; }
           source_digest=$(digest "$source")
-          test "sha256:$source_digest" = "$published"
+          test "sha256:$source_digest" = "$PUBLISHED"
           # sha-<sha7> never moves: an existing one must already name this image.
           if tag_exists "$IMAGE:sha-${GITHUB_SHA::7}"; then
             existing=$(digest "$IMAGE:sha-${GITHUB_SHA::7}")
