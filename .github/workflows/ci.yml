@@ -49,8 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A pull request checks out GitHub's merge commit: HEAD^1 is the base it merges into.
-          fetch-depth: 2
+          # A pull request checks out GitHub's merge commit: HEAD^1 is the base it merges into. The
+          # full history tells whether main ever had this tree.
+          fetch-depth: 0
 
       - name: Choose the mode and the jobs
         id: scope
@@ -67,38 +68,57 @@ jobs:
             echo "mode $1: every job" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           }
-          # A push to main whose gate passed tested this tree in full and published its image as
-          # sha-<sha7>, which promote reads. The jobs of every attempt count: "Re-run all jobs" of a
-          # published commit ends red (publish does not overwrite the image), and the first attempt's
-          # image is still the tested one.
+          # read_api ARGS: gh api, tried three times.
+          read_api() {
+            local i answer
+            for i in 1 2 3; do
+              if answer=$(gh api "$@"); then printf '%s\n' "$answer"; return 0; fi
+              if (( i < 3 )); then sleep 15; fi
+            done
+            return 1
+          }
+          # tested_on_main: the main commit whose push tested this tree in full (gate passed) and
+          # published its image as sha-<sha7>, which promote reads. Returns 1 when there is none: main
+          # never had this tree, or no run of it was green. Returns 2 when main has the tree but its
+          # runs could not be read. The jobs of every attempt count: "Re-run all jobs" of a published
+          # commit ends red (publish does not overwrite the image), and the first attempt's image is
+          # still the tested one.
           tested_on_main() {
-            local tree run_id head_sha jobs
-            tree=$(git rev-parse 'HEAD^{tree}')
-            while read -r run_id head_sha; do
-              [[ $run_id =~ ^[0-9]+$ && $head_sha =~ ^[0-9a-f]{40}$ ]] || continue
-              [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head_sha" --jq .tree.sha) == "$tree" ]] || continue
-              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=all&per_page=100" \
-                --jq '.jobs[] | "\(.conclusion) \(.name)"')
-              if ! grep -qxF 'success gate' <<<"$jobs" || ! grep -qxF 'success publish' <<<"$jobs"; then
-                continue
-              fi
-              echo "$head_sha"
-              return 0
+            local tree commits head_sha runs run_id jobs
+            tree=$(git rev-parse 'HEAD^{tree}') || return 2
+            commits=$(git log origin/main --format='%H %T') || return 2
+            commits=$(awk -v tree="$tree" '$2 == tree { print $1 }' <<<"$commits") || return 2
+            for head_sha in $commits; do
               # Success is filtered with jq, not the API's status= filter: that list leaves some green runs out
               # for hours (2026-12-04: a tested main run was missing, so a production push rebuilt instead of promoting).
-            done < <(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-              -f branch=main -f event=push -f per_page=50 \
-              --jq '.workflow_runs[] | select(.conclusion == "success" or .run_attempt > 1) | "\(.id) \(.head_sha)"')
+              runs=$(read_api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head_sha&branch=main&event=push&per_page=50" \
+                --jq '.workflow_runs[] | select(.conclusion == "success" or .run_attempt > 1) | .id') || return 2
+              for run_id in $runs; do
+                jobs=$(read_api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=all&per_page=100" \
+                  --jq '.jobs[] | "\(.conclusion) \(.name)"') || return 2
+                if grep -qxF 'success gate' <<<"$jobs" && grep -qxF 'success publish' <<<"$jobs"; then
+                  echo "$head_sha"
+                  return 0
+                fi
+              done
+            done
             return 1
           }
 
           if [[ $EVENT == pull_request && $BASE_REF == main ]]; then
             [[ $FULL_CI_LABEL == true ]] && select_all full
           elif [[ ($EVENT == push && $REF == refs/heads/production) || $EVENT == pull_request ]]; then
-            if tested=$(tested_on_main); then
+            unread=0
+            tested=$(tested_on_main) || unread=$(( $? == 2 ))
+            if [[ -n $tested ]]; then
               printf 'mode=tested\ncode=false\ne2e=false\nmigrations=false\ndocker=false\ntested-sha=%s\n' "$tested" >> "$GITHUB_OUTPUT"
               echo "mode tested: main $tested already tested this tree; nothing runs again" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
+            fi
+            # A pull request publishes nothing, so there the full run is a safe answer.
+            if (( unread )) && [[ $EVENT == push ]]; then
+              echo "main has this tree, but its test run could not be read from GitHub: stopped, nothing is rebuilt or deployed. Re-run this job when GitHub answers." | tee -a "$GITHUB_STEP_SUMMARY" >&2
+              exit 1
             fi
             select_all full
           else
@@ -515,20 +535,27 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          # pushed_digest REF: the digest of a tag just pushed. GHCR may answer "not found" for a few
-          # seconds; only that answer is tried again.
-          pushed_digest() {
-            local i
-            for i in 1 2 3 4 5; do
+          # tag_shows REF DIGEST: waits until a tag just pushed shows this digest. For a few seconds GHCR
+          # may answer "not found" or the tag's old digest; only these are read again, seven reads and
+          # 42 seconds at most for all tags of a step. Any other error stops at once.
+          stale=0
+          tag_shows() {
+            local shown
+            while :; do
               if docker buildx imagetools inspect --raw "$1" >"$RUNNER_TEMP/raw" 2>"$RUNNER_TEMP/error"; then
-                sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1
-                return 0
+                shown="sha256:$(sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1)"
+                if [[ $shown == "$2" ]]; then return 0; fi
+              elif [[ $(<"$RUNNER_TEMP/error") == "ERROR: $1: not found" ]]; then
+                shown="not found"
+              else
+                echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
+                return 1
               fi
-              if (( i == 5 )) || [[ $(<"$RUNNER_TEMP/error") != "ERROR: $1: not found" ]]; then break; fi
-              sleep $(( i * 2 ))
+              stale=$(( stale + 1 ))
+              echo "$1 does not show the pushed image yet (read $stale of 7): expected $2, got $shown" >&2
+              if (( stale == 7 )); then return 1; fi
+              sleep $(( stale * 2 ))
             done
-            echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
-            return 1
           }
           # The registry digest of the pushed manifest; every tag must name it.
           repo_digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$BRANCH" \
@@ -536,7 +563,7 @@ jobs:
           digest=${repo_digest#"$IMAGE@"}
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
-            test "sha256:$(pushed_digest "$target")" = "$digest"
+            tag_shows "$target" "$digest"
           done
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published \`$IMAGE@$digest\` as \`$BRANCH\`, \`$BRANCH-${GITHUB_SHA::7}\`, \`sha-${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
@@ -637,20 +664,27 @@ jobs:
             echo "$1 could not be read: $error" >&2
             exit 1
           }
-          # pushed_digest REF: the digest of a tag just pushed. GHCR may answer "not found" for a few
-          # seconds; only that answer is tried again.
-          pushed_digest() {
-            local i
-            for i in 1 2 3 4 5; do
+          # tag_shows REF DIGEST: waits until a tag just pushed shows this digest. For a few seconds GHCR
+          # may answer "not found" or the tag's old digest; only these are read again, seven reads and
+          # 42 seconds at most for all tags of a step. Any other error stops at once.
+          stale=0
+          tag_shows() {
+            local shown
+            while :; do
               if docker buildx imagetools inspect --raw "$1" >"$RUNNER_TEMP/raw" 2>"$RUNNER_TEMP/error"; then
-                sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1
-                return 0
+                shown="sha256:$(sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1)"
+                if [[ $shown == "$2" ]]; then return 0; fi
+              elif [[ $(<"$RUNNER_TEMP/error") == "ERROR: $1: not found" ]]; then
+                shown="not found"
+              else
+                echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
+                return 1
               fi
-              if (( i == 5 )) || [[ $(<"$RUNNER_TEMP/error") != "ERROR: $1: not found" ]]; then break; fi
-              sleep $(( i * 2 ))
+              stale=$(( stale + 1 ))
+              echo "$1 does not show the pushed image yet (read $stale of 7): expected $2, got $shown" >&2
+              if (( stale == 7 )); then return 1; fi
+              sleep $(( stale * 2 ))
             done
-            echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
-            return 1
           }
           digest() { docker buildx imagetools inspect --raw "$1" | sha256sum | cut -d' ' -f1; }
           source_digest=$(digest "$source")
@@ -666,7 +700,7 @@ jobs:
           docker buildx imagetools create --prefer-index=false \
             --tag "$IMAGE:production" --tag "$IMAGE:production-${GITHUB_SHA::7}" --tag "$IMAGE:sha-${GITHUB_SHA::7}" "$source"
           for target in "$IMAGE:production" "$IMAGE:production-${GITHUB_SHA::7}" "$IMAGE:sha-${GITHUB_SHA::7}"; do
-            test "$(pushed_digest "$target")" = "$source_digest"
+            tag_shows "$target" "sha256:$source_digest"
           done
           {
             echo "### Promoted, not rebuilt"
