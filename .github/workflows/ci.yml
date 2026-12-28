@@ -69,14 +69,16 @@ jobs:
             exit 0
           }
           # A push to main whose gate passed tested this tree in full, published main-<sha7> and kept
-          # the digest it pushed (artifact account-center-published-<sha>, read by promote).
+          # the digest it pushed (artifact account-center-published-<sha>, read by promote). The jobs of
+          # every attempt count: "Re-run all jobs" of a published commit ends red (publish does not
+          # overwrite the image), and the first attempt's image is still the tested one.
           tested_on_main() {
             local tree run_id head_sha jobs
             tree=$(git rev-parse 'HEAD^{tree}')
             while read -r run_id head_sha; do
               [[ $run_id =~ ^[0-9]+$ && $head_sha =~ ^[0-9a-f]{40}$ ]] || continue
               [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head_sha" --jq .tree.sha) == "$tree" ]] || continue
-              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=all&per_page=100" \
                 --jq '.jobs[] | "\(.conclusion) \(.name)"')
               if ! grep -qxF 'success gate' <<<"$jobs" || ! grep -qxF 'success publish' <<<"$jobs"; then
                 continue
@@ -90,7 +92,7 @@ jobs:
               # for hours (2026-12-04: a tested main run was missing, so a production push rebuilt instead of promoting).
             done < <(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
               -f branch=main -f event=push -f per_page=50 \
-              --jq '.workflow_runs[] | select(.status == "completed" and .conclusion == "success") | "\(.id) \(.head_sha)"')
+              --jq '.workflow_runs[] | select(.conclusion == "success" or .run_attempt > 1) | "\(.id) \(.head_sha)"')
             return 1
           }
 
@@ -495,42 +497,24 @@ jobs:
             echo "$1 could not be read: $error" >&2
             exit 1
           }
-          # pushed_digest REF: the digest of a tag just pushed. GHCR may answer "not found" for a few
-          # seconds; only that answer is tried again.
-          pushed_digest() {
-            local i
-            for i in 1 2 3 4 5; do
-              if docker buildx imagetools inspect --raw "$1" >"$RUNNER_TEMP/raw" 2>"$RUNNER_TEMP/error"; then
-                sha256sum <"$RUNNER_TEMP/raw" | cut -d' ' -f1
-                return 0
-              fi
-              if (( i == 5 )) || [[ $(<"$RUNNER_TEMP/error") != "ERROR: $1: not found" ]]; then break; fi
-              sleep $(( i * 2 ))
-            done
-            echo "$1 was pushed but could not be read: $(<"$RUNNER_TEMP/error")" >&2
-            return 1
-          }
           source_image_id="$(docker image inspect --format '{{.Id}}' "$CANDIDATE_IMAGE")"
-          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}"; do
+          # sha-<sha7> never moves, and it is checked before any tag is pushed. If it names another image
+          # (a re-run that built again), the job stops here, as e-skylab's ghcr-yayin.yml does. If it names
+          # this image (only this job was re-run), the pushes below change nothing. The runner's Docker
+          # keeps images in containerd, where an image's ID is its manifest's digest.
+          sha_tag="$IMAGE:sha-${GITHUB_SHA::7}"
+          if tag_exists "$sha_tag"; then
+            existing=$(docker buildx imagetools inspect --raw "$sha_tag" | sha256sum | cut -d' ' -f1)
+            if [[ "sha256:$existing" != "$source_image_id" ]]; then
+              echo "$sha_tag zaten var; değişmez etiket yeniden yazılmaz (yeniden koşu ise önceki koşunun imajı kullanılır)." >&2
+              exit 1
+            fi
+          fi
+          for target in "$IMAGE:$BRANCH" "$IMAGE:$BRANCH-${GITHUB_SHA::7}" "$sha_tag"; do
             docker image tag "$CANDIDATE_IMAGE" "$target"
             test "$(docker image inspect --format '{{.Id}}' "$target")" = "$source_image_id"
             docker push "$target"
           done
-          # sha-<sha7> never moves: if it exists (a re-run) it must already name the image
-          # just pushed, and is left as it is; otherwise it is pushed.
-          sha_tag="$IMAGE:sha-${GITHUB_SHA::7}"
-          if tag_exists "$sha_tag"; then
-            existing=$(docker buildx imagetools inspect --raw "$sha_tag" | sha256sum | cut -d' ' -f1)
-            pushed=$(pushed_digest "$IMAGE:$BRANCH-${GITHUB_SHA::7}")
-            if [[ $existing != "$pushed" ]]; then
-              echo "$sha_tag already names sha256:$existing, not this image (sha256:$pushed); it is not moved." >&2
-              exit 1
-            fi
-          else
-            docker image tag "$CANDIDATE_IMAGE" "$sha_tag"
-            test "$(docker image inspect --format '{{.Id}}' "$sha_tag")" = "$source_image_id"
-            docker push "$sha_tag"
-          fi
       - name: Record the digest the registry stored
         id: record
         env:
