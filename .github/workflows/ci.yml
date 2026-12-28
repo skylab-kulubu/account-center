@@ -383,6 +383,8 @@ jobs:
           tags: ${{ env.CANDIDATE_IMAGE }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # The last stage, with its apk upgrade, runs on every build instead of coming from the cache.
+          no-cache-filters: runner
       - name: Smoke-test candidate image
         env:
           EXPECTED_IMAGE_ID: ${{ steps.candidate.outputs.imageid }}
@@ -592,7 +594,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: skylab-kulubu/e-skylab/.github/workflows/imaj-tarama.yml@a7b2b7b70a8fa42c08299fc6f6b0884966534f11 # v5.0.0
+    uses: skylab-kulubu/e-skylab/.github/workflows/imaj-tarama.yml@195ce6a56cdcb92b8826efe96d64ba8650f87e08 # v6.0.0
     with:
       imaj: ghcr.io/skylab-kulubu/account-center
       etiketler: ${{ github.ref_name }}
