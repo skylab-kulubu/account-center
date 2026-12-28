@@ -354,6 +354,8 @@ Sonraki bir yayında doğrulanan tabloyu ya da sütunu kaldırırsanız kaldıra
 
 **Göç işi.** `node scripts/migrate.mjs` aynı imajın yalnız göç giriş noktasıdır; yayın hattı onu dağıtımdan önce tek seferlik bir kapta koşar ([ADR 0050](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0050-secrets-rotate-nightly-and-database-logins-alternate.md), [ADR 0105](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0105-production-changes-go-through-an-approved-github-pipeline-and-a-pull-agent-applies-them-on-the-server.md)). Port açmaz, veritabanı adresinden başka ayar okumaz: `DATABASE_MIGRATIONS_URL` (şemanın sahibi rol; yalnız göç işinin ortamında), yoksa `DATABASE_URL`. Kilit (`pg_advisory_xact_lock(781904214)`, dosya başına) ve dosyaların `SET LOCAL lock_timeout`'u aynıdır. Çıkış 0 (uygulandı ya da yapacak iş yok), 1 (göç ya da veritabanı hatası; başarısız dosyanın transaction'ı geri alınır), 2 (ayar). Stdout'un son satırı makinece okunur rapordur: `{"event":"migrations","ok":true,"from":…,"to":…,"latest":…,"applied":[…],…}` (dosya adları; `from`/`to` öncesi ve sonrası kayıtlı en yeni ad, yoksa `null`; `from` ilk kilitten önce okunur); hatada `"ok":false` ve `"error"`. Uygulama açılışta göç çalıştırmadığı için bu düzende yalnız okur/yazar rolüyle açılır.
 
+**Eski imaj, yeni şema.** Geri alınan bir yayının migration'ları veritabanında kalır. Veritabanı imajdan yeniyse imaj hiçbir migration uygulamadan açılır; `/api/ready` yalnız o imajın istediği tabloları ve kayıtları arar. Yayın hattı önceki imaja buna güvenerek döner. Bu, imajın açıldığını söyler, her sorgusunun çalıştığını değil: önceki imajın kullandığı bir tabloyu ya da sütunu kaldıran migration sonraki bir yayına bırakılır.
+
 ## Test
 
 ```bash
