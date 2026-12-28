@@ -38,7 +38,9 @@ function withoutLockTimeout(files, since) {
 test("new migrations set lock_timeout", async () => {
   const directory = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
   const files = {};
-  for (const name of (await readdir(directory)).filter((entry) => entry.endsWith(".sql"))) {
+  const names = (await readdir(directory)).filter((name) => name.endsWith(".sql") && !name.endsWith(".verify.sql"));
+  for (const name of names) {
+    assert.match(name, /^\d{4}_[a-z0-9_]+\.sql$/, "unexpected migration name");
     files[name] = await readFile(join(directory, name), "utf8");
   }
 
