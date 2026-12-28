@@ -198,20 +198,21 @@ ${stepScript("Publish the verified image without rebuilding")}`;
 });
 
 /**
- * Runs the scope step for a tree that the main commits `onMain` have. `failing` names the GitHub
- * answers that cannot be read ("runs", "jobs").
+ * Runs the scope step for a tree that the main commits `onMain` have. `looks` is what GitHub answers
+ * each time the runs are listed, the last one repeats: the run's status (null: no run) and its jobs.
+ * `failing` names what cannot be read ("log", "runs", "jobs").
  */
-function scope({ event = "push", ref = "refs/heads/production", base = "", onMain = ["b"], run = {}, jobs = [], failing = "" }) {
+function scope({ event = "push", ref = "refs/heads/production", base = "", onMain = ["b"], looks = [], failing = "" }) {
   const directory = mkdtempSync(join(tmpdir(), "scope-"));
   try {
     const script = `git() {
   case "$1" in
     rev-parse) echo tree ;;
-    log) echo "${"c".repeat(40)} other"; for c in $ON_MAIN; do echo "$c tree"; done ;;
+    log) [[ $FAILING != log ]] || return 128; echo "${"c".repeat(40)} other"; for c in $ON_MAIN; do echo "$c tree"; done ;;
     *) echo "unexpected: git $*" >&2; return 9 ;;
   esac
 }
-sleep() { :; }
+sleep() { SECONDS=$(( SECONDS + $1 )); }
 gh() {
   local answer
   case "$2" in
@@ -221,7 +222,7 @@ gh() {
   esac
   echo "$answer" >>"$CALLS"
   if [[ $answer == "$FAILING" ]]; then echo '{"message":"down"}'; echo "gh: HTTP 503" >&2; return 1; fi
-  jq -r ".$answer | $4" <<<"$ANSWERS"
+  jq -r --argjson look "$(grep -c runs "$CALLS")" "(.[\\$look - 1] // last).$answer | $4" <<<"$ANSWERS"
 }
 ${stepScript("Choose the mode and the jobs")}`;
     const reply = spawnSync("bash", ["-c", script], {
@@ -230,10 +231,10 @@ ${stepScript("Choose the mode and the jobs")}`;
         PATH: process.env.PATH, GITHUB_REPOSITORY: "o/r", EVENT: event, REF: ref, BASE_REF: base, FULL_CI_LABEL: "false",
         GITHUB_OUTPUT: join(directory, "output"), GITHUB_STEP_SUMMARY: join(directory, "summary"), CALLS: join(directory, "calls"),
         ON_MAIN: onMain.map((c) => c.repeat(40)).join(" "), FAILING: failing,
-        ANSWERS: JSON.stringify({
+        ANSWERS: JSON.stringify(looks.map(([status, jobs = []]) => ({
+          runs: { workflow_runs: status === null ? [] : [{ id: 7, status, run_attempt: 1, conclusion: conclusionOf(status, jobs) }] },
           jobs: { jobs: jobs.map(([conclusion, name]) => ({ conclusion, name })) },
-          runs: { workflow_runs: [{ id: 7, conclusion: "success", run_attempt: 1, ...run }] },
-        }),
+        }))),
       },
     });
     const read = (name) => (existsSync(join(directory, name)) ? readFileSync(join(directory, name), "utf8").trim().split("\n") : []);
@@ -244,35 +245,130 @@ ${stepScript("Choose the mode and the jobs")}`;
   }
 }
 
+/** A run's own result: null while it is going, else its last attempt's. */
+const conclusionOf = (status, jobs) => (status === "completed" ? (jobs.at(-1)?.[0] ?? "failure") : null);
+
 const GREEN = [["success", "publish"], ["success", "gate"]];
 const RED = [["failure", "publish"], ["failure", "gate"]];
 
-test("promotes a tree whose main run was green once, even if a later re-run is red", () => {
-  const promoted = { mode: "tested", tested: "b".repeat(40) };
-  const mode = (options) => {
-    const { status, mode: chosen, tested } = scope(options);
-    assert.equal(status, 0);
-    return { mode: chosen, tested };
-  };
-  assert.deepEqual(mode({ jobs: GREEN }), promoted);
-  assert.deepEqual(mode({ run: { conclusion: "failure", run_attempt: 2 }, jobs: [...GREEN, ...RED] }), promoted);
-  assert.deepEqual(mode({ run: { conclusion: "failure", run_attempt: 2 }, jobs: [...RED, ...RED] }), { mode: "full", tested: undefined });
-  assert.deepEqual(mode({ run: { conclusion: "failure" }, jobs: RED }), { mode: "full", tested: undefined });
+const PROMOTED = [0, "tested", "b".repeat(40)];
+const STOPPED = [1, undefined, undefined];
+const chosen = ({ status, mode, tested }) => [status, mode, tested];
+const looked = ({ calls }) => calls.filter((call) => call === "runs").length;
+
+test("promotes a tree whose main run was green once, whatever the run's own result is", () => {
+  assert.deepEqual(chosen(scope({ looks: [["completed", GREEN]] })), PROMOTED);
+  assert.deepEqual(chosen(scope({ looks: [["completed", [...GREEN, ...RED]]] })), PROMOTED);
+  // publish and gate are green, only the scan is still going.
+  const scanning = scope({ looks: [["in_progress", GREEN]] });
+  assert.deepEqual([chosen(scanning), looked(scanning)], [PROMOTED, 1]);
 });
 
-test("a production push stops when main has its tree but GitHub cannot be read", () => {
+test("a production push stops when main has its tree but no green run of it", () => {
+  const failed = scope({ looks: [["completed", RED]] });
+  assert.deepEqual([chosen(failed), looked(failed)], [STOPPED, 1]);
+  assert.match(failed.error, /main has this tree, but no run of it is green: stopped, nothing is rebuilt.* gh workflow run ci\.yml --ref production/);
+  // GitHub may list a run late: an empty list is read again for 5 minutes.
+  const late = scope({ looks: [[null], [null], ["in_progress"], ["completed", GREEN]] });
+  assert.deepEqual([chosen(late), looked(late)], [PROMOTED, 4]);
+  const missing = scope({ looks: [[null]] });
+  assert.deepEqual([chosen(missing), looked(missing)], [STOPPED, 6]);
+  assert.match(missing.error, /GitHub lists no run of it: stopped/);
+  // A run still going is waited for, 30 minutes at most.
+  const waited = scope({ looks: [["queued"], ["in_progress"], ["completed", GREEN]] });
+  assert.deepEqual([chosen(waited), looked(waited)], [PROMOTED, 3]);
+  const red = scope({ looks: [["in_progress"], ["completed", RED]] });
+  assert.deepEqual([chosen(red), looked(red)], [STOPPED, 2]);
+  const slow = scope({ looks: [["in_progress"]] });
+  assert.deepEqual(chosen(slow), STOPPED);
+  assert.ok(looked(slow) >= 30 && looked(slow) <= 32, `${looked(slow)}`);
+  assert.match(slow.error, /still going after 30 minutes: stopped/);
+});
+
+test("a production push stops when git or GitHub cannot be read", () => {
   for (const failing of ["runs", "jobs"]) {
-    const { status, mode, calls, error } = scope({ jobs: GREEN, failing });
-    assert.equal(status, 1);
-    assert.equal(mode, undefined);
-    assert.equal(calls.filter((call) => call === failing).length, 3);
-    assert.match(error, /gh: HTTP 503/);
-    assert.match(error, /main has this tree, but its test run could not be read from GitHub: stopped, nothing is rebuilt/);
+    const unread = scope({ looks: [["completed", GREEN]], failing });
+    assert.deepEqual(chosen(unread), STOPPED);
+    assert.equal(unread.calls.filter((call) => call === failing).length, 3);
+    assert.match(unread.error, /gh: HTTP 503/);
+    assert.match(unread.error, /whether main tested this tree could not be read: stopped, nothing is rebuilt/);
   }
-  // A tree main never had (a hotfix) is tested and built, whether GitHub answers or not.
+  assert.deepEqual(chosen(scope({ looks: [["completed", GREEN]], failing: "log" })), STOPPED);
+});
+
+test("a tree main never had, and any pull request, still runs everything", () => {
+  const FULL = [0, "full", undefined];
+  // A hotfix straight on production does not need GitHub's answer.
   const hotfix = scope({ onMain: [], failing: "runs" });
-  assert.deepEqual([hotfix.status, hotfix.mode, hotfix.calls], [0, "full", []]);
-  // A pull request publishes nothing: it runs everything instead.
-  const pull = scope({ event: "pull_request", ref: "refs/pull/1/merge", base: "production", failing: "runs" });
-  assert.deepEqual([pull.status, pull.mode], [0, "full"]);
+  assert.deepEqual([chosen(hotfix), hotfix.calls], [FULL, []]);
+  // The way out of a stop: a manual run on production.
+  assert.deepEqual(chosen(scope({ event: "workflow_dispatch", looks: [["completed", RED]] })), FULL);
+  // A pull request publishes nothing, so it neither stops nor waits.
+  const pull = { event: "pull_request", ref: "refs/pull/1/merge", base: "production" };
+  assert.deepEqual(chosen(scope({ ...pull, failing: "runs" })), FULL);
+  for (const look of [["completed", RED], ["in_progress"], [null]]) {
+    const run = scope({ ...pull, looks: [look] });
+    assert.deepEqual([chosen(run), looked(run)], [FULL, 1]);
+  }
+});
+
+test("only the commit production points to moves its tags or deploys", () => {
+  assert.equal(shellFunctions("production_is_ours").length, 3);
+  assert.equal(new Set(shellFunctions("production_is_ours")).size, 1);
+  const ours = "a".repeat(40);
+  /** Runs a step while production is at `head` ("" when GitHub does not answer); returns what it changed. */
+  const step = (name, head, branch = "production") => {
+    const directory = mkdtempSync(join(tmpdir(), "production-"));
+    try {
+      const script = `sleep() { :; }
+gh() {
+  [[ $2 == repos/o/r/git/ref/heads/production ]] || { echo "unexpected: gh $*" >&2; return 9; }
+  if [[ -z $HEAD ]]; then echo "gh: HTTP 503" >&2; return 1; fi
+  echo "$HEAD"
+}
+curl() { echo deploy >>"$CHANGES"; printf 200; }
+docker() {
+  case "$*" in
+    "image inspect"*) echo "$PUBLISHED" ;;
+    "image tag"*) ;;
+    push*) echo "$2" >>"$CHANGES" ;;
+    "buildx imagetools create"*) while (( $# )); do [[ $1 != --tag ]] || echo "$2" >>"$CHANGES"; shift; done ;;
+    "buildx imagetools inspect"*:sha-*) [[ -e $CHANGES ]] || { echo "ERROR: $5: not found" >&2; return 1; }; printf manifest ;;
+    "buildx imagetools inspect"*) printf manifest ;;
+    *) echo "unexpected: docker $*" >&2; return 9 ;;
+  esac
+}
+${stepScript(name)}`;
+      const changes = join(directory, "changes");
+      const run = spawnSync("bash", ["-c", script], {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH, RUNNER_TEMP: directory, GITHUB_STEP_SUMMARY: join(directory, "summary"), CHANGES: changes,
+          IMAGE: "r", BRANCH: branch, CANDIDATE_IMAGE: "r:candidate", PUBLISHED: sha256("manifest"), DOKPLOY_DEPLOY_HOOK: "hook",
+          GITHUB_REPOSITORY: "o/r", GITHUB_SHA: ours, HEAD: head,
+        },
+      });
+      return { status: run.status, changed: existsSync(changes) ? readFileSync(changes, "utf8").trim().split("\n") : [], error: run.stderr };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
+  const tags = ["r:production", "r:production-aaaaaaa", "r:sha-aaaaaaa"];
+  for (const [name, changed] of [
+    ["Promote the tested main image to production", tags],
+    ["Publish the verified image without rebuilding", tags],
+    ["Trigger the production Dokploy deployment", ["deploy"]],
+  ]) {
+    // The branch is where this run's commit is: a normal push, or a manual run on production.
+    const current = step(name, ours);
+    assert.deepEqual([current.status, current.changed], [0, changed], current.error);
+    const older = step(name, "d".repeat(40));
+    assert.deepEqual([older.status, older.changed], [1, []]);
+    assert.match(older.error, /production is at d{40} now, not at a{40}/);
+    const unread = step(name, "");
+    assert.deepEqual([unread.status, unread.changed], [1, []]);
+    assert.match(unread.error, /could not be read from GitHub: this run stops here/);
+  }
+  // A push to main does not ask where production is.
+  assert.equal(step("Publish the verified image without rebuilding", "", "main").status, 0);
 });
