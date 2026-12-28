@@ -337,9 +337,20 @@ Okunmayan ya da emekli değişkenler: `NATIVE_BRIDGE_HMAC_SECRET` ve `NATIVE_BRI
 
 `node scripts/migrate.mjs` ya da `pnpm db:migrate` yalnızca `migrations/NNNN_ad.sql` biçimindeki dosyaları ad sırasıyla uygular. Dört basamaklı numaradan sonraki ad küçük İngilizce harfler, rakamlar ve alt çizgilerden oluşur. Her dosya kendi transaction'ında ve advisory lock altında çalışır. Uygulananlar `account_center_schema_migrations` tablosuna yazılır, ikinci koşu bir şey yapmaz. Uygulama açılışta migration çalıştırmaz.
 
-Her yeni migration için `migrations/verify/NNNN.verify.sql` dosyasına tek bir `SELECT CASE WHEN <koşul> THEN 1 ELSE 0 END;` sorgusu yazın. Sorgu tek değer döndürür. Yayın ajanı migration'dan hemen önce `0`, hemen sonra ve aynı yayındaki sonraki migration'lardan sonra `1` bekler. Göç işi doğrulama dosyasını çalıştırmaz ve kaydetmez.
+Her yeni migration için `migrations/verify/NNNN.verify.sql` dosyasına tek bir `SELECT CASE WHEN <koşul> THEN 1 ELSE 0 END;` sorgusu yazın. Sorgu tek değer döndürür. Yayın ajanı migration'dan önce `0`, hemen sonra ve aynı yayındaki sonraki migration'lardan sonra `1` bekler. Göç işi doğrulama dosyasını çalıştırmaz ve kaydetmez. `migrations/` kökünde biçime uymayan bir `.sql` dosyası varsa onu da çalıştırmaz, adını `database_migration_files_skipped` uyarısıyla loga yazar.
 
-`scripts/migration-verify-files.test.mjs` bu yanıtları PostgreSQL'de sınar. Sonraki bir yayında doğrulanan tabloyu ya da sütunu kaldırırsanız kaldıran migration'ı gerekçesiyle birlikte testteki `removedLater` listesine ekleyin. `information_schema` yalnız rolün yetkili olduğu nesneleri gösterdiğinden sorguda `pg_catalog` kullanın. Sütunları denetlerken `pg_attribute` içinde `NOT attisdropped` koşulunu ekleyin.
+Ajan, yayındaki bütün migration'ların sorgularını ilki uygulanmadan önce koşar. Bu yüzden sorgu, aynı yayındaki önceki migration'lar henüz yokken de hata vermeden `0` dönmelidir. Örnek: `0011` `notes` tablosunu açıyor, `0012` ona sütun ekliyor. `0012`'nin sorgusunda `'public.notes'::regclass` tablo yokken hata verir ve yayın durur; `to_regclass('public.notes')` ise `NULL` döner, sorgu `0` der:
+
+```sql
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid = to_regclass('public.notes') AND attname = 'pinned' AND NOT attisdropped)
+THEN 1 ELSE 0 END;
+```
+
+`scripts/migration-verify-files.test.mjs` bu yanıtları PostgreSQL'de sınar; her dosyayı, dosyası olan en eski migration'a kadar önceki her migration'dan önce de sorar. Sorgu önceki bir migration olmadan `0` diyemiyorsa (ör. düşürülen sütunu arıyorsa ya da bir tablonun satırlarını okuyorsa) o önceki migration production'a ayrı bir yayında çıkar; sonra testteki `needsReleased` listesine dosyanın numarası, o migration ve nedeni yazılır.
+
+Sonraki bir yayında doğrulanan tabloyu ya da sütunu kaldırırsanız kaldıran migration'ı gerekçesiyle birlikte testteki `removedLater` listesine ekleyin. `information_schema` yalnız rolün yetkili olduğu nesneleri gösterdiğinden sorguda `pg_catalog` kullanın. Sütunları denetlerken `pg_attribute` içinde `NOT attisdropped` koşulunu ekleyin.
 
 **Göç işi.** `node scripts/migrate.mjs` aynı imajın yalnız göç giriş noktasıdır; yayın hattı onu dağıtımdan önce tek seferlik bir kapta koşar ([ADR 0050](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0050-secrets-rotate-nightly-and-database-logins-alternate.md), [ADR 0105](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0105-production-changes-go-through-an-approved-github-pipeline-and-a-pull-agent-applies-them-on-the-server.md)). Port açmaz, veritabanı adresinden başka ayar okumaz: `DATABASE_MIGRATIONS_URL` (şemanın sahibi rol; yalnız göç işinin ortamında), yoksa `DATABASE_URL`. Kilit (`pg_advisory_xact_lock(781904214)`, dosya başına) ve dosyaların `SET LOCAL lock_timeout`'u aynıdır. Çıkış 0 (uygulandı ya da yapacak iş yok), 1 (göç ya da veritabanı hatası; başarısız dosyanın transaction'ı geri alınır), 2 (ayar). Stdout'un son satırı makinece okunur rapordur: `{"event":"migrations","ok":true,"from":…,"to":…,"latest":…,"applied":[…],…}` (dosya adları; `from`/`to` öncesi ve sonrası kayıtlı en yeni ad, yoksa `null`; `from` ilk kilitten önce okunur); hatada `"ok":false` ve `"error"`. Uygulama açılışta göç çalıştırmadığı için bu düzende yalnız okur/yazar rolüyle açılır.
 

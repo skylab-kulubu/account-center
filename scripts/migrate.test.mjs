@@ -98,6 +98,7 @@ test("the server's start script runs no migration", () => {
 test("applies every migration with DATABASE_MIGRATIONS_URL, then finds nothing to do", database, async () => {
   const first = await migrate({ DATABASE_URL: unreachable, DATABASE_MIGRATIONS_URL: url });
   assert.equal(first.code, 0, first.stdout + first.stderr);
+  assert.doesNotMatch(first.stdout, /database_migration_files_skipped/);
   assert.deepEqual(
     { event: first.report.event, ok: first.report.ok, from: first.report.from, to: first.report.to, latest: first.report.latest, applied: first.report.applied },
     { event: "migrations", ok: true, from: null, to: files.at(-1), latest: files.at(-1), applied: files },
@@ -153,6 +154,11 @@ test("a verify file is never run or recorded, and the migrations before it stay 
     assert.deepEqual(run.report.applied, expected);
     assert.equal(run.report.latest, "9998_example.sql");
     assert.equal(run.report.to, "9998_example.sql");
+    const warnings = run.stdout.trim().split("\n").map((line) => JSON.parse(line)).filter(({ level }) => level === "warn");
+    assert.deepEqual(
+      warnings.map(({ event, files: skipped }) => ({ event, skipped })),
+      [{ event: "database_migration_files_skipped", skipped: ["9999.verify.sql", "9999_example.verify.sql", "notes.sql"] }],
+    );
 
     client = new pg.Client({ connectionString: address.toString() });
     await client.connect();
