@@ -296,7 +296,12 @@ describe("SkyPass Wallet BFF routes", () => {
     routeMocks.revokeApple.mockRejectedValue(new CoreSkyPassWalletError("unavailable"));
     await expect((await DELETE_APPLE(request("DELETE", apple))).json()).resolves.toMatchObject({ title: "Kart iptal edilemedi" });
 
+    const revokeOff = { status: 503, code: "skypass_apple_wallet_off", title: "Kart iptal edilemedi", detail: "Apple Cüzdan şu anda kapalı." };
+    routeMocks.revokeApple.mockRejectedValue(new CoreSkyPassWalletError("off"));
+    await expect((await DELETE_APPLE(request("DELETE", apple))).json()).resolves.toMatchObject(revokeOff);
+
     routeMocks.services = buildServices({ coreEnabled: false });
+    await expect((await DELETE_APPLE(request("DELETE", apple))).json()).resolves.toMatchObject(revokeOff);
     await expect((await POST_APPLE(request("POST", apple))).json()).resolves.toMatchObject({ code: "skypass_apple_wallet_off" });
   });
 });

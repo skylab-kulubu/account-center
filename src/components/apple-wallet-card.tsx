@@ -1,8 +1,9 @@
 "use client";
 
 import { Trash2, WalletCards } from "lucide-react";
-import { Button, ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
+import { ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AppleWalletButton } from "@/components/apple-wallet-button";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
 import {
   FeedbackBanner,
@@ -40,14 +41,12 @@ const revokeFallback: SafeProblem = {
  * for an instruction everywhere else (Add to Apple Wallet guidelines, "Web
  * pages"); an iPad, which calls itself a Mac but has a touch screen, counts
  * as elsewhere. On an iPhone only Safari is known to hand a `.pkpass` to
- * Wallet: the other browsers and the web views inside apps name themselves
- * or leave out Safari's `Version/`.
+ * Wallet, and only its own user agent is exactly `Version/… Mobile/… Safari/…`
+ * at the end: the others add a name to it, web views inside apps leave parts out.
  */
 export function applePlatform(userAgent: string, maxTouchPoints: number): ApplePlatform {
   if (/\b(?:iPhone|iPod)\b/.test(userAgent)) {
-    return /\bVersion\/\S+ .*\bSafari\//.test(userAgent) && !/\b(?:CriOS|FxiOS|EdgiOS|OPiOS|OPT|GSA|DuckDuckGo|Ddg)\//.test(userAgent)
-      ? "iphone"
-      : "iphone-other-browser";
+    return /\bVersion\/\S+ Mobile\/\S+ Safari\/\S+$/.test(userAgent) ? "iphone" : "iphone-other-browser";
   }
   return /\bMacintosh\b/.test(userAgent) && maxTouchPoints <= 1 ? "mac" : "other";
 }
@@ -63,8 +62,8 @@ function useApplePlatform() {
 }
 
 const whereToOpen: Partial<Record<ApplePlatform, string>> = {
-  "iphone-other-browser": "Eklemek için bu sayfayı Safari’de aç.",
-  other: "Eklemek için bu sayfayı iPhone’unda ya da Mac’inde aç.",
+  "iphone-other-browser": "Apple Cüzdan’a eklemek için bu sayfayı Safari’de aç.",
+  other: "Apple Cüzdan’a eklemek için bu sayfayı iPhone’unda Safari’de ya da Mac’inde aç.",
 };
 
 /**
@@ -111,6 +110,7 @@ export function AppleWalletCard({ available, initialIssued, csrfToken }: {
   const platform = useApplePlatform();
   const revokeTrigger = useRef<HTMLButtonElement | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
   const restoreFocus = useRef<"revoke" | "add" | null>(null);
   /** Set synchronously on the first press, so a double click cannot start a second request before React re-renders. */
   const inFlight = useRef(false);
@@ -119,7 +119,8 @@ export function AppleWalletCard({ available, initialIssued, csrfToken }: {
     if (pending || confirmRevoke || !restoreFocus.current) return;
     const target = restoreFocus.current === "revoke" ? revokeTrigger.current : addButton.current;
     restoreFocus.current = null;
-    if (target?.isConnected) target.focus();
+    // Neither button may be left: after ending the pass where it cannot be added, or once Apple Wallet is off.
+    (target?.isConnected ? target : section.current)?.focus();
   }, [confirmRevoke, issued, pending]);
 
   async function send(method: "POST" | "DELETE") {
@@ -204,33 +205,27 @@ export function AppleWalletCard({ available, initialIssued, csrfToken }: {
   };
 
   const status = off
-    ? issued ? "Kart etkin. Şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."
+    ? issued ? "Kart etkin. Apple Cüzdan için şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."
     : issued ? "Kart etkin." : undefined;
   const elsewhere = off || !platform ? undefined : whereToOpen[platform];
 
   return (
-    <section aria-label="Apple Cüzdan" className="flex flex-col gap-3">
+    <section ref={section} aria-label="Apple Cüzdan" className="flex flex-col gap-3 outline-hidden" tabIndex={-1}>
       {feedback ? <FeedbackBanner feedback={feedback} /> : null}
       <SettingsGroup footer={issued ? "Telefonunu kaybettiysen kartı iptal et." : undefined}>
         <SettingsRow
           detail={[status, elsewhere].filter(Boolean).join(" ") || undefined}
           icon={<WalletCards aria-hidden="true" />}
-          title="Apple Cüzdan"
+          title="SkyPass"
         />
         {!off && (platform === "iphone" || platform === "mac") ? (
           <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">
-            {/* A plain button until Apple's own "Add to Apple Wallet" SVG is in the repo; its guidelines forbid a look-alike. */}
-            <Button
+            <AppleWalletButton
               ref={addButton}
-              aria-busy={pending === "add"}
+              busy={pending === "add"}
               disabled={pending !== null}
               onClick={() => void add()}
-              size="lg"
-              type="button"
-              variant="outline"
-            >
-              Apple Cüzdan’a ekle
-            </Button>
+            />
             {pending === "add" ? <ActionProgress label="Kart hazırlanıyor" /> : null}
           </li>
         ) : null}

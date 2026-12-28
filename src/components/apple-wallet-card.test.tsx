@@ -13,6 +13,8 @@ vi.mock("@/components/sudo-provider", () => ({ useSudo: () => sudo }));
 const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1";
 const iphoneChrome = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/149.0.0.0 Mobile/15E148 Safari/604.1";
 const iphoneEdge = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 EdgiOS/149.0.0.0 Mobile/15E148 Safari/605.1.15";
+const iphoneNamedLast = `${iphone} Ddg/26.5`;
+const iphoneNamedInside = iphone.replace(" Mobile/", " YaBrowser/26.5 Mobile/");
 const iphoneWebView = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15";
 const windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
@@ -80,6 +82,8 @@ describe("applePlatform", () => {
     expect(applePlatform(iphone, 5)).toBe("iphone");
     expect(applePlatform(iphoneChrome, 5)).toBe("iphone-other-browser");
     expect(applePlatform(iphoneEdge, 5)).toBe("iphone-other-browser");
+    expect(applePlatform(iphoneNamedLast, 5)).toBe("iphone-other-browser");
+    expect(applePlatform(iphoneNamedInside, 5)).toBe("iphone-other-browser");
     expect(applePlatform(iphoneWebView, 5)).toBe("iphone-other-browser");
     expect(applePlatform(mac, 0)).toBe("mac");
     expect(applePlatform(mac, 5)).toBe("other"); // an iPad
@@ -123,8 +127,8 @@ describe("AppleWalletCard", () => {
   });
 
   it.each([
-    ["another device", windows, 0, /iPhone’unda ya da Mac’inde aç/],
-    ["an iPad", mac, 5, /iPhone’unda ya da Mac’inde aç/],
+    ["another device", windows, 0, /iPhone’unda Safari’de ya da Mac’inde aç/],
+    ["an iPad", mac, 5, /iPhone’unda Safari’de ya da Mac’inde aç/],
     ["another browser on an iPhone", iphoneChrome, 5, /Safari’de aç/],
   ])("tells %s where to open the page instead of a button", (_name, userAgent, touchPoints, text) => {
     onDevice(userAgent, touchPoints);
@@ -219,12 +223,13 @@ describe("AppleWalletCard", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Apple Cüzdan kullanılamıyor");
     expect(screen.getByText("Apple Cüzdan şu anda kullanılamıyor.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Apple Cüzdan" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Apple Cüzdan’a ekle" })).not.toBeInTheDocument();
   });
 
   it("offers only to end the pass while core's certificate is expired", () => {
     renderCard({ available: false, issued: true });
-    expect(screen.getByText("Kart etkin. Şu anda yeni kart verilemiyor.")).toBeInTheDocument();
+    expect(screen.getByText("Kart etkin. Apple Cüzdan için şu anda yeni kart verilemiyor.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Apple Cüzdan’a ekle" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kartı iptal et" })).toBeEnabled();
   });
@@ -264,6 +269,8 @@ describe("AppleWalletCard", () => {
     expect(await screen.findByText("Kart iptal edildi.")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/account/skypass/wallet/apple", expect.objectContaining({ method: "DELETE" }));
     expect(screen.queryByText(/Kart etkin/)).not.toBeInTheDocument();
+    // Neither button is left here, so the focus stays in the section.
+    await waitFor(() => expect(screen.getByRole("region", { name: "Apple Cüzdan" })).toHaveFocus());
     expect(sudo.ensureSudo).not.toHaveBeenCalled();
   });
 

@@ -21,6 +21,7 @@ import { CoreSkyPassWalletError } from "@/server/core/skypass-wallet-client";
 import { forbiddenResponse, problemResponse } from "@/server/error-response";
 import {
   appleWalletDisabledProblem,
+  appleWalletRevokeDisabledProblem,
   skyPassWalletDisabledProblem,
   toAppleWalletProblem,
   toSkyPassWalletProblem,
@@ -157,13 +158,13 @@ export async function createAppleWalletPass(request: NextRequest) {
 
 /** `DELETE /api/account/skypass/wallet/apple`: ends the pass; the file stays on the phone, its code opens nothing. */
 export async function revokeAppleWalletPass(request: NextRequest) {
-  const access = await authenticateMutation(request, appleWalletDisabledProblem);
+  const access = await authenticateMutation(request, appleWalletRevokeDisabledProblem);
   if (!access.ok) return access.response;
   const { services, wallet, sessionUse } = access;
   try {
     await wallet.revokeApple(sessionUse.session);
     return withRotatedHandle(noStore(new NextResponse(null, { status: 204 })), sessionUse);
   } catch (error) {
-    return failureResponse(request, services, sessionUse, error, toAppleWalletProblem(error, "Kart iptal edilemedi"));
+    return failureResponse(request, services, sessionUse, error, toAppleWalletProblem(error, "Kart iptal edilemedi", appleWalletRevokeDisabledProblem));
   }
 }

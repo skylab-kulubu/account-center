@@ -564,6 +564,7 @@ test("an iPhone gets SkyPass in Apple Wallet and ends it", async ({ browser, pla
     const section = page.getByRole("region", { name: "Apple Cüzdan" });
     const add = section.getByRole("button", { name: "Apple Cüzdan’a ekle" });
     await expect(add).toBeVisible();
+    await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
     // Nothing to do with Google Wallet here, so its note stays away.
     await expect(page.getByRole("region", { name: "Google Cüzdan" })).toHaveCount(0);
     const accessibility = await new AxeBuilder({ page })

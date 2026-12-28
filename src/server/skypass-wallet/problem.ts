@@ -34,6 +34,13 @@ export const appleWalletDisabledProblem: SkyPassWalletProblem = {
   code: "skypass_apple_wallet_off",
 };
 
+/** The same answer to ending a pass: the pass is still active. */
+export const appleWalletRevokeDisabledProblem: SkyPassWalletProblem = {
+  ...appleWalletDisabledProblem,
+  title: "Kart iptal edilemedi",
+  detail: "Apple Cüzdan şu anda kapalı.",
+};
+
 function withRetry(problem: SkyPassWalletProblem, seconds: number | null): SkyPassWalletProblem {
   return seconds === null ? problem : { ...problem, retryAfterSeconds: seconds };
 }
@@ -109,9 +116,13 @@ export function toSkyPassWalletProblem(error: unknown, failedTitle = "Google Cü
 }
 
 /** Apple Wallet's own answers; the rest reads the same for both Wallets. */
-export function toAppleWalletProblem(error: unknown, failedTitle = "Apple Cüzdan kartı alınamadı"): SkyPassWalletProblem {
+export function toAppleWalletProblem(
+  error: unknown,
+  failedTitle = "Apple Cüzdan kartı alınamadı",
+  offProblem = appleWalletDisabledProblem,
+): SkyPassWalletProblem {
   if (error instanceof CoreSkyPassWalletError) {
-    if (error.failure === "off") return appleWalletDisabledProblem;
+    if (error.failure === "off") return offProblem;
     if (error.failure === "revoked") {
       return {
         type: `${PROBLEM_BASE}skypass-apple-pass-revoked`,
