@@ -14,14 +14,24 @@ const database = { skip: testDatabaseUrl ? false : "TEST_DATABASE_URL is not set
 // nor go, so the drop is written here, with its reason.
 const removedLater = {};
 
+// The verify files that say 0 only once an earlier migration ran: number → that migration. A file
+// that looks for a dropped column says 1 before the column is there, one that reads a table fails
+// before the table is. Only a migration that is already in production may stand here, with its
+// reason: in one release the two would stop it.
+const needsReleased = {};
+
 const verifyTable = (name) => `SELECT CASE WHEN to_regclass('public.${name}') IS NOT NULL THEN 1 ELSE 0 END;`;
 
 /**
  * Runs migrations (name → SQL) in order on an empty database and names what the verify files
- * (number → SQL) say wrong: 0 right before their migration, 1 right after it and 1 at the end, or
- * until the migration that removed names for them.
+ * (number → SQL) say wrong: 0 before their migration, 1 right after it and 1 at the end, or until
+ * the migration that removed names for them.
+ *
+ * A release asks all its files before its first migration runs, and the test does not know where a
+ * release starts. So a file says 0 before every earlier migration too, back to the oldest one that
+ * has a file (those without one are in production), or to the one needs names for it.
  */
-async function wrongVerifyFiles(migrations, verify, removed) {
+async function wrongVerifyFiles(migrations, verify, removed, needs) {
   const { default: pg } = await import("pg");
   const admin = new pg.Client({ connectionString: testDatabaseUrl });
   await admin.connect();
@@ -56,10 +66,18 @@ async function wrongVerifyFiles(migrations, verify, removed) {
     for (const [number, by] of Object.entries(removed)) {
       if (!verify[number] || !numbers.includes(by) || by <= number) wrong.push(`${number}: ${by} cannot remove it`);
     }
+    for (const [number, first] of Object.entries(needs)) {
+      if (!verify[number] || !numbers.includes(first) || first >= number) wrong.push(`${number}: ${first} is no earlier migration`);
+    }
+    const checked = numbers.filter((number) => verify[number]);
     for (const [i, file] of files.entries()) {
       const number = numbers[i];
       const ends = Object.keys(removed).filter((old) => removed[old] === number && verify[old]);
-      if (verify[number]) await says(number, "before", 0);
+      for (const later of checked) {
+        if (later === number || (later > number && number >= checked[0] && number > (needs[later] ?? ""))) {
+          await says(later, `before ${number}`, 0);
+        }
+      }
       for (const old of ends) await says(old, `before ${number}`, 1);
       await client.query(migrations[file]);
       if (verify[number]) await says(number, "after", 1);
@@ -87,7 +105,7 @@ test("every verify file tells whether its migration ran", database, async () => 
     else if (/^\d{4}_[a-z0-9_]+\.sql$/.test(path)) migrations[path] = readFileSync(new URL(path, directory), "utf8");
     else assert.equal(path, "verify", "neither a migration nor a verify file");
   }
-  assert.deepEqual(await wrongVerifyFiles(migrations, verify, removedLater), []);
+  assert.deepEqual(await wrongVerifyFiles(migrations, verify, removedLater, needsReleased), []);
 });
 
 test("finds the verify files that are wrong", database, async () => {
@@ -118,17 +136,45 @@ test("finds the verify files that are wrong", database, async () => {
       "0013": "SELECT CASE WHEN to_regclass('public.multiple') IS NOT NULL THEN 1 ELSE 0 END FROM generate_series(1,2);",
     },
     { "0007": "0008", "0009": "0010", "0011": "0012" },
+    // 0013 answers with too many rows from the first migration on; its own "before" is enough here.
+    { "0013": "0011" },
   );
   assert.deepEqual(wrong, [
     "0006: no migration",
     "0011: 0012 cannot remove it",
-    "0002 before: 1, want 0",
+    "0002 before 0001: 1, want 0",
+    "0002 before 0002: 1, want 0",
     "0003 after: 0, want 1",
     "0009 after 0010: 1, want 0",
-    "0013 before: expected one row and one column",
+    "0013 before 0013: expected one row and one column",
     "0013 after: expected one row and one column",
     "0003 at the end: 0, want 1",
     "0004 at the end: 0, want 1",
     "0013 at the end: expected one row and one column",
+  ]);
+});
+
+test("finds the verify files that need an earlier migration of the same release", database, async () => {
+  const verify = (condition) => `SELECT CASE WHEN ${condition} THEN 1 ELSE 0 END;`;
+  const column = (table, name) =>
+    `EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid = ${table} AND attname = '${name}' AND NOT attisdropped)`;
+  const migrations = {
+    "0001_notes.sql": "CREATE TABLE notes (id int, old int);",
+    "0002_cast.sql": "ALTER TABLE notes ADD COLUMN a int;",
+    "0003_regclass.sql": "ALTER TABLE notes ADD COLUMN b int;",
+    "0004_drop.sql": "ALTER TABLE notes DROP COLUMN old;",
+  };
+  const files = {
+    "0001": verifyTable("notes"),
+    "0002": verify(column("'public.notes'::regclass", "a")),
+    "0003": verify(column("to_regclass('public.notes')", "b")),
+    "0004": verify(`NOT ${column("to_regclass('public.notes')", "old")}`),
+  };
+  const missing = '0002 before 0001: relation "public.notes" does not exist, want 0';
+  assert.deepEqual(await wrongVerifyFiles(migrations, files, {}, {}), [missing, "0004 before 0001: 1, want 0"]);
+  // Once notes is in production, the drop may count on it.
+  assert.deepEqual(await wrongVerifyFiles(migrations, files, {}, { "0003": "0009", "0004": "0001" }), [
+    "0003: 0009 is no earlier migration",
+    missing,
   ]);
 });

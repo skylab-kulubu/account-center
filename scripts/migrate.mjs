@@ -39,9 +39,12 @@ async function newestRecorded() {
 
 try {
   // Match the account-center rule in goc-denetimi.yml. Even a misplaced *.verify.sql must stay out.
-  const files = (await readdir(migrationsDirectory))
-    .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
-    .sort();
+  const names = (await readdir(migrationsDirectory)).sort();
+  const files = names.filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name));
+  const skipped = names.filter((name) => /\.sql$/i.test(name) && !files.includes(name));
+  if (skipped.length > 0) {
+    log("warn", "database_migration_files_skipped", { event: "database_migration_files_skipped", files: skipped });
+  }
   // Read before the first file's lock: a process migrating in between makes `applied` miss what it
   // applied; `to` is always where the database is.
   const from = await newestRecorded();
