@@ -3,6 +3,7 @@ import { Button, Notice } from "@skylab-kulubu/skylcn-ui";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AccountDataProblem } from "@/components/account-data-problem";
+import { AppleWalletCard } from "@/components/apple-wallet-card";
 import { ClubProfileEditor } from "@/components/club-profile-editor";
 import { ClubProfileMembership } from "@/components/membership";
 import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
@@ -90,7 +91,19 @@ export default async function ClubProfilePage() {
       </SettingsGroup>
 
       {club && data.skyPassWallet.status === "ready" ? (
-        <SkyPassWalletCard initialIssued={data.skyPassWallet.issued} csrfToken={data.csrfToken} />
+        <SkyPassWalletCard
+          initialIssued={data.skyPassWallet.issued}
+          csrfToken={data.csrfToken}
+          {...(data.appleWallet.status === "ready" ? { appleOffered: true } : {})}
+        />
+      ) : null}
+
+      {club && data.appleWallet.status === "ready" ? (
+        <AppleWalletCard
+          available={data.appleWallet.available}
+          initialIssued={data.appleWallet.issued}
+          csrfToken={data.csrfToken}
+        />
       ) : null}
 
       {data.teamPage.status === "shown" ? (

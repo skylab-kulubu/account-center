@@ -22,7 +22,9 @@ import { join } from "node:path";
  * `issued` and `failNext` (a status the next link or revoke answers with,
  * and its core `code`); `GET /__e2e/wallet/{sub}` shows the state, the
  * calls core received and the save links it handed out. Wallet calls are
- * kept apart from the profile `requests`.
+ * kept apart from the profile `requests`. The status carries `apple` only
+ * after a test sets it (`{ available, issued }`), like a core that does not
+ * know Apple Wallet yet; `failNext` counts for both Wallets.
  *
  * Communication preferences (`/v1/users/me/communication-preferences`)
  * follow core's rules (`internal/commpref`) on a fixed team tree the
@@ -97,9 +99,16 @@ const walletProblemCodes = {
   503: "skypass_google_wallet_off",
 };
 
-function walletProblem(response, status) {
-  const body = { type: "about:blank", title: "Wallet", status, detail: "Wallet", instance: "/v1/skypass/wallet/google" };
-  if (walletProblemCodes[status]) body.code = walletProblemCodes[status];
+const appleWalletProblemCodes = {
+  409: "skypass_conflict",
+  429: "skypass_wallet_link_rate_limited",
+  503: "skypass_apple_wallet_off",
+};
+
+function walletProblem(response, status, path = "/v1/skypass/wallet/google") {
+  const body = { type: "about:blank", title: "Wallet", status, detail: "Wallet", instance: path };
+  const code = (path.endsWith("/apple") ? appleWalletProblemCodes : walletProblemCodes)[status];
+  if (code) body.code = code;
   if (status === 429) body.retryAfterSeconds = 42;
   response.writeHead(status, {
     "content-type": "application/problem+json",
@@ -557,17 +566,37 @@ export function startMockCore({
   function walletFor(sub) {
     let wallet = wallets.get(sub);
     if (!wallet) {
-      wallet = { available: false, issued: false, failNext: null, requests: [], saveUrls: [] };
+      wallet = { available: false, issued: false, failNext: null, requests: [], saveUrls: [], apple: null };
       wallets.set(sub, wallet);
     }
     return wallet;
+  }
+
+  /** Not a pass an iPhone would take: only the type and the ZIP signature are what core answers. */
+  function appleWallet(request, response, path, wallet) {
+    if (wallet.failNext) {
+      const status = wallet.failNext;
+      wallet.failNext = null;
+      return walletProblem(response, status, path);
+    }
+    if (!wallet.apple || (request.method === "POST" && !wallet.apple.available)) return walletProblem(response, 503, path);
+    wallet.apple = { ...wallet.apple, issued: request.method === "POST" };
+    if (request.method === "DELETE") {
+      response.writeHead(204);
+      return response.end();
+    }
+    response.writeHead(200, { "content-type": "application/vnd.apple.pkpass", "cache-control": "no-store" });
+    return response.end(Buffer.from("504b0304140000000000", "hex"));
   }
 
   function skyPassWallet(request, response, url, sub) {
     const wallet = walletFor(sub);
     wallet.requests.push({ method: request.method, path: url.pathname });
     if (url.pathname === "/v1/skypass/wallet" && request.method === "GET") {
-      return json(response, 200, { google: { available: wallet.available, issued: wallet.issued } });
+      return json(response, 200, { google: { available: wallet.available, issued: wallet.issued }, ...(wallet.apple ? { apple: wallet.apple } : {}) });
+    }
+    if (url.pathname === "/v1/skypass/wallet/apple" && ["POST", "DELETE"].includes(request.method)) {
+      return appleWallet(request, response, url.pathname, wallet);
     }
     if (url.pathname !== "/v1/skypass/wallet/google" || !["POST", "DELETE"].includes(request.method)) {
       return problem(response, 404, "Not Found");
@@ -817,7 +846,7 @@ export function startMockCore({
         }
         if (typeof overrides !== "object" || overrides === null || Array.isArray(overrides)) return problem(response, 400, "Bad Request");
         const wallet = walletFor(decodeURIComponent(walletInspection[1]));
-        for (const key of ["available", "issued", "failNext"]) {
+        for (const key of ["available", "issued", "failNext", "apple"]) {
           if (Object.hasOwn(overrides, key)) wallet[key] = overrides[key];
         }
         return json(response, 200, wallet);

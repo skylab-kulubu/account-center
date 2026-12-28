@@ -12,9 +12,14 @@ vi.mock("@/server/club-profile/page-data", () => ({
 // Reads core itself, streamed in; membership.test.tsx covers it
 vi.mock("@/components/membership", () => ({ ClubProfileMembership: () => <li>Bu yılın üyeliği</li> }));
 
+vi.mock("@/components/apple-wallet-card", () => ({
+  AppleWalletCard: ({ available, initialIssued }: { available: boolean; initialIssued: boolean }) => (
+    <div data-testid="apple-wallet-card" data-available={String(available)} data-issued={String(initialIssued)} />
+  ),
+}));
 vi.mock("@/components/skypass-wallet-card", () => ({
-  SkyPassWalletCard: ({ initialIssued, csrfToken }: { initialIssued: boolean; csrfToken: string }) => (
-    <div data-testid="skypass-wallet-card" data-csrf={csrfToken} data-issued={String(initialIssued)} />
+  SkyPassWalletCard: ({ initialIssued, csrfToken, appleOffered }: { initialIssued: boolean; csrfToken: string; appleOffered?: boolean }) => (
+    <div data-testid="skypass-wallet-card" data-apple-offered={appleOffered} data-csrf={csrfToken} data-issued={String(initialIssued)} />
   ),
 }));
 
@@ -66,6 +71,7 @@ function pageData(overrides: Partial<ClubProfilePageData> = {}): ClubProfilePage
     identity,
     clubProfile: { status: "ready", value: clubProfile },
     skyPassWallet: { status: "hidden" },
+    appleWallet: { status: "hidden" },
     teamPage: { status: "hidden" },
     csrfToken: "session-bound-csrf",
     ...overrides,
@@ -106,6 +112,20 @@ describe("Kulüp profili page", () => {
     const card = screen.getByTestId("skypass-wallet-card");
     expect(card).toHaveAttribute("data-issued", "true");
     expect(card).toHaveAttribute("data-csrf", "session-bound-csrf");
+    expect(card).not.toHaveAttribute("data-apple-offered");
+    expect(screen.queryByTestId("apple-wallet-card")).not.toBeInTheDocument();
+  });
+
+  it("shows the Apple Wallet section beside Google's only while core offers it", async () => {
+    vi.mocked(loadClubProfilePage).mockResolvedValue(pageData({
+      skyPassWallet: { status: "ready", issued: false },
+      appleWallet: { status: "ready", available: false, issued: true },
+    }));
+    render(await ClubProfilePage());
+    expect(screen.getByTestId("skypass-wallet-card")).toHaveAttribute("data-apple-offered", "true");
+    const card = screen.getByTestId("apple-wallet-card");
+    expect(card).toHaveAttribute("data-available", "false");
+    expect(card).toHaveAttribute("data-issued", "true");
   });
 
   it("shows the team page switch only while core records consents", async () => {

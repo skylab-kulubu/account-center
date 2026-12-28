@@ -52,6 +52,7 @@ const pages = [
   "/api/account/access-requests",
   "/api/account/inbox/counts",
   "/api/account/skypass/wallet/google",
+  "/api/account/skypass/wallet/apple",
   "/api/account/sudo/methods",
   "/api/account/deletion/status",
 ];

@@ -1,10 +1,18 @@
 "use client";
 
 import { Trash2, WalletCards } from "lucide-react";
-import { Button, ConfirmDialog, Notice } from "@skylab-kulubu/skylcn-ui";
-import Link from "next/link";
+import { ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
+import {
+  FeedbackBanner,
+  isObject,
+  networkProblem,
+  parseProblem,
+  responseJson,
+  SUDO_LINK_MARGIN_MS,
+} from "@/components/skypass-wallet-feedback";
+import type { Feedback, SafeProblem } from "@/components/skypass-wallet-feedback";
 import { useSudo } from "@/components/sudo-provider";
 import { ActionProgress } from "@/components/ui-states";
 import {
@@ -15,26 +23,11 @@ import {
   isGoogleWalletSaveUrl,
 } from "@/lib/skypass-wallet";
 
-type SafeProblem = { title: string; detail: string; status: number };
-
-type Feedback =
-  | { tone: "success" | "info"; message: string }
-  | { tone: "danger"; problem: SafeProblem };
-
 type Pending = "verify" | "link" | "revoke" | null;
 
 type Platform = "unknown" | "apple-mobile" | "other";
 
 const LINK_ROUTE = "/api/account/skypass/wallet/google";
-const LOGIN_HREF = "/login?returnTo=%2Fclub-profile";
-/** A proof with less life than this is renewed first: core may take up to 20 s to write the pass. */
-const SUDO_LINK_MARGIN_MS = 60_000;
-
-const networkProblem: SafeProblem = {
-  title: "Bağlantı kurulamadı",
-  detail: "İnternet bağlantını kontrol edip yeniden dene.",
-  status: 0,
-};
 
 const linkFallback: SafeProblem = {
   title: "Google Cüzdan açılamadı",
@@ -53,34 +46,6 @@ const contractProblem: SafeProblem = {
   detail: "Sayfayı yenile.",
   status: 502,
 };
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function responseJson(response: Response) {
-  try {
-    return await response.json() as unknown;
-  } catch {
-    return null;
-  }
-}
-
-/** Only bounded `title`/`detail` text and the retry hint reach the DOM; anything else falls back. */
-function parseProblem(value: unknown, status: number, fallback: SafeProblem): SafeProblem & { code?: string } {
-  if (!isObject(value)) return { ...fallback, status };
-  const seconds = typeof value.retryAfterSeconds === "number" && Number.isSafeInteger(value.retryAfterSeconds) &&
-    value.retryAfterSeconds > 0 && value.retryAfterSeconds <= 3_600
-    ? value.retryAfterSeconds
-    : null;
-  const detail = typeof value.detail === "string" && value.detail.length <= 512 ? value.detail : fallback.detail;
-  return {
-    title: typeof value.title === "string" && value.title.length <= 160 ? value.title : fallback.title,
-    detail: seconds === null ? detail : `${detail} ${seconds} saniye sonra yeniden dene.`,
-    status,
-    ...(typeof value.code === "string" && value.code.length <= 64 ? { code: value.code } : {}),
-  };
-}
 
 /**
  * Google Wallet has no iPhone or iPad app, so the button is not offered
@@ -128,24 +93,6 @@ function openPendingTab(): Window | null {
   return tab;
 }
 
-function FeedbackBanner({ feedback }: { feedback: Feedback }) {
-  if (feedback.tone !== "danger") {
-    return <Notice tone={feedback.tone}>{feedback.message}</Notice>;
-  }
-  const { problem } = feedback;
-  return (
-    <Notice
-      action={problem.status === 401 ? (
-        <Button render={<Link href={LOGIN_HREF} />} size="sm" variant="link">Yeniden giriş yap</Button>
-      ) : undefined}
-      title={problem.title}
-      tone="danger"
-    >
-      {problem.detail}
-    </Notice>
-  );
-}
-
 /**
  * SkyPass in Google Wallet (core `docs/skypass-google-wallet.md`). Rendered
  * only while core says Google Wallet is on. The save link has no expiry and
@@ -158,7 +105,12 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
  * opened by a click of its own (popup blockers allow it) rather than after a
  * dialog of unknown length. Ending the pass needs no Sudo mode.
  */
-export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued: boolean; csrfToken: string }) {
+export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered }: {
+  initialIssued: boolean;
+  csrfToken: string;
+  /** The Apple Wallet section is on the page too: an iPhone without a Google pass then needs no note about Google. */
+  appleOffered?: boolean;
+}) {
   const [issued, setIssued] = useState(initialIssued);
   const [off, setOff] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
@@ -307,6 +259,8 @@ export function SkyPassWalletCard({ initialIssued, csrfToken }: { initialIssued:
 
   // Why there is nothing to add it with here; under the rows once a pass exists
   const noButton = !off && platform === "apple-mobile" ? "Google Cüzdan iPhone’da yok." : undefined;
+
+  if (appleOffered && platform === "apple-mobile" && !issued && !feedback) return null;
 
   return (
     <section aria-label="Google Cüzdan" className="flex flex-col gap-3">

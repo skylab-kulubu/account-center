@@ -101,6 +101,21 @@ describe("SkyPassWalletCard", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("leaves an iPhone to the Apple Wallet section when there is one, unless a Google pass can be ended", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(iphone);
+    const { container } = render(<SkyPassWalletCard appleOffered initialIssued={false} csrfToken="session-bound-csrf" />);
+    expect(container).toBeEmptyDOMElement();
+    cleanup();
+
+    render(<SkyPassWalletCard appleOffered initialIssued csrfToken="session-bound-csrf" />);
+    expect(screen.getByRole("button", { name: /Cüzdandan kaldır/ })).toBeInTheDocument();
+    cleanup();
+
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(android);
+    render(<SkyPassWalletCard appleOffered initialIssued={false} csrfToken="session-bound-csrf" />);
+    expect(addButton()).toBeInTheDocument();
+  });
+
   it("verifies first when there is no fresh Sudo proof and opens nothing until the next press", async () => {
     sudo.sudoExpiresAt = null;
     renderCard();
