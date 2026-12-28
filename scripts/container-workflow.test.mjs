@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,12 +45,13 @@ test("promotes the digest main published to production without rebuilding it", (
   const publish = job("publish");
   const promote = job("promote");
   assert.ok(publish.indexOf('docker push "$target"') < publish.indexOf("Record the digest the registry stored"));
-  assert.match(publish, /name: account-center-published-\$\{\{ github\.sha \}\}/);
 
   assert.match(promote, /needs\.scope\.outputs\.mode == 'tested'/);
-  assert.match(promote, /name: account-center-published-\$\{\{ needs\.scope\.outputs\.tested-sha \}\}/);
-  assert.match(promote, /run-id: \$\{\{ needs\.scope\.outputs\.tested-run-id \}\}/);
-  assert.match(promote, /source="\$IMAGE@\$published"/);
+  // The tag alone is not trusted: the attestation must name main and the tested commit.
+  assert.match(promote, /inspect --raw "\$IMAGE:sha-\$\{TESTED_SHA::7\}"/);
+  assert.match(promote, /--source-ref refs\/heads\/main \\\n +--source-digest "\$TESTED_SHA" \\\n +--signer-workflow "\$SIGNER"/);
+  assert.match(promote, /PUBLISHED: \$\{\{ steps\.tested\.outputs\.digest \}\}/);
+  assert.match(promote, /source="\$IMAGE@\$PUBLISHED"/);
   assert.doesNotMatch(promote, /main-\$\{TESTED_SHA/);
   assert.match(promote, /imagetools create --prefer-index=false/);
   assert.match(promote, /test "\$\(pushed_digest "\$target"\)" = "\$source_digest"/);
@@ -73,7 +75,6 @@ test("tags every published and promoted image sha-<sha7>, the tag a release find
   const promote = job("promote");
   const scan = job("scan");
   assert.match(publish, /sha_tag="\$IMAGE:sha-\$\{GITHUB_SHA::7\}"/);
-  assert.match(publish, /it is not moved/);
   assert.match(promote, /already names sha256:\$existing, not the tested image; it is not moved/);
   assert.match(promote, /--tag "\$IMAGE:sha-\$\{GITHUB_SHA::7\}" "\$source"/);
   assert.match(promote, /for target in "\$IMAGE:production" "\$IMAGE:production-\$\{GITHUB_SHA::7\}" "\$IMAGE:sha-\$\{GITHUB_SHA::7\}"; do/);
@@ -141,4 +142,83 @@ test("waits for a tag it just pushed to appear, and stops on any other error", (
   assert.match(read.output, /^[0-9a-f]{64}$/);
   assert.deepEqual(runWithRegistry("pushed_digest", call, [NOT_FOUND]), { status: 1, output: "", calls: 5 });
   assert.deepEqual(runWithRegistry("pushed_digest", call, [UNAVAILABLE]), { status: 1, output: "", calls: 1 });
+});
+
+/** The shell script of one named step. */
+function stepScript(name) {
+  const step = workflow.slice(workflow.indexOf(`      - name: ${name}\n`));
+  const body = step.slice(step.indexOf("        run: |\n") + "        run: |\n".length);
+  return body.match(/^(?: {10}.*\n|\n)+/)[0].replace(/^ {10}/gm, "");
+}
+
+const sha256 = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+test("pushes nothing when sha-<sha7> already names another image", () => {
+  /** Publishes the image `candidate` while the registry's sha tag holds `existing` ("" when missing). */
+  const publish = (existing) => {
+    const script = `docker() {
+  case "$1 $2" in
+    "image inspect") echo "$CANDIDATE_ID" ;;
+    "image tag") ;;
+    "buildx imagetools") if [[ -n $EXISTING ]]; then printf %s "$EXISTING"; else echo "ERROR: $5: not found" >&2; return 1; fi ;;
+    push*) echo "push $2" ;;
+    *) echo "unexpected: $*" >&2; return 9 ;;
+  esac
+}
+${stepScript("Publish the verified image without rebuilding")}`;
+    const run = spawnSync("bash", ["-c", script], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH, IMAGE: "r", BRANCH: "main", GITHUB_SHA: "a".repeat(40), CANDIDATE_IMAGE: "r:candidate",
+        CANDIDATE_ID: sha256("candidate"), EXISTING: existing,
+      },
+    });
+    return { status: run.status, pushed: run.stdout.trim(), error: run.stderr.trim() };
+  };
+  const all = "push r:main\npush r:main-aaaaaaa\npush r:sha-aaaaaaa";
+  assert.deepEqual(publish(""), { status: 0, pushed: all, error: "" });
+  assert.deepEqual(publish("candidate"), { status: 0, pushed: all, error: "" });
+  const rebuilt = publish("first image");
+  assert.equal(rebuilt.status, 1);
+  assert.equal(rebuilt.pushed, "");
+  assert.match(rebuilt.error, /^r:sha-aaaaaaa zaten var; değişmez etiket yeniden yazılmaz/);
+});
+
+test("promotes a tree whose main run was green once, even if a later re-run is red", () => {
+  const sha = "b".repeat(40);
+  /** The main run that tested the tree, for one run and the jobs of all its attempts. */
+  const tested = (run, jobs) => {
+    const answers = {
+      commits: { tree: { sha: "tree" } },
+      jobs: { jobs: jobs.map(([conclusion, name]) => ({ conclusion, name })) },
+      runs: { workflow_runs: [{ id: 7, head_sha: sha, ...run }] },
+    };
+    const script = `set -euo pipefail
+git() { echo tree; }
+gh() {
+  local answer
+  case "$*" in
+    *git/commits*) answer=commits ;;
+    *'/jobs?filter=all&'*) answer=jobs ;;
+    *ci.yml/runs*) answer=runs ;;
+    *) echo "unexpected: $*" >&2; return 9 ;;
+  esac
+  while [[ $1 != --jq ]]; do shift; done
+  jq -r ".$answer | $2" <<<"$ANSWERS"
+}
+${shellFunctions("tested_on_main")[0]}
+tested_on_main || echo none`;
+    const reply = spawnSync("bash", ["-c", script], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, GITHUB_REPOSITORY: "o/r", ANSWERS: JSON.stringify(answers) },
+    });
+    assert.equal(reply.stderr, "");
+    return reply.stdout.trim();
+  };
+  const green = [["success", "publish"], ["success", "gate"]];
+  const red = [["failure", "publish"], ["failure", "gate"]];
+  assert.equal(tested({ conclusion: "success", run_attempt: 1 }, green), sha);
+  assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...green, ...red]), sha);
+  assert.equal(tested({ conclusion: "failure", run_attempt: 2 }, [...red, ...red]), "none");
+  assert.equal(tested({ conclusion: "failure", run_attempt: 1 }, red), "none");
 });

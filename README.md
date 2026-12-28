@@ -369,7 +369,7 @@ Tek iş akışı vardır: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 | `browser` | Derlenmiş uygulamaya karşı Playwright, iki paralel iş |
 | `migration-compatibility` | Migration'lar PostgreSQL 17 ve 18'de iki kez |
 | `image` | Aday imajın derlenmesi ve smoke testi (migrate, prune, `/api/ready`, kenar yolları, `503` sayfası) |
-| `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main`, `main-<sha7>` ve `sha-<sha7>` olarak GHCR'ye yayınlar, digest'i kaydeder |
+| `publish` | `main` push'unda testler geçince aynı baytları yeniden derlemeden `main`, `main-<sha7>` ve `sha-<sha7>` olarak GHCR'ye yayınlar; `sha-<sha7>` başka bir imajı gösteriyorsa hiçbir şey basmadan durur |
 | `scan` | Yayınlanan imajı Trivy ile tarar (HIGH, CRITICAL; code scanning'e yazar, kırmaz) |
 | `promote` | `production` push'unda `main`'in test edilmiş digest'ini `production`, `production-<sha7>` ve `sha-<sha7>` etiketlerine kopyalar |
 | `gate` | Seçilen bütün işlerin geçtiğini denetler |
