@@ -165,6 +165,8 @@ Sözleşme core'da: `docs/communication-preferences.md` ([ADR 0067](https://gith
 
 Açılma ve tıklama takibi ([ADR 0074](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0074-skymail-records-opens-and-clicks-per-person-and-members-object-in-account-center.md)): SkyNotify her postayı takip eder, kişi bunu kapatamaz; bu sayfada takip anahtarı yoktur. Core ekranı hâlâ `tracking` alanını taşıyabilir; BFF ve tarayıcı onu yok sayar ve hiçbir yazımda göndermez.
 
+**Telefon tercihleri.** Core telefon tercihleri açıksa (`COMMUNICATION_PREFERENCE_PHONE=on`) ekranda `account` da gelir. Sayfa o zaman "Telefon bildirimleri" bölümünde iki satır ("Üyelik ve yetki" `account:membership`, "Hesap güvenliği" `account:security`) ve "Ekip çalışması"nda bir Telefon sütunu (`team:<grupId>:calisma`, `push`; yanıtta ekip satırının `workPhone`'u) çizer; aynı `PUT` bu üçünü `channel: "push"` ile alır. `account` yoksa sayfa eskisi gibidir. Okunamazsa yalnız bunlar düşer, günlüğe `phone_preferences_unreadable` yazılır. Kısmi yanıtta (`partial`) yalnız `account` değişir, ekipler ekranda kalır.
+
 **Etkinlik bildirimleri ve cihazlar** (uçlar hazır, sayfa bunları henüz çizmez):
 
 - Core ekranı `events` taşıyorsa aynı `GET` yanıtına `eventPreferences` eklenir: `pushMaster` (bütün telefon bildirimleri), `updates.push`, `reminders.push`, `messages.email` ve `messages.push`. `events` okunamazsa yalnız bu alan düşer ve `event_preferences_unreadable` günlüğe yazılır; duyuru ve haber ekranı etkilenmez.

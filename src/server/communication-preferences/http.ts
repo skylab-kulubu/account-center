@@ -137,8 +137,9 @@ async function readJsonBody(request: NextRequest): Promise<unknown> {
 
 /**
  * `PUT /api/account/communication-preferences` takes one kind of `items` per request.
- * News e-mail uses `{category, enabled}`. Event switches and the push master use
- * `{category, channel, enabled}` and may return only the Event and push preferences.
+ * News e-mail uses `{category, enabled}`. Event switches, the push master and the
+ * phone switches of the account and the team work use `{category, channel, enabled}`
+ * and may return only the Event and push preferences.
  */
 export async function updateCommunicationPreferences(request: NextRequest) {
   const access = await authenticateMutation(request);

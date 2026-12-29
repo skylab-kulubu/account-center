@@ -2,11 +2,11 @@ import "server-only";
 
 import { isPreferenceCategory, MAX_PREFERENCE_CHANGES } from "@/lib/communication-preferences";
 import type { PreferenceChange } from "@/lib/communication-preferences";
-import { CoreCommunicationPreferencesError, isEventPreferenceBatch } from "@/server/core/communication-preferences-client";
+import { CoreCommunicationPreferencesError, isChannelPreferenceBatch } from "@/server/core/communication-preferences-client";
 import type {
+  ChannelPreferenceChange,
   CoreCommunicationPreferencesClient,
   CorePreferencesView,
-  EventPreferenceChange,
   EventPreferenceUpdate,
 } from "@/server/core/communication-preferences-client";
 import type { AccountReadService } from "@/server/keycloak-account/service";
@@ -28,15 +28,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 type PreferenceUpdate =
   | { kind: "news"; items: PreferenceChange[] }
-  | { kind: "events"; items: EventPreferenceChange[] };
+  | { kind: "channels"; items: ChannelPreferenceChange[] };
 
-/** News requests omit the channel. Event requests specify it on every switch. */
+/** News requests omit the channel. Event and phone requests specify it on every switch. */
 export function parsePreferenceUpdate(body: unknown): PreferenceUpdate {
   if (!isRecord(body) || Object.keys(body).some((key) => key !== "items")) {
     throw new CommunicationPreferencesInputError();
   }
   const items = body.items;
-  if (isEventPreferenceBatch(items)) return { kind: "events", items };
+  if (isChannelPreferenceBatch(items)) return { kind: "channels", items };
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_PREFERENCE_CHANGES) {
     throw new CommunicationPreferencesInputError();
   }
@@ -88,10 +88,10 @@ export class CommunicationPreferencesService {
     return this.#withToken(session, (accessToken) => this.core.read(accessToken));
   }
 
-  /** Core may return a partial screen when every change is an Event switch. */
+  /** Core may return a partial screen when no change needs the team tree. */
   update(session: SessionIdentity, body: unknown): Promise<CorePreferencesView | EventPreferenceUpdate> {
     const changes = parsePreferenceUpdate(body);
-    if (changes.kind === "events") {
+    if (changes.kind === "channels") {
       return this.#withToken(session, (accessToken) => this.core.updateEvents(accessToken, changes.items));
     }
     return this.#withToken(session, (accessToken) => this.core.update(accessToken, changes.items));

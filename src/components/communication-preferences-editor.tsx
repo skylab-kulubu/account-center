@@ -6,19 +6,25 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SettingsGroup, SettingsToggle } from "@/components/settings";
 import {
+  ACCOUNT_KINDS,
+  accountCategory,
   categoryGroupId,
   clubCategory,
   MASTER_CATEGORY,
   NEWS_KINDS,
+  parseAccountCells,
   parseCommunicationPreferencesView,
+  PHONE_CHANNEL,
   preferencesLoginHref,
   TEAM_WORK_KIND,
   teamCategory,
 } from "@/lib/communication-preferences";
 import type {
+  AccountKind,
   CommunicationPreferencesView,
   KindCells,
   NewsKind,
+  PhonePreferenceChange,
   PreferenceCell,
   PreferenceChange,
   PreferenceTeamRow,
@@ -34,6 +40,8 @@ const ROUTE = "/api/account/communication-preferences";
 
 const kindLabels: Readonly<Record<NewsKind, string>> = { duyuru: "Duyurular", haber: "Haberler" };
 const TEAM_WORK_LABEL = "Ekip çalışması";
+const accountLabels: Readonly<Record<AccountKind, string>> = { membership: "Üyelik ve yetki", security: "Hesap güvenliği" };
+const PHONE_LABEL = "Telefon";
 
 const networkProblem: SafeProblem = {
   title: "Bağlantı kurulamadı",
@@ -94,6 +102,20 @@ function teamNames(view: CommunicationPreferencesView) {
   }
   for (const team of view.followable) names.set(team.groupId, team.code || team.displayName);
   return names;
+}
+
+/** The phone's master switch is off: a choice says on and nothing goes. Core gives it only through `effective`. */
+function phoneMuted(view: CommunicationPreferencesView) {
+  if (!view.account) return false;
+  return [...Object.values(view.account), ...teamWorkRows(view).map(({ row }) => row.workPhone)]
+    .some((cell) => cell?.enabled && !cell.effective);
+}
+
+/** Core's answer over the screen in hand: a partial one holds the account's phone switches alone. */
+function nextView(view: CommunicationPreferencesView, preferences: unknown): CommunicationPreferencesView | null {
+  if (!isObject(preferences) || preferences.partial !== true) return parseCommunicationPreferencesView(preferences);
+  const account = parseAccountCells(preferences.account);
+  return account ? { ...view, account } : null;
 }
 
 /** Every explicit choice in a followed tree, so unfollowing leaves nothing of it behind ("kaldırmak açık ayarı siler"). */
@@ -304,7 +326,8 @@ function EmptyRow({ children }: { children: React.ReactNode }) {
  * row, the person's teams as a tree and the teams they follow, each with a
  * Duyurular and a Haberler switch on the e-mail channel, and the work
  * e-mails of the person's own teams, which stand apart because the master
- * switch leaves them alone. Every change is
+ * switch leaves them alone. While core has the phone switches on, those teams
+ * get a Telefon column and the person's own account two phone rows. Every change is
  * written at once and the screen core answers replaces the local one, so
  * inherited values ("üst ekipten") and the master switch's dimming always
  * show what core will send.
@@ -325,7 +348,7 @@ export function CommunicationPreferencesEditor({
   const feedbackRef = useRef<HTMLDivElement>(null);
   const focusedRow = useRef<HTMLTableRowElement>(null);
   const focusedMaster = useRef<HTMLDivElement>(null);
-  const focusedWork = useRef<HTMLLIElement>(null);
+  const focusedWork = useRef<HTMLLIElement & HTMLTableRowElement>(null);
   const moveFocusToFeedback = useRef(false);
 
   const names = useMemo(() => teamNames(view), [view]);
@@ -333,6 +356,7 @@ export function CommunicationPreferencesEditor({
   const focusText = focusCategory ? focusLabel(focusCategory, view, names) : null;
   const masterOn = view.master.enabled;
   const teamWork = teamWorkRows(view);
+  const workOnPhone = teamWork.some(({ row }) => row.workPhone);
 
   useEffect(() => {
     if (!key) return;
@@ -347,7 +371,7 @@ export function CommunicationPreferencesEditor({
   }, [feedback, pending]);
 
   /** Writes the changes and shows core's new screen; `true` when they were saved. */
-  async function apply(items: PreferenceChange[], success: string, opts: { focusFeedback?: boolean } = {}) {
+  async function apply(items: PreferenceChange[] | PhonePreferenceChange[], success: string, opts: { focusFeedback?: boolean } = {}) {
     if (pending) return false;
     setPending(items[0]?.category ?? "pending");
     setFeedback(null);
@@ -377,7 +401,7 @@ export function CommunicationPreferencesEditor({
         setFeedback({ tone: "danger", problem: parseProblem(body, response.status) });
         return false;
       }
-      const next = isObject(body) ? parseCommunicationPreferencesView(body.preferences) : null;
+      const next = isObject(body) ? nextView(view, body.preferences) : null;
       if (!next) {
         moveFocusToFeedback.current = true;
         setFeedback({ tone: "danger", problem: contractProblem });
@@ -393,6 +417,9 @@ export function CommunicationPreferencesEditor({
 
   const toggle = (category: string, label: string, enabled: boolean) =>
     void apply([{ category, enabled }], `${label} ${enabled ? "açıldı" : "kapatıldı"}.`);
+
+  const togglePhone = (category: string, label: string, enabled: boolean) =>
+    void apply([{ category, channel: PHONE_CHANNEL, enabled }], `${label} ${enabled ? "açıldı" : "kapatıldı"}.`);
 
   const reset = (label: string, kinds: KindCells, category: (kind: NewsKind) => string) =>
     void apply(
@@ -526,7 +553,66 @@ export function CommunicationPreferencesEditor({
         </div>
       </SettingsGroup>
 
-      {teamWork.length ? (
+      {workOnPhone ? (
+        <SettingsGroup bare footer="Görev bildirimleri" title={TEAM_WORK_LABEL}>
+          <div className="overflow-hidden rounded-xl border border-border bg-popover">
+            <table aria-busy={busy || undefined} className="preferences-table">
+              <caption className="sr-only">Ekip çalışması tercihleri</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Ekip</th>
+                  <th scope="col">E-posta</th>
+                  <th scope="col">{PHONE_LABEL}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {teamWork.map(({ row, cell }) => {
+                  const category = teamCategory(row.groupId, TEAM_WORK_KIND);
+                  const label = `${rowLabel(row)} · ${TEAM_WORK_LABEL}`;
+                  const hint = rowHint(row);
+                  return (
+                    <tr
+                      className="preferences-row"
+                      data-focused={key === category || undefined}
+                      key={row.groupId}
+                      ref={key === category ? focusedWork : undefined}
+                    >
+                      <th scope="row">
+                        <span className="preferences-row__copy">
+                          <strong>{rowLabel(row)}</strong>
+                          {hint ? <small>{hint}</small> : null}
+                        </span>
+                      </th>
+                      <td>
+                        <span className="preferences-cell">
+                          <Switch
+                            aria-label={`${label} · E-posta`}
+                            checked={cell.enabled}
+                            disabled={busy}
+                            onCheckedChange={(checked) => toggle(category, `${label} · E-posta`, checked)}
+                          />
+                        </span>
+                      </td>
+                      <td>
+                        {row.workPhone ? (
+                          <span className="preferences-cell">
+                            <Switch
+                              aria-label={`${label} · ${PHONE_LABEL}`}
+                              checked={row.workPhone.enabled}
+                              disabled={busy}
+                              onCheckedChange={(checked) => togglePhone(category, `${label} · ${PHONE_LABEL}`, checked)}
+                            />
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </SettingsGroup>
+      ) : teamWork.length ? (
         <SettingsGroup footer="Görev e-postaları" title={TEAM_WORK_LABEL}>
           {teamWork.map(({ row, cell }) => {
             const category = teamCategory(row.groupId, TEAM_WORK_KIND);
@@ -545,6 +631,26 @@ export function CommunicationPreferencesEditor({
               </li>
             );
           })}
+        </SettingsGroup>
+      ) : null}
+
+      {view.account ? (
+        <SettingsGroup
+          footer={phoneMuted(view) ? "Telefon bildirimleri kapalı; seçimlerin korunur." : undefined}
+          title="Telefon bildirimleri"
+        >
+          {ACCOUNT_KINDS.map((kind) => (
+            <li key={kind}>
+              <SettingsToggle
+                aria-label={`${accountLabels[kind]} · ${PHONE_LABEL}`}
+                checked={view.account![kind].enabled}
+                className="rounded-none border-0"
+                disabled={busy}
+                onCheckedChange={(checked) => togglePhone(accountCategory(kind), `${accountLabels[kind]} · ${PHONE_LABEL}`, checked)}
+                title={accountLabels[kind]}
+              />
+            </li>
+          ))}
         </SettingsGroup>
       ) : null}
 

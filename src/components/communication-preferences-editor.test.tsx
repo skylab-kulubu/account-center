@@ -56,6 +56,66 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const phoneOn = { explicit: null, enabled: true, origin: "default", from: null, effective: true } as const;
+const phoneView: CommunicationPreferencesView = {
+  ...view,
+  account: { membership: phoneOn, security: phoneOn },
+  teams: view.teams.map((team, index) => (index === 0 ? { ...team, workPhone: phoneOn } : team)),
+};
+
+describe("the phone switches", () => {
+  it("are nowhere while core does not have them on", () => {
+    renderEditor();
+    expect(screen.queryByText("Telefon")).toBeNull();
+    expect(screen.queryByText("Telefon bildirimleri")).toBeNull();
+    expect(screen.queryByRole("table", { name: "Ekip çalışması tercihleri" })).toBeNull();
+    expect(screen.getByRole("switch", { name: "WEBLAB · Ekip çalışması" })).toBeChecked();
+  });
+
+  it("show the account's two and a Telefon column on the team work, each on its own channel", async () => {
+    const off = { ...phoneOn, explicit: false, enabled: false, origin: "explicit", effective: false } as const;
+    fetch.mockImplementation(async () => respond({ preferences: { ...phoneView, partial: false, account: { ...phoneView.account!, membership: off } } }));
+    renderEditor(null, phoneView);
+    const section = screen.getByRole("region", { name: "Telefon bildirimleri" });
+    expect(within(section).getAllByRole("switch").map((item) => item.getAttribute("aria-label")))
+      .toEqual(["Üyelik ve yetki · Telefon", "Hesap güvenliği · Telefon"]);
+    const work = screen.getByRole("table", { name: "Ekip çalışması tercihleri" });
+    expect(within(work).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Ekip", "E-posta", "Telefon"]);
+
+    fireEvent.click(screen.getByRole("switch", { name: "Üyelik ve yetki · Telefon" }));
+    await screen.findByText("Üyelik ve yetki · Telefon kapatıldı.");
+    expect(sentItems(fetch)).toEqual([{ category: "account:membership", channel: "push", enabled: false }]);
+    expect(screen.getByRole("switch", { name: "Üyelik ve yetki · Telefon" })).not.toBeChecked();
+
+    fireEvent.click(within(work).getByRole("switch", { name: "WEBLAB · Ekip çalışması · Telefon" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(sentItems(fetch, 1)).toEqual([{ category: `team:${ids.weblab}:calisma`, channel: "push", enabled: false }]);
+    await screen.findByText("WEBLAB · Ekip çalışması · Telefon kapatıldı.");
+
+    fireEvent.click(within(work).getByRole("switch", { name: "WEBLAB · Ekip çalışması · E-posta" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    expect(sentItems(fetch, 2)).toEqual([{ category: `team:${ids.weblab}:calisma`, enabled: false }]);
+    await screen.findByText("WEBLAB · Ekip çalışması · E-posta kapatıldı.");
+  });
+
+  it("keep the teams on the screen when core could not read them", async () => {
+    const off = { ...phoneOn, explicit: false, enabled: false, origin: "explicit", effective: false } as const;
+    fetch.mockImplementation(async () => respond({ preferences: { partial: true, account: { membership: phoneOn, security: off } } }));
+    renderEditor(null, phoneView);
+    fireEvent.click(screen.getByRole("switch", { name: "Hesap güvenliği · Telefon" }));
+    await screen.findByText("Hesap güvenliği · Telefon kapatıldı.");
+    expect(screen.getByRole("switch", { name: "Hesap güvenliği · Telefon" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "WEBLAB · Haberler" })).toBeChecked();
+  });
+
+  it("say that nothing goes while the phone's master switch is off", () => {
+    const muted = { ...phoneOn, effective: false } as const;
+    renderEditor(null, { ...phoneView, account: { membership: muted, security: muted } });
+    expect(screen.getByText("Telefon bildirimleri kapalı; seçimlerin korunur.")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Hesap güvenliği · Telefon" })).toBeChecked();
+  });
+});
+
 describe("CommunicationPreferencesEditor", () => {
   it("shows the club row, the person's team tree and the followed teams in one labelled table", () => {
     renderEditor();
