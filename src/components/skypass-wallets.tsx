@@ -1,39 +1,73 @@
 "use client";
 
 import { WalletCards } from "lucide-react";
-import { AppleWalletCard, useApplePlatform } from "@/components/apple-wallet-card";
+import { useSyncExternalStore } from "react";
+import { AppleWalletCard, applePlatform } from "@/components/apple-wallet-card";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
-import { SkyPassWalletCard } from "@/components/skypass-wallet-card";
+import { isAppleMobile, SkyPassWalletCard } from "@/components/skypass-wallet-card";
+
+type Device = "mac" | "apple-mobile" | "android" | "desktop";
+
+function device(userAgent: string, maxTouchPoints: number): Device {
+  if (isAppleMobile(userAgent, maxTouchPoints)) return "apple-mobile";
+  if (applePlatform(userAgent, maxTouchPoints) === "mac") return "mac";
+  return /\bAndroid\b/.test(userAgent) ? "android" : "desktop";
+}
+
+const subscribeToNothing = () => () => {};
+
+/** `null` until the browser has said what it is. */
+function useDevice() {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => device(navigator.userAgent, navigator.maxTouchPoints ?? 0),
+    () => null,
+  );
+}
 
 /**
- * SkyPass in the wallets core offers. A Mac is the one place where both can be
- * added, so there they share one box: the title once, then a half for each
- * wallet with its own button, state and errors. Elsewhere each keeps its box.
+ * SkyPass in the wallets core offers, always in one box. A wallet is shown
+ * where it can be added, and anywhere while its pass is active: a lost phone
+ * is ended from another device. Only a Mac can add both; there, and where a
+ * pass is active in the other wallet, the box has a half for each with its
+ * own button, state and errors. One wallet alone draws its own box.
  */
 export function SkyPassWallets({ google, apple, csrfToken }: {
   google: { issued: boolean } | null;
   apple: { available: boolean; issued: boolean } | null;
   csrfToken: string;
 }) {
-  const platform = useApplePlatform();
-  if (google && apple && (platform === "mac" || platform === null)) {
+  const on = useDevice();
+  // Google Wallet cannot be added on an iPhone or iPad, nor Apple Wallet on Android.
+  const showGoogle = google && (!apple || on !== "apple-mobile" || google.issued) ? google : null;
+  const showApple = apple && (on === "mac" || on === "apple-mobile" || apple.issued || (on === "desktop" && !google)) ? apple : null;
+
+  // Before the browser has said what it is, the title alone: the same box then fills.
+  if (google && apple && on === null) {
+    return <SettingsGroup><SettingsRow icon={<WalletCards aria-hidden="true" />} title="SkyPass" /></SettingsGroup>;
+  }
+  if (showGoogle && showApple) {
+    const googleHalf = <SkyPassWalletCard key="google" shared initialIssued={showGoogle.issued} csrfToken={csrfToken} />;
+    const appleHalf = <AppleWalletCard key="apple" shared available={showApple.available} initialIssued={showApple.issued} csrfToken={csrfToken} />;
     return (
       <SettingsGroup>
         <SettingsRow icon={<WalletCards aria-hidden="true" />} title="SkyPass" />
-        {/* Before the browser has said what it is, the title alone: the same box a Mac then fills. */}
-        {platform === "mac" ? (
-          <li className="grid gap-x-4 gap-y-5 px-4 py-3 sm:grid-cols-2">
-            <SkyPassWalletCard shared initialIssued={google.issued} csrfToken={csrfToken} />
-            <AppleWalletCard shared available={apple.available} initialIssued={apple.issued} csrfToken={csrfToken} />
-          </li>
-        ) : null}
+        <li className="grid gap-x-4 gap-y-5 px-4 py-3 sm:grid-cols-2">
+          {on === "apple-mobile" ? [appleHalf, googleHalf] : [googleHalf, appleHalf]}
+        </li>
       </SettingsGroup>
     );
   }
-  return (
-    <>
-      {google ? <SkyPassWalletCard initialIssued={google.issued} csrfToken={csrfToken} {...(apple ? { appleOffered: true } : {})} /> : null}
-      {apple ? <AppleWalletCard available={apple.available} initialIssued={apple.issued} csrfToken={csrfToken} /> : null}
-    </>
-  );
+  if (showGoogle) {
+    return (
+      <SkyPassWalletCard
+        initialIssued={showGoogle.issued}
+        csrfToken={csrfToken}
+        note={apple && on === "desktop" ? "iPhone kullanıyorsan bu sayfayı iPhone’unda aç." : undefined}
+      />
+    );
+  }
+  return showApple
+    ? <AppleWalletCard available={showApple.available} initialIssued={showApple.issued} csrfToken={csrfToken} />
+    : null;
 }

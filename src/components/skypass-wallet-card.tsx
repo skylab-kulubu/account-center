@@ -106,11 +106,11 @@ function openPendingTab(): Window | null {
  * opened by a click of its own (popup blockers allow it) rather than after a
  * dialog of unknown length. Ending the pass needs no Sudo mode.
  */
-export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered, shared = false }: {
+export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = false }: {
   initialIssued: boolean;
   csrfToken: string;
-  /** The Apple Wallet section is on the page too: an iPhone without a Google pass then needs no note about Google. */
-  appleOffered?: boolean;
+  /** A quiet line under the button. */
+  note?: string;
   /** Drawn inside the SkyPass box beside Apple Wallet's half: no box or title of its own, and every line says whose it is. */
   shared?: boolean;
 }) {
@@ -263,8 +263,6 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered, shar
   // Why there is nothing to add it with here; under the rows once a pass exists
   const noButton = !off && platform === "apple-mobile" ? "Google Cüzdan iPhone’da yok." : undefined;
 
-  if (appleOffered && platform === "apple-mobile" && !issued && !feedback) return null;
-
   const addAction = !off && platform === "other" ? (
     <>
       <button
@@ -339,7 +337,10 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered, shar
           title="SkyPass"
         />
         {addAction ? (
-          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">{addAction}</li>
+          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">
+            {addAction}
+            {note ? <p className="basis-full">{note}</p> : null}
+          </li>
         ) : null}
         {!off && issued ? (
           <SettingsRow

@@ -54,8 +54,7 @@ export function applePlatform(userAgent: string, maxTouchPoints: number): AppleP
 
 const subscribeToNothing = () => () => {};
 
-/** `null` until the browser has said what it is. */
-export function useApplePlatform() {
+function useApplePlatform() {
   return useSyncExternalStore(
     subscribeToNothing,
     () => applePlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0),
@@ -213,7 +212,8 @@ export function AppleWalletCard({ available, initialIssued, csrfToken, shared = 
     : issued ? "Kart etkin." : undefined;
   const elsewhere = off || !platform ? undefined : whereToOpen[platform];
 
-  const addAction = !off && (platform === "iphone" || platform === "mac") ? (
+  const canAddHere = platform === "iphone" || platform === "mac";
+  const addAction = !off && canAddHere ? (
     <>
       <AppleWalletButton
         ref={addButton}
@@ -251,7 +251,8 @@ export function AppleWalletCard({ available, initialIssued, csrfToken, shared = 
       <section ref={section} aria-label="Apple Cüzdan" className="skypass-wallet-half" tabIndex={-1}>
         {addAction ? <div className="skypass-wallet-half__add">{addAction}</div> : null}
         {feedback ? <FeedbackBanner feedback={feedback} /> : null}
-        {off ? <p>{issued ? "Apple Cüzdan için şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."}</p> : null}
+        {off && canAddHere ? <p>{issued ? "Apple Cüzdan için şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."}</p> : null}
+        {elsewhere && !initialIssued ? <p>{elsewhere}</p> : null}
         {issued ? (
           <>
             <p>Apple Cüzdan kartı etkin. Telefonunu kaybettiysen iptal et.</p>
