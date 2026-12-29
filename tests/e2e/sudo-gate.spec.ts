@@ -33,6 +33,7 @@ const sudoRoutes: Array<{ method: "POST" | "DELETE"; path: string; data?: Record
   { method: "POST", path: "/api/account/security/passkeys/register", data: { attestation: {}, label: "Anahtar" } },
   { method: "DELETE", path: `/api/account/security/credentials/${"r".repeat(43)}` },
   { method: "POST", path: "/api/account/skypass/wallet/google" },
+  { method: "POST", path: "/api/account/skypass/wallet/apple" },
 ];
 
 /** Follows a rotated session handle the way the browser's cookie jar would. */

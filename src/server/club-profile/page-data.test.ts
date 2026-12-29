@@ -50,6 +50,8 @@ function buildServices(options: { coreEnabled?: boolean } = {}) {
       status: mocks.walletStatus,
       googleSaveUrl: vi.fn(),
       revokeGoogle: vi.fn(),
+      applePass: vi.fn(),
+      revokeApple: vi.fn(),
     },
     coreConsents: options.coreEnabled === false ? null : { list: mocks.consentList, grant: vi.fn(), withdraw: vi.fn() },
   };
@@ -63,7 +65,7 @@ describe("loadClubProfilePage", () => {
     mocks.accessToken.mockResolvedValue("server-held-user-token");
     mocks.csrfToken.mockReturnValue("session-bound-csrf");
     mocks.getMe.mockResolvedValue(profile);
-    mocks.walletStatus.mockResolvedValue({ google: { available: false, issued: false } });
+    mocks.walletStatus.mockResolvedValue({ google: { available: false, issued: false }, apple: { available: false, issued: false } });
     mocks.consentList.mockResolvedValue([]);
     mocks.profile.mockResolvedValue({
       username: "ada",
@@ -94,6 +96,7 @@ describe("loadClubProfilePage", () => {
         value: expect.objectContaining({ faculty: "Elektrik-Elektronik Fakültesi", studentCardLinked: true, phone: "+905551112233" }),
       },
       skyPassWallet: { status: "hidden" },
+      appleWallet: { status: "hidden" },
       teamPage: { status: "shown", value: "shown" },
       csrfToken: "session-bound-csrf",
     });
@@ -102,10 +105,25 @@ describe("loadClubProfilePage", () => {
   });
 
   it("offers SkyPass in Google Wallet only while core says it is on", async () => {
-    mocks.walletStatus.mockResolvedValue({ google: { available: true, issued: true } });
+    mocks.walletStatus.mockResolvedValue({ google: { available: true, issued: true }, apple: { available: false, issued: false } });
 
     expect((await loadClubProfilePage()).skyPassWallet).toEqual({ status: "ready", issued: true });
     expect(mocks.walletStatus).toHaveBeenCalledWith("server-held-user-token");
+  });
+
+  it("offers Apple Wallet apart from Google's, and a pass core can no longer renew without the button", async () => {
+    const google = { available: false, issued: false };
+    mocks.walletStatus.mockResolvedValue({ google, apple: { available: true, issued: false } });
+    expect(await loadClubProfilePage()).toMatchObject({
+      skyPassWallet: { status: "hidden" },
+      appleWallet: { status: "ready", available: true, issued: false },
+    });
+
+    mocks.walletStatus.mockResolvedValue({ google, apple: { available: false, issued: true } });
+    expect((await loadClubProfilePage()).appleWallet).toEqual({ status: "ready", available: false, issued: true });
+
+    mocks.walletStatus.mockRejectedValue(new CoreSkyPassWalletError("unavailable"));
+    expect((await loadClubProfilePage()).appleWallet).toEqual({ status: "hidden" });
   });
 
   it("reads the team page objection beside the profile, and hides the switch while core records no consents", async () => {

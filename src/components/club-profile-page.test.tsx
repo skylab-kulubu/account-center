@@ -12,12 +12,11 @@ vi.mock("@/server/club-profile/page-data", () => ({
 // Reads core itself, streamed in; membership.test.tsx covers it
 vi.mock("@/components/membership", () => ({ ClubProfileMembership: () => <li>Bu yılın üyeliği</li> }));
 
-vi.mock("@/components/skypass-wallet-card", () => ({
-  SkyPassWalletCard: ({ initialIssued, csrfToken }: { initialIssued: boolean; csrfToken: string }) => (
-    <div data-testid="skypass-wallet-card" data-csrf={csrfToken} data-issued={String(initialIssued)} />
+vi.mock("@/components/skypass-wallets", () => ({
+  SkyPassWallets: ({ google, apple, csrfToken }: { google: object | null; apple: object | null; csrfToken: string }) => (
+    <div data-testid="skypass-wallets" data-apple={JSON.stringify(apple)} data-csrf={csrfToken} data-google={JSON.stringify(google)} />
   ),
 }));
-
 vi.mock("@/components/team-page-consent", () => ({
   TeamPageConsentSection: ({ initial, csrfToken, returnTo }: { initial: string | null; csrfToken: string; returnTo: string }) => (
     <div data-testid="team-page-consent" data-csrf={csrfToken} data-initial={String(initial)} data-return-to={returnTo} />
@@ -66,6 +65,7 @@ function pageData(overrides: Partial<ClubProfilePageData> = {}): ClubProfilePage
     identity,
     clubProfile: { status: "ready", value: clubProfile },
     skyPassWallet: { status: "hidden" },
+    appleWallet: { status: "hidden" },
     teamPage: { status: "hidden" },
     csrfToken: "session-bound-csrf",
     ...overrides,
@@ -95,17 +95,22 @@ describe("Kulüp profili page", () => {
     expect(editor).toHaveTextContent("Elektrik-Elektronik Fakültesi");
   });
 
-  it("shows the Google Wallet section only while core offers it", async () => {
+  it("hands on only the wallets core offers", async () => {
     vi.mocked(loadClubProfilePage).mockResolvedValue(pageData());
     const { unmount } = render(await ClubProfilePage());
-    expect(screen.queryByTestId("skypass-wallet-card")).not.toBeInTheDocument();
+    expect(screen.getByTestId("skypass-wallets")).toHaveAttribute("data-google", "null");
+    expect(screen.getByTestId("skypass-wallets")).toHaveAttribute("data-apple", "null");
     unmount();
 
-    vi.mocked(loadClubProfilePage).mockResolvedValue(pageData({ skyPassWallet: { status: "ready", issued: true } }));
+    vi.mocked(loadClubProfilePage).mockResolvedValue(pageData({
+      skyPassWallet: { status: "ready", issued: true },
+      appleWallet: { status: "ready", available: false, issued: true },
+    }));
     render(await ClubProfilePage());
-    const card = screen.getByTestId("skypass-wallet-card");
-    expect(card).toHaveAttribute("data-issued", "true");
-    expect(card).toHaveAttribute("data-csrf", "session-bound-csrf");
+    const wallets = screen.getByTestId("skypass-wallets");
+    expect(wallets).toHaveAttribute("data-google", JSON.stringify({ issued: true }));
+    expect(wallets).toHaveAttribute("data-apple", JSON.stringify({ available: false, issued: true }));
+    expect(wallets).toHaveAttribute("data-csrf", "session-bound-csrf");
   });
 
   it("shows the team page switch only while core records consents", async () => {

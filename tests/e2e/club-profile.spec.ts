@@ -529,7 +529,110 @@ test("an iPhone gets a note instead of the Google Wallet button", async ({ brows
     await expect(section).toContainText("Google Cüzdan iPhone’da yok.");
     await expect(section.getByRole("button", { name: "Google Cüzdana ekle" })).toHaveCount(0);
     await expect(section.getByRole("button", { name: "Cüzdandan kaldır" })).toBeVisible();
+    // Core answers no `apple` yet: nothing about it on the page.
+    await expect(page.getByRole("region", { name: "Apple Cüzdan" })).toHaveCount(0);
     expect(errors).toEqual([]);
+  } finally {
+    await inspector.dispose();
+    await context.close();
+  }
+});
+
+test("an iPhone gets SkyPass in Apple Wallet and ends it", async ({ browser, playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== "account-ui-matrix", "one pass is sufficient");
+  const { defaultBrowserType: _browserType, ...iphone } = devices["iPhone 15"];
+  void _browserType;
+  const context = await browser.newContext({ ...iphone, baseURL: baseUrl, ignoreHTTPSErrors: true });
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  try {
+    const fixture = await installSession(context, `club-profile-apple-wallet-${testInfo.retry}`);
+    const walletUrl = `${mockCoreUrl}/__e2e/wallet/${encodeURIComponent(fixture.subject)}`;
+    expect((await inspector.put(walletUrl, {
+      data: { available: true, apple: { available: true, issued: false } },
+    })).status()).toBe(200);
+    const { expiresAt } = await seedSudoProof(fixture.sessionId);
+    const page = settled(await context.newPage());
+    await page.route("**/api/account/sudo/methods", (route) => route.fulfill({
+      json: {
+        methods: ["password"],
+        fallback: null,
+        active: { method: "reauth", expiresAt: expiresAt.toISOString() },
+        csrfToken: csrfTokenFor(fixture.sessionId),
+      },
+    }));
+    await gotoClubProfile(page);
+    const section = page.getByRole("region", { name: "Apple Cüzdan" });
+    const add = section.getByRole("button", { name: "Apple Cüzdan’a ekle" });
+    await expect(add).toBeVisible();
+    await expect(section.getByText("SkyPass", { exact: true })).toBeVisible();
+    // Nothing to do with Google Wallet here, so its note stays away.
+    await expect(page.getByRole("region", { name: "Google Cüzdan" })).toHaveCount(0);
+    const accessibility = await new AxeBuilder({ page })
+      .include('section[aria-label="Apple Cüzdan"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+
+    // Safari opens Wallet for this type; Chromium, which has none, downloads it.
+    const download = page.waitForEvent("download");
+    await add.click();
+    expect((await download).url()).toMatch(/^blob:/);
+    await expect(section.getByRole("status")).toContainText("Kart hazır.");
+    await expect(section.getByText("Kart etkin.")).toBeVisible();
+    expect(page.url()).toBe(`${baseUrl}/club-profile`);
+
+    await section.getByRole("button", { name: "Kartı iptal et" }).click();
+    await page.getByRole("alertdialog", { name: "Apple Cüzdan kartı iptal edilsin mi?" })
+      .getByRole("button", { name: "Kartı iptal et" }).click();
+    await expect(section.getByRole("status")).toContainText("Kart iptal edildi.");
+    await expect(section.getByText("Kart etkin.")).toHaveCount(0);
+  } finally {
+    await inspector.dispose();
+    await context.close();
+  }
+});
+
+test("a Mac gets both wallets in one SkyPass box", async ({ browser, playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== "account-ui-matrix", "one pass is sufficient");
+  const { defaultBrowserType: _browserType, ...desktop } = devices["Desktop Safari"];
+  void _browserType;
+  const context = await browser.newContext({ ...desktop, baseURL: baseUrl, ignoreHTTPSErrors: true });
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  try {
+    const fixture = await installSession(context, `club-profile-mac-wallets-${testInfo.retry}`);
+    const walletUrl = `${mockCoreUrl}/__e2e/wallet/${encodeURIComponent(fixture.subject)}`;
+    expect((await inspector.put(walletUrl, {
+      data: { available: true, apple: { available: true, issued: true } },
+    })).status()).toBe(200);
+    const page = settled(await context.newPage());
+    await gotoClubProfile(page);
+    const google = page.getByRole("region", { name: "Google Cüzdan" });
+    const apple = page.getByRole("region", { name: "Apple Cüzdan" });
+    const addGoogle = google.getByRole("button", { name: "Google Cüzdana ekle" });
+    const addApple = apple.getByRole("button", { name: "Apple Cüzdan’a ekle" });
+    await expect(addGoogle).toBeVisible();
+    await expect(addApple).toBeVisible();
+    await expect(page.getByText("SkyPass", { exact: true })).toHaveCount(1);
+    await expect(apple).toContainText("Apple Cüzdan kartı etkin.");
+    await expect(google).not.toContainText("etkin");
+    const accessibility = await new AxeBuilder({ page })
+      .include('section[aria-label="Google Cüzdan"]')
+      .include('section[aria-label="Apple Cüzdan"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+
+    // Side by side on a wide window, one under the other on a narrow one.
+    const left = async (button: typeof addGoogle) => Math.round((await button.boundingBox())?.x ?? -1);
+    expect(await left(addApple)).toBeGreaterThan(await left(addGoogle));
+    // 820 px: the side menu leaves less than two of Google's buttons.
+    for (const width of [820, 420]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(async () => await left(addApple) - await left(addGoogle)).toBe(0);
+      const googleBox = await addGoogle.boundingBox();
+      const appleBox = await addApple.boundingBox();
+      expect(appleBox?.y).toBeGreaterThan((googleBox?.y ?? 0) + (googleBox?.height ?? 0));
+    }
   } finally {
     await inspector.dispose();
     await context.close();
