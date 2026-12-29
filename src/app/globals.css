@@ -197,8 +197,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  color: var(--muted-foreground);
-  font-size: 12px;
   outline: none;
 }
 

@@ -306,14 +306,14 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = fal
 
   if (shared) {
     return (
-      <section aria-label="Google Cüzdan" className="skypass-wallet-half">
+      <section aria-label="Google Cüzdan" className="skypass-wallet-half text-xs text-pretty text-muted-foreground">
         {addAction ? <div className="skypass-wallet-half__add">{addAction}</div> : null}
         {feedback ? <FeedbackBanner feedback={feedback} /> : null}
-        {off ? <p>Google Cüzdan şu anda kullanılamıyor.</p> : null}
+        {off && !feedback ? <p>Google Cüzdan şu anda kullanılamıyor.</p> : null}
         {!off && issued ? (
           <>
             <p>Google Cüzdan pası etkin. Telefonunu kaybettiysen kaldır.</p>
-            <DangerTextButton className="-ml-3" disabled={pending !== null} onClick={askRevoke} type="button">
+            <DangerTextButton className="-ml-3.75" disabled={pending !== null} onClick={askRevoke} type="button">
               Pası kaldır
             </DangerTextButton>
           </>

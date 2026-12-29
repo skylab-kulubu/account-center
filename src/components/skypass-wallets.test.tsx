@@ -79,6 +79,8 @@ describe("SkyPassWallets on a Mac", () => {
 
     expect(await within(appleHalf()).findByRole("alert")).toHaveTextContent("Apple Cüzdan kullanılamıyor");
     expect(within(appleHalf()).queryByRole("button")).not.toBeInTheDocument();
+    // The error says it; no second line repeats it.
+    expect(screen.getAllByText(/kullanılamıyor/)).toHaveLength(1);
     expect(appleHalf()).toHaveFocus();
     expect(within(googleHalf()).queryByRole("alert")).not.toBeInTheDocument();
     expect(within(googleHalf()).getByRole("button", { name: "Google Cüzdana ekle" })).toBeEnabled();
