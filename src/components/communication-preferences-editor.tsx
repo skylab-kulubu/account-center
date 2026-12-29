@@ -107,8 +107,10 @@ function teamNames(view: CommunicationPreferencesView) {
 /** The phone's master switch is off: a choice says on and nothing goes. Core gives it only through `effective`. */
 function phoneMuted(view: CommunicationPreferencesView) {
   if (!view.account) return false;
-  return [...Object.values(view.account), ...teamWorkRows(view).map(({ row }) => row.workPhone)]
-    .some((cell) => cell?.enabled && !cell.effective);
+  // The account's cells come with every answer, the teams' not with a partial one.
+  const account = Object.values(view.account).filter((cell) => cell.enabled);
+  const cells = account.length ? account : teamWorkRows(view).map(({ row }) => row.workPhone);
+  return cells.some((cell) => cell?.enabled && !cell.effective);
 }
 
 /** Core's answer over the screen in hand: a partial one holds the account's phone switches alone. */
@@ -357,6 +359,8 @@ export function CommunicationPreferencesEditor({
   const masterOn = view.master.enabled;
   const teamWork = teamWorkRows(view);
   const workOnPhone = teamWork.some(({ row }) => row.workPhone);
+  const mutedId = useId();
+  const phoneNote = phoneMuted(view) ? mutedId : undefined;
 
   useEffect(() => {
     if (!key) return;
@@ -553,6 +557,29 @@ export function CommunicationPreferencesEditor({
         </div>
       </SettingsGroup>
 
+      {phoneNote ? (
+        <div id={phoneNote}>
+          <Notice
+            action={(
+              <Button
+                aria-label="Telefon bildirimlerini aç"
+                disabled={busy}
+                onClick={() => void apply([{ category: MASTER_CATEGORY, channel: PHONE_CHANNEL, enabled: true }], "Telefon bildirimleri açıldı.", { focusFeedback: true })}
+                size="sm"
+                type="button"
+                variant="link"
+              >
+                Aç
+              </Button>
+            )}
+            icon={BellOff}
+            tone="warning"
+          >
+            Telefon bildirimlerin tümüyle kapalı; seçimlerin korunur.
+          </Notice>
+        </div>
+      ) : null}
+
       {workOnPhone ? (
         <SettingsGroup bare footer="Görev bildirimleri" title={TEAM_WORK_LABEL}>
           <div className="overflow-hidden rounded-xl border border-border bg-popover">
@@ -597,6 +624,7 @@ export function CommunicationPreferencesEditor({
                         {row.workPhone ? (
                           <span className="preferences-cell">
                             <Switch
+                              aria-describedby={phoneNote}
                               aria-label={`${label} · ${PHONE_LABEL}`}
                               checked={row.workPhone.enabled}
                               disabled={busy}
@@ -635,10 +663,7 @@ export function CommunicationPreferencesEditor({
       ) : null}
 
       {view.account ? (
-        <SettingsGroup
-          footer={phoneMuted(view) ? "Telefon bildirimleri kapalı; seçimlerin korunur." : undefined}
-          title="Telefon bildirimleri"
-        >
+        <SettingsGroup title="Telefon bildirimleri">
           {ACCOUNT_KINDS.map((kind) => (
             <li key={kind}>
               <SettingsToggle

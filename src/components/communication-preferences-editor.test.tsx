@@ -108,11 +108,17 @@ describe("the phone switches", () => {
     expect(screen.getByRole("switch", { name: "WEBLAB · Haberler" })).toBeChecked();
   });
 
-  it("say that nothing goes while the phone's master switch is off", () => {
+  it("say that nothing goes while the phone's master switch is off, and turn it on there", async () => {
+    fetch.mockImplementation(async () => respond({ preferences: phoneView }));
     const muted = { ...phoneOn, effective: false } as const;
     renderEditor(null, { ...phoneView, account: { membership: muted, security: muted } });
-    expect(screen.getByText("Telefon bildirimleri kapalı; seçimlerin korunur.")).toBeInTheDocument();
+    expect(screen.getByText("Telefon bildirimlerin tümüyle kapalı; seçimlerin korunur.")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "WEBLAB · Ekip çalışması · Telefon" })).toHaveAccessibleDescription(/tümüyle kapalı/);
     expect(screen.getByRole("switch", { name: "Hesap güvenliği · Telefon" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Telefon bildirimlerini aç" }));
+    await screen.findByText("Telefon bildirimleri açıldı.");
+    expect(sentItems(fetch)).toEqual([{ category: "all", channel: "push", enabled: true }]);
+    expect(screen.queryByText("Telefon bildirimlerin tümüyle kapalı; seçimlerin korunur.")).toBeNull();
   });
 });
 
