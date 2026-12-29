@@ -129,7 +129,7 @@ describe("Event notification preferences", () => {
 const phoneScreen = {
   ...full,
   account: { membership: { push: muted }, security: { push: off } },
-  teams: fixture.teams.map((team: { kinds: { calisma?: object } }) =>
+  teams: (fixture.teams as { kinds: { calisma?: object } }[]).map((team) =>
     team.kinds.calisma ? { ...team, kinds: { ...team.kinds, calisma: { ...team.kinds.calisma, push: muted } } } : team),
 };
 
