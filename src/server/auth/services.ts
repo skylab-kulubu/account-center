@@ -130,6 +130,8 @@ function createAuthServices() {
     /** core `GET /v1/users/me/membership` (the yearly club membership); `null` when `CORE_API_URL` is unset. */
     coreMembership,
     skynotifyInbox,
+    /** Push registrations in SkyNotify, separate from Keycloak sign-in sessions. */
+    skynotifyDevices: skynotifyInbox,
     /** The same SkyNotify client, for `GET /v1/me/email-delivery`; `null` when `SKYNOTIFY_API_URL` is unset. */
     skynotifyEmailDelivery: skynotifyInbox,
     noticeDismissals,

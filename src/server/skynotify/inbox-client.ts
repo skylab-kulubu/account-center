@@ -12,6 +12,7 @@ import {
 import type { InboxCounts, InboxItem, InboxItemAction, InboxPage } from "@/lib/inbox";
 import { brandCrossBundleError } from "@/server/cross-bundle-error";
 import { log } from "@/server/observability/log";
+import { isDeviceId, parseDevices } from "@/server/skynotify/devices";
 
 /**
  * Client for SkyNotify's person endpoints (`/v1/me/inbox…`, skynotify-backend
@@ -124,7 +125,7 @@ export class SkyNotifyInboxHttpClient implements SkyNotifyInboxClient, SkyNotify
     this.#base = skyNotifyBaseUrl(baseUrl);
   }
 
-  async #request(method: "GET" | "POST", path: string, accessToken: string): Promise<unknown> {
+  async #request(method: "GET" | "POST" | "DELETE", path: string, accessToken: string): Promise<unknown> {
     const authorization = requireBearer(accessToken);
     let response: Response;
     try {
@@ -138,7 +139,8 @@ export class SkyNotifyInboxHttpClient implements SkyNotifyInboxClient, SkyNotify
     } catch {
       throw new SkyNotifyInboxError("unavailable");
     }
-    if (response.status === 200) {
+    if (method === "DELETE" && response.status === 204) return;
+    if (method !== "DELETE" && response.status === 200) {
       const body = await readBoundedJson(response);
       if (body === undefined) throw new SkyNotifyInboxError("contract");
       return body;
@@ -179,6 +181,19 @@ export class SkyNotifyInboxHttpClient implements SkyNotifyInboxClient, SkyNotify
       throw new SkyNotifyInboxError("contract");
     }
     return body.updated;
+  }
+
+  async listDevices(accessToken: string) {
+    const devices = parseDevices(await this.#request("GET", "v1/me/devices", accessToken));
+    if (!devices) throw new SkyNotifyInboxError("contract");
+    // The numbers only: which device it is and whose stay out of the log.
+    if (devices.skipped) log("warn", "devices_skipped", { skipped: devices.skipped, shown: devices.items.length });
+    return devices;
+  }
+
+  async removeDevice(accessToken: string, id: string) {
+    if (!isDeviceId(id)) throw new SkyNotifyInboxError("invalid_input");
+    await this.#request("DELETE", `v1/me/devices/${id}`, accessToken);
   }
 
   async undeliverableAddresses(accessToken: string) {

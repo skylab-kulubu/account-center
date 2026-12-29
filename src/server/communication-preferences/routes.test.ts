@@ -15,6 +15,7 @@ const routeMocks = vi.hoisted(() => ({
   accessToken: vi.fn(),
   read: vi.fn(),
   update: vi.fn(),
+  updateEvents: vi.fn(),
   services: {} as Record<string, unknown>,
 }));
 
@@ -36,6 +37,17 @@ const screen: CommunicationPreferencesView = {
   following: [],
   followable: [],
 };
+const eventPreferences = {
+  pushMaster: cell, updates: { push: cell }, reminders: { push: cell }, messages: { email: cell, push: cell },
+};
+const items = [
+  { category: "all", channel: "push", enabled: true },
+  { category: "event:messages", channel: "email", enabled: null },
+  { category: "event:messages", channel: "push", enabled: true },
+  { category: "event:updates", channel: "push", enabled: true },
+  { category: "event:reminders", channel: "push", enabled: null },
+];
+const eventBody = JSON.stringify({ items });
 
 function buildServices(options: { coreEnabled?: boolean } = {}) {
   return {
@@ -45,7 +57,7 @@ function buildServices(options: { coreEnabled?: boolean } = {}) {
     account: { accessToken: routeMocks.accessToken },
     coreCommunicationPreferences: options.coreEnabled === false
       ? null
-      : { read: routeMocks.read, update: routeMocks.update },
+      : { read: routeMocks.read, update: routeMocks.update, updateEvents: routeMocks.updateEvents },
   };
 }
 
@@ -80,6 +92,7 @@ describe("communication preference BFF routes", () => {
     routeMocks.accessToken.mockResolvedValue("server-held-user-token");
     routeMocks.read.mockResolvedValue(screen);
     routeMocks.update.mockResolvedValue(screen);
+    routeMocks.updateEvents.mockResolvedValue({ partial: true, eventPreferences });
     spyOnLog("info");
   });
 
@@ -123,18 +136,70 @@ describe("communication preference BFF routes", () => {
     expect(routeMocks.update).toHaveBeenLastCalledWith("fresh-token", expect.any(Array));
   });
 
+  it("returns Event preferences on reads and a complete Event update", async () => {
+    const full = { ...screen, eventPreferences };
+    routeMocks.read.mockResolvedValueOnce(full);
+    routeMocks.updateEvents.mockResolvedValueOnce({ ...full, partial: false });
+    await expect((await GET(request("GET"))).json()).resolves.toEqual({ preferences: full });
+    const saved = await PUT(request("PUT", { body: eventBody }));
+    await expect(saved.json()).resolves.toEqual({ preferences: { ...full, partial: false } });
+    expect(routeMocks.updateEvents).toHaveBeenCalledWith("server-held-user-token", items);
+    expect(routeMocks.update).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the bearer once and returns just the Event switches with the rotated cookie", async () => {
+    routeMocks.authenticateMutation.mockResolvedValueOnce({
+      status: "active", value: { session: activeSession, rotatedHandle: "rotated-handle" },
+    });
+    routeMocks.accessToken.mockResolvedValueOnce("stale").mockResolvedValueOnce("fresh");
+    routeMocks.updateEvents.mockRejectedValueOnce(new CoreCommunicationPreferencesError("unauthorized"));
+    const saved = await PUT(request("PUT", { body: eventBody }));
+    expect(saved.status).toBe(200);
+    expect(saved.headers.get("cache-control")).toBe("no-store");
+    expect(saved.headers.get("set-cookie")).toContain("__Host-sky-account=rotated-handle");
+    await expect(saved.json()).resolves.toEqual({ preferences: { partial: true, eventPreferences } });
+    expect(routeMocks.accessToken).toHaveBeenLastCalledWith(activeSession, { forceRefresh: true });
+    expect(routeMocks.updateEvents.mock.calls).toEqual([["stale", items], ["fresh", items]]);
+    expect(routeMocks.read).not.toHaveBeenCalled();
+  });
+
+  it("stops on the second Core 401 without revoking the local session", async () => {
+    routeMocks.updateEvents.mockRejectedValue(new CoreCommunicationPreferencesError("unauthorized"));
+    const saved = await PUT(request("PUT", { body: eventBody }));
+    expect(saved.status).toBe(401);
+    expect(routeMocks.updateEvents).toHaveBeenCalledTimes(2);
+    expect(routeMocks.revokeLocalSession).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh or retry for a malformed Event response", async () => {
+    routeMocks.updateEvents.mockRejectedValueOnce(new CoreCommunicationPreferencesError("contract"));
+    const saved = await PUT(request("PUT", { body: eventBody }));
+    expect(saved.status).toBe(502);
+    expect(routeMocks.accessToken).toHaveBeenCalledTimes(1);
+    expect(routeMocks.updateEvents).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses another origin and a wrong CSRF proof before core", async () => {
     expect((await PUT(request("PUT", { origin: "https://attacker.invalid" }))).status).toBe(403);
     routeMocks.authenticateMutation.mockResolvedValueOnce({ status: "forbidden" });
     expect((await PUT(request("PUT", { csrf: "wrong" }))).status).toBe(403);
     expect(routeMocks.update).not.toHaveBeenCalled();
+    expect((await PUT(request("PUT", { origin: "https://attacker.invalid", body: eventBody }))).status).toBe(403);
+    routeMocks.authenticateMutation.mockResolvedValueOnce({ status: "forbidden" });
+    expect((await PUT(request("PUT", { csrf: "wrong", body: eventBody }))).status).toBe(403);
+    expect(routeMocks.updateEvents).not.toHaveBeenCalled();
   });
 
   it.each([
     ["not JSON", "{", "application/json"],
     ["another media type", JSON.stringify({ items: [] }), "text/plain"],
     ["no items", JSON.stringify({ items: [] }), "application/json"],
-    ["a channel chosen by the browser", JSON.stringify({ items: [{ category: "all", enabled: false, channel: "sms" }] }), "application/json"],
+    ["an unknown channel", JSON.stringify({ items: [{ category: "all", enabled: false, channel: "sms" }] }), "application/json"],
+    ["mixed News and Event items", JSON.stringify({ items: [...items, { category: "all", enabled: false }] }), "application/json"],
+    ["an extra Event item field", JSON.stringify({ items: [{ ...items[0], source: "admin" }] }), "application/json"],
+    ["the same Event switch twice", JSON.stringify({ items: [items[0], items[0]] }), "application/json"],
+    ["an Event with no channel", JSON.stringify({ items: [{ category: "event:updates", enabled: false }] }), "application/json"],
+    ["a required e-mail", JSON.stringify({ items: [{ category: "event:updates", channel: "email", enabled: false }] }), "application/json"],
     ["a missing value", JSON.stringify({ items: [{ category: "all" }] }), "application/json"],
     ["an unknown member", JSON.stringify({ items: [{ category: "all", enabled: true }], source: "admin" }), "application/json"],
     ["a malformed category", JSON.stringify({ items: [{ category: "team:../x:duyuru", enabled: true }] }), "application/json"],
@@ -147,6 +212,8 @@ describe("communication preference BFF routes", () => {
     const response = await PUT(request("PUT", { body, contentType }));
     expect([400, 415]).toContain(response.status);
     expect(routeMocks.update).not.toHaveBeenCalled();
+    expect(routeMocks.updateEvents).not.toHaveBeenCalled();
+    expect(routeMocks.accessToken).not.toHaveBeenCalled();
   });
 
   it("says the feature is not switched on yet when core has no key", async () => {
@@ -210,7 +277,10 @@ describe("communication preference BFF routes", () => {
 
   it("asks for a session first", async () => {
     routeMocks.authenticate.mockResolvedValue({ status: "missing" });
+    routeMocks.authenticateMutation.mockResolvedValue({ status: "missing" });
     expect((await GET(request("GET"))).status).toBe(401);
+    expect((await PUT(request("PUT", { body: eventBody }))).status).toBe(401);
     expect(routeMocks.read).not.toHaveBeenCalled();
+    expect(routeMocks.updateEvents).not.toHaveBeenCalled();
   });
 });
