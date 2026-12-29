@@ -9,6 +9,8 @@ export type SkyPassWalletProblem = AccountProblem & { code?: SkyPassWalletProble
 
 export type SkyPassWalletProblemCode =
   | "skypass_google_wallet_off"
+  | "skypass_apple_wallet_off"
+  | "skypass_apple_pass_revoked"
   | "skypass_wallet_pass_ended"
   | "skypass_wallet_rate_limited"
   | "skypass_google_wallet_unavailable";
@@ -21,6 +23,22 @@ export const skyPassWalletDisabledProblem: SkyPassWalletProblem = {
   status: 503,
   detail: "Biraz sonra yeniden dene.",
   code: "skypass_google_wallet_off",
+};
+
+/** Off, or core's Apple certificate expired: core answers both the same way. */
+export const appleWalletDisabledProblem: SkyPassWalletProblem = {
+  type: `${PROBLEM_BASE}skypass-apple-wallet-off`,
+  title: "Apple Cüzdan kullanılamıyor",
+  status: 503,
+  detail: "Şu anda yeni kart verilemiyor.",
+  code: "skypass_apple_wallet_off",
+};
+
+/** The same answer to ending a pass: the pass is still active. */
+export const appleWalletRevokeDisabledProblem: SkyPassWalletProblem = {
+  ...appleWalletDisabledProblem,
+  title: "Kart iptal edilemedi",
+  detail: "Apple Cüzdan şu anda kapalı.",
 };
 
 function withRetry(problem: SkyPassWalletProblem, seconds: number | null): SkyPassWalletProblem {
@@ -78,6 +96,7 @@ export function toSkyPassWalletProblem(error: unknown, failedTitle = "Google Cü
         status: 502,
         detail: "Sayfayı yenile.",
       };
+    case "revoked":
     case "rejected":
     case "invalid_input":
       return {
@@ -94,4 +113,33 @@ export function toSkyPassWalletProblem(error: unknown, failedTitle = "Google Cü
         detail: "Biraz sonra yeniden dene.",
       };
   }
+}
+
+/** Apple Wallet's own answers; the rest reads the same for both Wallets. */
+export function toAppleWalletProblem(
+  error: unknown,
+  failedTitle = "Apple Cüzdan kartı alınamadı",
+  offProblem = appleWalletDisabledProblem,
+): SkyPassWalletProblem {
+  if (error instanceof CoreSkyPassWalletError) {
+    if (error.failure === "off") return offProblem;
+    if (error.failure === "revoked") {
+      return {
+        type: `${PROBLEM_BASE}skypass-apple-pass-revoked`,
+        title: "Kart iptal edilmiş",
+        status: 410,
+        detail: "Yeniden ekle.",
+        code: "skypass_apple_pass_revoked",
+      };
+    }
+    if (error.failure === "not_found") {
+      return {
+        type: `${PROBLEM_BASE}skypass-wallet-account-inactive`,
+        title: failedTitle,
+        status: 404,
+        detail: "Hesabın silinmeyi bekliyor.",
+      };
+    }
+  }
+  return toSkyPassWalletProblem(error, failedTitle);
 }
