@@ -125,6 +125,70 @@ describe("Event notification preferences", () => {
   });
 });
 
+/** Core with its phone switches on: the account's two and, on the person's own top team, the work's. */
+const phoneScreen = {
+  ...full,
+  account: { membership: { push: muted }, security: { push: off } },
+  teams: (fixture.teams as { kinds: { calisma?: object } }[]).map((team) =>
+    team.kinds.calisma ? { ...team, kinds: { ...team.kinds, calisma: { ...team.kinds.calisma, push: muted } } } : team),
+};
+
+describe("Phone preferences of the account and the team work", () => {
+  const client = new CoreCommunicationPreferencesHttpClient(baseUrl);
+  const membershipOff = { category: "account:membership", channel: "push", enabled: false } as const;
+  const workOff = { category: "team:0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d01:calisma", channel: "push", enabled: false } as const;
+
+  it("reads them beside the e-mail switches", () => {
+    const view = parseCoreScreen(phoneScreen);
+    expect(view.account).toEqual({ membership: { ...muted, from: null }, security: { ...off, from: null } });
+    expect(view.teams[0]!.workPhone).toEqual({ ...muted, from: null });
+    expect(view.teams[0]!.kinds).toEqual(parseCoreScreen(fixture).teams[0]!.kinds);
+  });
+
+  it("leaves the screen as it was for a core without them, or with them off", () => {
+    const view = parseCoreScreen(fixture);
+    expect(view).not.toHaveProperty("account");
+    expect(JSON.stringify(view)).not.toContain("workPhone");
+    // The team work's phone switch counts only beside the account's.
+    expect(JSON.stringify(parseCoreScreen({ ...phoneScreen, account: undefined }))).not.toContain("workPhone");
+  });
+
+  it("drops switches it cannot read and keeps the News screen", () => {
+    const warnings = spyOnLog("warn");
+    const news = parseCoreScreen(fixture);
+    for (const account of [null, {}, { membership: { push: muted } }, { membership: { push: on }, security: { push: off } }]) {
+      const view = parseCoreScreen({ ...phoneScreen, account });
+      expect(view).not.toHaveProperty("account");
+      expect(view.teams).toEqual(news.teams);
+    }
+    expect(warnings).toHaveBeenCalledTimes(4);
+    expect(JSON.parse(String(warnings.mock.calls[0]?.[0]))).toMatchObject({ msg: "phone_preferences_unreadable" });
+  });
+
+  it("writes them on the phone's channel, also while core cannot read the teams", async () => {
+    const fetch = vi.fn().mockResolvedValue(json({ ...partial, account: phoneScreen.account }));
+    vi.stubGlobal("fetch", fetch);
+    const result = await client.updateEvents(accessToken, [membershipOff]);
+    expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ items: [membershipOff] });
+    expect(result).toMatchObject({ partial: true, account: { membership: muted, security: off } });
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(phoneScreen)));
+    expect(await client.updateEvents(accessToken, [workOff])).toMatchObject({ partial: false, account: { security: off } });
+  });
+
+  it("takes an answer without them as a contract failure, and sends none on the e-mail channel", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(partial)));
+    expect((await failureOf(client.updateEvents(accessToken, [membershipOff]))).failure).toBe("contract");
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    for (const change of [{ ...membershipOff, channel: "email" }, { ...workOff, category: workOff.category.replace("calisma", "haber") }, { ...membershipOff, category: "account:other" }]) {
+      expect((await failureOf(client.updateEvents(accessToken, [change as never]))).failure).toBe("invalid_input");
+    }
+    expect((await failureOf(client.update(accessToken, [{ category: "account:membership", enabled: false }]))).failure).toBe("invalid_input");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("Core communication preferences HTTP client", () => {
   it("requires a canonical credential-free HTTPS core origin", () => {
     for (const invalid of ["http://api.yildizskylab.com", "https://u:p@api.yildizskylab.com", "https://api.yildizskylab.com/v1"]) {
