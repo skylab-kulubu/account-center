@@ -38,9 +38,9 @@ export function SkyPassWallets({ google, apple, csrfToken }: {
   csrfToken: string;
 }) {
   const on = useDevice();
-  // Google Wallet cannot be added on an iPhone or iPad, nor Apple Wallet on Android.
+  // With both offered: Google Wallet cannot be added on an iPhone or iPad, nor Apple Wallet anywhere but there and a Mac.
   const showGoogle = google && (!apple || on !== "apple-mobile" || google.issued) ? google : null;
-  const showApple = apple && (on === "mac" || on === "apple-mobile" || apple.issued || (on === "desktop" && !google)) ? apple : null;
+  const showApple = apple && (on === "mac" || on === "apple-mobile" || apple.issued || !google) ? apple : null;
 
   // Before the browser has said what it is, the title alone: the same box then fills.
   if (google && apple && on === null) {
@@ -52,7 +52,8 @@ export function SkyPassWallets({ google, apple, csrfToken }: {
     return (
       <SettingsGroup>
         <SettingsRow icon={<WalletCards aria-hidden="true" />} title="SkyPass" />
-        <li className="grid gap-x-4 gap-y-5 px-4 py-3 sm:grid-cols-2">
+        {/* Side by side only where each half fits Google's artwork (272 px wide, never shrunk). */}
+        <li className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,272px),1fr))] gap-x-4 gap-y-5 px-4 py-3">
           {on === "apple-mobile" ? [appleHalf, googleHalf] : [googleHalf, appleHalf]}
         </li>
       </SettingsGroup>

@@ -123,6 +123,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = fal
   const platform = usePlatform();
   const revokeTrigger = useRef<HTMLButtonElement | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
   const restoreFocus = useRef<"revoke" | "add" | null>(null);
   /** Set synchronously on the first press, so a double click cannot start a second request before React re-renders. */
   const linkInFlight = useRef(false);
@@ -131,7 +132,8 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = fal
     if (pending || confirmRevoke || !restoreFocus.current) return;
     const target = restoreFocus.current === "revoke" ? revokeTrigger.current : addButton.current;
     restoreFocus.current = null;
-    if (target?.isConnected) target.focus();
+    // Neither button may be left: after ending the pass on an iPhone, or once Google Wallet is off.
+    (target?.isConnected ? target : section.current)?.focus();
   }, [confirmRevoke, issued, pending]);
 
   async function send(method: "POST" | "DELETE") {
@@ -306,10 +308,10 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = fal
 
   if (shared) {
     return (
-      <section aria-label="Google Cüzdan" className="skypass-wallet-half text-xs text-pretty text-muted-foreground">
+      <section ref={section} aria-label="Google Cüzdan" className="skypass-wallet-half text-xs text-pretty text-muted-foreground" tabIndex={-1}>
         {addAction ? <div className="skypass-wallet-half__add">{addAction}</div> : null}
         {feedback ? <FeedbackBanner feedback={feedback} /> : null}
-        {off && !feedback ? <p>Google Cüzdan şu anda kullanılamıyor.</p> : null}
+        {off && feedback?.tone !== "danger" ? <p>Google Cüzdan şu anda kullanılamıyor.</p> : null}
         {!off && issued ? (
           <>
             <p>Google Cüzdan pası etkin. Telefonunu kaybettiysen kaldır.</p>
@@ -324,7 +326,7 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = fal
   }
 
   return (
-    <section aria-label="Google Cüzdan" className="flex flex-col gap-3">
+    <section ref={section} aria-label="Google Cüzdan" className="flex flex-col gap-3 outline-hidden" tabIndex={-1}>
       {feedback ? <FeedbackBanner feedback={feedback} /> : null}
       <SettingsGroup footer={issued ? `${noButton ? `${noButton} ` : ""}Telefonunu kaybettiysen pası kaldır.` : undefined}>
         <SettingsRow

@@ -625,8 +625,14 @@ test("a Mac gets both wallets in one SkyPass box", async ({ browser, playwright 
     // Side by side on a wide window, one under the other on a narrow one.
     const left = async (button: typeof addGoogle) => Math.round((await button.boundingBox())?.x ?? -1);
     expect(await left(addApple)).toBeGreaterThan(await left(addGoogle));
-    await page.setViewportSize({ width: 420, height: 900 });
-    await expect.poll(async () => await left(addApple) - await left(addGoogle)).toBe(0);
+    // 820 px: the side menu leaves less than two of Google's buttons.
+    for (const width of [820, 420]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(async () => await left(addApple) - await left(addGoogle)).toBe(0);
+      const googleBox = await addGoogle.boundingBox();
+      const appleBox = await addApple.boundingBox();
+      expect(appleBox?.y).toBeGreaterThan((googleBox?.y ?? 0) + (googleBox?.height ?? 0));
+    }
   } finally {
     await inspector.dispose();
     await context.close();

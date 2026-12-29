@@ -81,7 +81,7 @@ describe("SkyPassWallets on a Mac", () => {
     expect(within(appleHalf()).queryByRole("button")).not.toBeInTheDocument();
     // The error says it; no second line repeats it.
     expect(screen.getAllByText(/kullanılamıyor/)).toHaveLength(1);
-    expect(appleHalf()).toHaveFocus();
+    await waitFor(() => expect(appleHalf()).toHaveFocus());
     expect(within(googleHalf()).queryByRole("alert")).not.toBeInTheDocument();
     expect(within(googleHalf()).getByRole("button", { name: "Google Cüzdana ekle" })).toBeEnabled();
     expect(screen.getAllByText("SkyPass")).toHaveLength(1);
@@ -112,11 +112,17 @@ describe("SkyPassWallets on a Mac", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Apple Cüzdan’a ekle" })).toHaveFocus());
   });
 
-  it("offers only to end the pass while core's certificate is expired", () => {
+  it("offers only to end the pass while core's certificate is expired", async () => {
     render(wallets({ apple: { available: false, issued: true } }));
     expect(appleHalf()).toHaveTextContent("Apple Cüzdan için şu anda yeni kart verilemiyor.");
     expect(within(appleHalf()).getAllByRole("button")).toEqual([screen.getByRole("button", { name: "Kartı iptal et" })]);
     expect(screen.getAllByText("SkyPass")).toHaveLength(1);
+
+    // Afterwards the half still says why there is no button.
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    fireEvent.click(screen.getByRole("button", { name: "Kartı iptal et" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Kartı iptal et" }));
+    await waitFor(() => expect(appleHalf()).toHaveTextContent("Kart iptal edildi.Apple Cüzdan şu anda kullanılamıyor."));
   });
 });
 
@@ -162,7 +168,7 @@ describe("SkyPassWallets elsewhere", () => {
     expect(screen.getByText("Kart etkin.")).toBeInTheDocument();
   });
 
-  it("lets an active Google pass be ended from an iPhone, after Apple's half", () => {
+  it("lets an active Google pass be ended from an iPhone, after Apple's half", async () => {
     onDevice(iphone, 5);
     render(wallets({ google: { issued: true } }));
     expect(screen.getAllByText("SkyPass")).toHaveLength(1);
@@ -170,6 +176,13 @@ describe("SkyPassWallets elsewhere", () => {
     expect(within(appleHalf()).getByRole("button", { name: "Apple Cüzdan’a ekle" })).toBeInTheDocument();
     expect(googleHalf()).toHaveTextContent("Google Cüzdan pası etkin.");
     expect(within(googleHalf()).getAllByRole("button")).toEqual([screen.getByRole("button", { name: "Pası kaldır" })]);
+
+    // No button is left in Google's half afterwards, so the focus stays in it.
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    fireEvent.click(screen.getByRole("button", { name: "Pası kaldır" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Pası kaldır" }));
+    await waitFor(() => expect(googleHalf()).toHaveTextContent(/^Pas kaldırıldı\.$/));
+    await waitFor(() => expect(googleHalf()).toHaveFocus());
   });
 
   it("still says where to open the page beside an active Google pass", () => {
@@ -187,6 +200,14 @@ describe("SkyPassWallets elsewhere", () => {
     render(wallets({ google: null }));
     expect(within(appleHalf()).getByText("SkyPass")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Google Cüzdan" })).not.toBeInTheDocument();
+  });
+
+  it("keeps Apple's own box everywhere, from the server on, where core offers only Apple", () => {
+    const appleOnly = wallets({ google: null });
+    expect(renderToString(appleOnly)).toContain("SkyPass");
+    onDevice(android, 5);
+    render(appleOnly);
+    expect(appleHalf()).toHaveTextContent("iPhone’unda Safari’de ya da Mac’inde aç");
   });
 
   it("draws nothing without a wallet, and one title on the server with both", () => {

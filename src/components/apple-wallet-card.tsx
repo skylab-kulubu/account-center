@@ -251,7 +251,7 @@ export function AppleWalletCard({ available, initialIssued, csrfToken, shared = 
       <section ref={section} aria-label="Apple Cüzdan" className="skypass-wallet-half text-xs text-pretty text-muted-foreground" tabIndex={-1}>
         {addAction ? <div className="skypass-wallet-half__add">{addAction}</div> : null}
         {feedback ? <FeedbackBanner feedback={feedback} /> : null}
-        {off && canAddHere && !feedback ? <p>{issued ? "Apple Cüzdan için şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."}</p> : null}
+        {off && canAddHere && feedback?.tone !== "danger" ? <p>{issued ? "Apple Cüzdan için şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."}</p> : null}
         {elsewhere && !initialIssued ? <p>{elsewhere}</p> : null}
         {issued ? (
           <>

@@ -223,7 +223,7 @@ describe("AppleWalletCard", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Apple Cüzdan kullanılamıyor");
     expect(screen.getByText("Apple Cüzdan şu anda kullanılamıyor.")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Apple Cüzdan" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Apple Cüzdan" })).toHaveFocus());
     expect(screen.queryByRole("button", { name: "Apple Cüzdan’a ekle" })).not.toBeInTheDocument();
   });
 
