@@ -558,26 +558,21 @@ export function CommunicationPreferencesEditor({
       </SettingsGroup>
 
       {phoneNote ? (
-        <div id={phoneNote}>
-          <Notice
-            action={(
-              <Button
-                aria-label="Telefon bildirimlerini aç"
-                disabled={busy}
-                onClick={() => void apply([{ category: MASTER_CATEGORY, channel: PHONE_CHANNEL, enabled: true }], "Telefon bildirimleri açıldı.", { focusFeedback: true })}
-                size="sm"
-                type="button"
-                variant="link"
-              >
-                Aç
-              </Button>
-            )}
-            icon={BellOff}
-            tone="warning"
-          >
-            Telefon bildirimlerin tümüyle kapalı; seçimlerin korunur.
-          </Notice>
-        </div>
+        <Notice className="sm:items-center [&>div]:flex-1 sm:[&>svg]:mt-0" icon={BellOff} tone="warning">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p id={phoneNote}>Telefon bildirimlerin tümüyle kapalı; seçimlerin korunur.</p>
+            <Button
+              aria-label="Telefon bildirimlerini aç"
+              disabled={busy}
+              onClick={() => void apply([{ category: MASTER_CATEGORY, channel: PHONE_CHANNEL, enabled: true }], "Telefon bildirimleri açıldı.", { focusFeedback: true })}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Aç
+            </Button>
+          </div>
+        </Notice>
       ) : null}
 
       {workOnPhone ? (
