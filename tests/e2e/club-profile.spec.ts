@@ -592,6 +592,47 @@ test("an iPhone gets SkyPass in Apple Wallet and ends it", async ({ browser, pla
   }
 });
 
+test("a Mac gets both wallets in one SkyPass box", async ({ browser, playwright }, testInfo) => {
+  test.skip(testInfo.project.name !== "account-ui-matrix", "one pass is sufficient");
+  const { defaultBrowserType: _browserType, ...desktop } = devices["Desktop Safari"];
+  void _browserType;
+  const context = await browser.newContext({ ...desktop, baseURL: baseUrl, ignoreHTTPSErrors: true });
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  try {
+    const fixture = await installSession(context, `club-profile-mac-wallets-${testInfo.retry}`);
+    const walletUrl = `${mockCoreUrl}/__e2e/wallet/${encodeURIComponent(fixture.subject)}`;
+    expect((await inspector.put(walletUrl, {
+      data: { available: true, apple: { available: true, issued: true } },
+    })).status()).toBe(200);
+    const page = settled(await context.newPage());
+    await gotoClubProfile(page);
+    const google = page.getByRole("region", { name: "Google Cüzdan" });
+    const apple = page.getByRole("region", { name: "Apple Cüzdan" });
+    const addGoogle = google.getByRole("button", { name: "Google Cüzdana ekle" });
+    const addApple = apple.getByRole("button", { name: "Apple Cüzdan’a ekle" });
+    await expect(addGoogle).toBeVisible();
+    await expect(addApple).toBeVisible();
+    await expect(page.getByText("SkyPass", { exact: true })).toHaveCount(1);
+    await expect(apple).toContainText("Apple Cüzdan kartı etkin.");
+    await expect(google).not.toContainText("etkin");
+    const accessibility = await new AxeBuilder({ page })
+      .include('section[aria-label="Google Cüzdan"]')
+      .include('section[aria-label="Apple Cüzdan"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+
+    // Side by side on a wide window, one under the other on a narrow one.
+    const left = async (button: typeof addGoogle) => Math.round((await button.boundingBox())?.x ?? -1);
+    expect(await left(addApple)).toBeGreaterThan(await left(addGoogle));
+    await page.setViewportSize({ width: 420, height: 900 });
+    await expect.poll(async () => await left(addApple) - await left(addGoogle)).toBe(0);
+  } finally {
+    await inspector.dispose();
+    await context.close();
+  }
+});
+
 const teamPageSwitch = "Ekip sayfalarında görün";
 
 type ConsentState = {

@@ -3,8 +3,9 @@
 import { Trash2, WalletCards } from "lucide-react";
 import { ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { MouseEvent } from "react";
 import { AppleWalletButton } from "@/components/apple-wallet-button";
-import { SettingsGroup, SettingsRow } from "@/components/settings";
+import { DangerTextButton, SettingsGroup, SettingsRow } from "@/components/settings";
 import {
   FeedbackBanner,
   networkProblem,
@@ -53,7 +54,8 @@ export function applePlatform(userAgent: string, maxTouchPoints: number): AppleP
 
 const subscribeToNothing = () => () => {};
 
-function useApplePlatform() {
+/** `null` until the browser has said what it is. */
+export function useApplePlatform() {
   return useSyncExternalStore(
     subscribeToNothing,
     () => applePlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0),
@@ -96,10 +98,12 @@ function handOver(bytes: ArrayBuffer, platform: ApplePlatform | null) {
  * needs no new tab, so it follows the Sudo dialog without a second press.
  * Ending it needs none.
  */
-export function AppleWalletCard({ available, initialIssued, csrfToken }: {
+export function AppleWalletCard({ available, initialIssued, csrfToken, shared = false }: {
   available: boolean;
   initialIssued: boolean;
   csrfToken: string;
+  /** Drawn inside the SkyPass box beside Google Wallet's half: no box or title of its own, and every line says whose it is. */
+  shared?: boolean;
 }) {
   const [issued, setIssued] = useState(initialIssued);
   const [off, setOff] = useState(!available);
@@ -209,6 +213,58 @@ export function AppleWalletCard({ available, initialIssued, csrfToken }: {
     : issued ? "Kart etkin." : undefined;
   const elsewhere = off || !platform ? undefined : whereToOpen[platform];
 
+  const addAction = !off && (platform === "iphone" || platform === "mac") ? (
+    <>
+      <AppleWalletButton
+        ref={addButton}
+        busy={pending === "add"}
+        disabled={pending !== null}
+        onClick={() => void add()}
+      />
+      {pending === "add" ? <ActionProgress label="Kart hazırlanıyor" /> : null}
+    </>
+  ) : null;
+  const askRevoke = (event: MouseEvent<HTMLButtonElement>) => {
+    revokeTrigger.current = event.currentTarget;
+    setConfirmRevoke(true);
+  };
+  const revokeDialog = (
+    <ConfirmDialog
+      open={confirmRevoke}
+      onOpenChange={(open) => {
+        if (open) return;
+        restoreFocus.current = "revoke";
+        setConfirmRevoke(false);
+      }}
+      title="Apple Cüzdan kartı iptal edilsin mi?"
+      description="Karttaki kod kapıyı açmaz olur. Kartı telefonundan ayrıca silmen gerekir."
+      actionLabel="Kartı iptal et"
+      stallMessage="Yanıt gecikti; istek sürüyor."
+      destructive
+      pending={pending === "revoke"}
+      onAction={() => void revoke()}
+    />
+  );
+
+  if (shared) {
+    return (
+      <section ref={section} aria-label="Apple Cüzdan" className="skypass-wallet-half" tabIndex={-1}>
+        {addAction ? <div className="skypass-wallet-half__add">{addAction}</div> : null}
+        {feedback ? <FeedbackBanner feedback={feedback} /> : null}
+        {off ? <p>{issued ? "Apple Cüzdan için şu anda yeni kart verilemiyor." : "Apple Cüzdan şu anda kullanılamıyor."}</p> : null}
+        {issued ? (
+          <>
+            <p>Apple Cüzdan kartı etkin. Telefonunu kaybettiysen iptal et.</p>
+            <DangerTextButton className="-ml-3" disabled={pending !== null} onClick={askRevoke} type="button">
+              Kartı iptal et
+            </DangerTextButton>
+          </>
+        ) : null}
+        {revokeDialog}
+      </section>
+    );
+  }
+
   return (
     <section ref={section} aria-label="Apple Cüzdan" className="flex flex-col gap-3 outline-hidden" tabIndex={-1}>
       {feedback ? <FeedbackBanner feedback={feedback} /> : null}
@@ -218,45 +274,20 @@ export function AppleWalletCard({ available, initialIssued, csrfToken }: {
           icon={<WalletCards aria-hidden="true" />}
           title="SkyPass"
         />
-        {!off && (platform === "iphone" || platform === "mac") ? (
-          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">
-            <AppleWalletButton
-              ref={addButton}
-              busy={pending === "add"}
-              disabled={pending !== null}
-              onClick={() => void add()}
-            />
-            {pending === "add" ? <ActionProgress label="Kart hazırlanıyor" /> : null}
-          </li>
+        {addAction ? (
+          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">{addAction}</li>
         ) : null}
         {issued ? (
           <SettingsRow
             disabled={pending !== null}
             icon={<Trash2 aria-hidden="true" />}
-            onPress={(event) => {
-              revokeTrigger.current = event.currentTarget;
-              setConfirmRevoke(true);
-            }}
+            onPress={askRevoke}
             title="Kartı iptal et"
             tone="danger"
           />
         ) : null}
       </SettingsGroup>
-      <ConfirmDialog
-        open={confirmRevoke}
-        onOpenChange={(open) => {
-          if (open) return;
-          restoreFocus.current = "revoke";
-          setConfirmRevoke(false);
-        }}
-        title="Apple Cüzdan kartı iptal edilsin mi?"
-        description="Karttaki kod kapıyı açmaz olur. Kartı telefonundan ayrıca silmen gerekir."
-        actionLabel="Kartı iptal et"
-        stallMessage="Yanıt gecikti; istek sürüyor."
-        destructive
-        pending={pending === "revoke"}
-        onAction={() => void revoke()}
-      />
+      {revokeDialog}
     </section>
   );
 }

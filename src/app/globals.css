@@ -190,6 +190,26 @@
   cursor: progress;
 }
 
+/* One wallet's half of the SkyPass box; the button line is as tall as Google's artwork, so both halves start level. */
+.skypass-wallet-half {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  outline: none;
+}
+
+.skypass-wallet-half__add {
+  display: flex;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .qr-code {
   display: block;
   max-width: 100%;

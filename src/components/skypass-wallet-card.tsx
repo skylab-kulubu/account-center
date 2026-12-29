@@ -3,7 +3,8 @@
 import { Trash2, WalletCards } from "lucide-react";
 import { ConfirmDialog } from "@skylab-kulubu/skylcn-ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SettingsGroup, SettingsRow } from "@/components/settings";
+import type { MouseEvent } from "react";
+import { DangerTextButton, SettingsGroup, SettingsRow } from "@/components/settings";
 import {
   FeedbackBanner,
   isObject,
@@ -105,11 +106,13 @@ function openPendingTab(): Window | null {
  * opened by a click of its own (popup blockers allow it) rather than after a
  * dialog of unknown length. Ending the pass needs no Sudo mode.
  */
-export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered }: {
+export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered, shared = false }: {
   initialIssued: boolean;
   csrfToken: string;
   /** The Apple Wallet section is on the page too: an iPhone without a Google pass then needs no note about Google. */
   appleOffered?: boolean;
+  /** Drawn inside the SkyPass box beside Apple Wallet's half: no box or title of its own, and every line says whose it is. */
+  shared?: boolean;
 }) {
   const [issued, setIssued] = useState(initialIssued);
   const [off, setOff] = useState(false);
@@ -262,6 +265,66 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered }: {
 
   if (appleOffered && platform === "apple-mobile" && !issued && !feedback) return null;
 
+  const addAction = !off && platform === "other" ? (
+    <>
+      <button
+        ref={addButton}
+        className="google-wallet-button"
+        type="button"
+        disabled={pending !== null}
+        aria-busy={pending === "link" || pending === "verify"}
+        onClick={add}
+      >
+        {/* Google's own artwork, unaltered (brand guidelines); next/image would re-encode it. */}
+        <picture>
+          <source media={GOOGLE_WALLET_CONDENSED_MEDIA} srcSet={GOOGLE_WALLET_BADGE_SRC} />
+          <img alt={GOOGLE_WALLET_BUTTON_LABEL} src={GOOGLE_WALLET_BUTTON_SRC} />
+        </picture>
+      </button>
+      {pending === "link" ? <ActionProgress label="Bağlantı hazırlanıyor" /> : null}
+    </>
+  ) : null;
+  const askRevoke = (event: MouseEvent<HTMLButtonElement>) => {
+    revokeTrigger.current = event.currentTarget;
+    setConfirmRevoke(true);
+  };
+  const revokeDialog = (
+    <ConfirmDialog
+      open={confirmRevoke}
+      onOpenChange={(open) => {
+        if (open) return;
+        restoreFocus.current = "revoke";
+        setConfirmRevoke(false);
+      }}
+      title="Pas Google Cüzdan’dan kaldırılsın mı?"
+      description="Telefonundaki SkyPass kodları kapıyı açmaz olur."
+      actionLabel="Pası kaldır"
+      stallMessage="Yanıt gecikti; istek sürüyor."
+      destructive
+      pending={pending === "revoke"}
+      onAction={() => void revoke()}
+    />
+  );
+
+  if (shared) {
+    return (
+      <section aria-label="Google Cüzdan" className="skypass-wallet-half">
+        {addAction ? <div className="skypass-wallet-half__add">{addAction}</div> : null}
+        {feedback ? <FeedbackBanner feedback={feedback} /> : null}
+        {off ? <p>Google Cüzdan şu anda kullanılamıyor.</p> : null}
+        {!off && issued ? (
+          <>
+            <p>Google Cüzdan pası etkin. Telefonunu kaybettiysen kaldır.</p>
+            <DangerTextButton className="-ml-3" disabled={pending !== null} onClick={askRevoke} type="button">
+              Pası kaldır
+            </DangerTextButton>
+          </>
+        ) : null}
+        {revokeDialog}
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Google Cüzdan" className="flex flex-col gap-3">
       {feedback ? <FeedbackBanner feedback={feedback} /> : null}
@@ -275,53 +338,20 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, appleOffered }: {
           icon={<WalletCards aria-hidden="true" />}
           title="SkyPass"
         />
-        {!off && platform === "other" ? (
-          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">
-            <button
-              ref={addButton}
-              className="google-wallet-button"
-              type="button"
-              disabled={pending !== null}
-              aria-busy={pending === "link" || pending === "verify"}
-              onClick={add}
-            >
-              {/* Google's own artwork, unaltered (brand guidelines); next/image would re-encode it. */}
-              <picture>
-                <source media={GOOGLE_WALLET_CONDENSED_MEDIA} srcSet={GOOGLE_WALLET_BADGE_SRC} />
-                <img alt={GOOGLE_WALLET_BUTTON_LABEL} src={GOOGLE_WALLET_BUTTON_SRC} />
-              </picture>
-            </button>
-            {pending === "link" ? <ActionProgress label="Bağlantı hazırlanıyor" /> : null}
-          </li>
+        {addAction ? (
+          <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-xs text-muted-foreground">{addAction}</li>
         ) : null}
         {!off && issued ? (
           <SettingsRow
             disabled={pending !== null}
             icon={<Trash2 aria-hidden="true" />}
-            onPress={(event) => {
-              revokeTrigger.current = event.currentTarget;
-              setConfirmRevoke(true);
-            }}
+            onPress={askRevoke}
             title="Cüzdandan kaldır"
             tone="danger"
           />
         ) : null}
       </SettingsGroup>
-      <ConfirmDialog
-        open={confirmRevoke}
-        onOpenChange={(open) => {
-          if (open) return;
-          restoreFocus.current = "revoke";
-          setConfirmRevoke(false);
-        }}
-        title="Pas Google Cüzdan’dan kaldırılsın mı?"
-        description="Telefonundaki SkyPass kodları kapıyı açmaz olur."
-        actionLabel="Pası kaldır"
-        stallMessage="Yanıt gecikti; istek sürüyor."
-        destructive
-        pending={pending === "revoke"}
-        onAction={() => void revoke()}
-      />
+      {revokeDialog}
     </section>
   );
 }
