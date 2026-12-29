@@ -261,3 +261,35 @@ test("the promotional box is left out while core records no consents", async ({ 
     await inspector.dispose();
   }
 });
+
+test("the phone switches show only where core has them on, and go to core on the phone's channel", async ({ context, page, playwright }, testInfo) => {
+  test.setTimeout(90_000);
+  const fixture = await installSession(context, `preferences-phone-${testInfo.project.name}-${testInfo.retry}`);
+  const inspector = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+  try {
+    await page.goto("/communication-preferences");
+    await expect(page.getByRole("switch", { name: "WEBLAB · Ekip çalışması" })).toBeVisible();
+    await expect(page.getByText("Telefon bildirimleri")).toHaveCount(0);
+
+    const set = await inspector.put(`${mockCoreUrl}/__e2e/communication-preferences/${encodeURIComponent(fixture.subject)}`, { data: { phone: true } });
+    expect(set.status()).toBe(200);
+    await page.reload();
+    const work = page.getByRole("table", { name: "Ekip çalışması tercihleri" });
+    await expect(work.getByRole("columnheader")).toHaveText(["Ekip", "E-posta", "Telefon"]);
+    const security = page.getByRole("switch", { name: "Hesap güvenliği · Telefon" });
+    await savePreference(page, () => security.click());
+    await expect(security).not.toBeChecked();
+    const onPhone = work.getByRole("switch", { name: "WEBLAB · Ekip çalışması · Telefon" });
+    await savePreference(page, () => onPhone.click());
+    await expect(onPhone).not.toBeChecked();
+    await expect(work.getByRole("switch", { name: "WEBLAB · Ekip çalışması · E-posta" })).toBeChecked();
+    expect((await preferenceState(inspector, fixture.subject)).puts).toEqual([
+      { items: [{ category: "account:security", channel: "push", enabled: false }] },
+      { items: [{ category: `team:${teams.weblab}:calisma`, channel: "push", enabled: false }] },
+    ]);
+    const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+  } finally {
+    await inspector.dispose();
+  }
+});
