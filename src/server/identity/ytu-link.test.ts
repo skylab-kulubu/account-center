@@ -333,10 +333,14 @@ describe("completeYtuLink", () => {
   it("passes a cancelled, failed or unstored outcome through without reading the identity", async () => {
     await expect(completeYtuLink(services, activeSession, "cancelled", "request-id")).resolves.toBe("cancelled");
     await expect(completeYtuLink(services, activeSession, "error", "request-id")).resolves.toBe("error");
+    await expect(completeYtuLink(services, activeSession, "school_email_in_use", "request-id")).resolves.toBe("school_in_use");
     await expect(completeYtuLink(services, activeSession, "unverified", "request-id")).resolves.toBe("unverified");
     expect(routeMocks.identity).not.toHaveBeenCalled();
     expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({ reason: "link_cancelled" }));
     expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({ reason: "link_failed" }));
+    expect(logAuthEvent).toHaveBeenCalledWith({
+      event: "ytu_link_completed", requestId: "request-id", outcome: "failure", reason: "school_email_in_use",
+    });
     expect(logAuthEvent).toHaveBeenCalledWith(expect.objectContaining({ reason: "token_replace_failed" }));
   });
 });

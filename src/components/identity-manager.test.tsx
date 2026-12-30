@@ -577,6 +577,29 @@ describe("IdentityManager", () => {
       expect(window.history.replaceState).toHaveBeenCalledWith(null, "", "/identity");
     });
 
+    it("sends the person to their other account when the School e-mail is already proven there", async () => {
+      navigation.search = "ytu=school_in_use";
+      vi.spyOn(window.history, "replaceState").mockImplementation(() => undefined);
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload(unlocked)));
+      render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
+      const notice = await findNotice("Bu okul adresiyle başka bir hesabın var. Onunla giriş yap.");
+      expect(notice).toHaveTextContent("YTÜ hesabı bağlanmadı");
+      // The shell's own sign-out form does the work, as from the account menu.
+      const signOut = within(notice).getByRole("button", { name: "Çıkış yap" });
+      expect(signOut).toHaveAttribute("type", "submit");
+      expect(signOut).toHaveAttribute("form", "account-sign-out");
+      expect(screen.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
+    });
+
+    it("does not claim another account to somebody whose YTÜ account is linked here", async () => {
+      navigation.search = "ytu=school_in_use";
+      vi.spyOn(window.history, "replaceState").mockImplementation(() => undefined);
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(json(payload()));
+      render(<IdentityManager keycloakOrigin={keycloakOrigin} />);
+      expect(await screen.findByText("Bağlı · ada@std.yildiz.edu.tr")).toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
     it("ignores unknown return values and clears the notice when a change starts", async () => {
       navigation.search = "ytu=owned";
       const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => undefined);

@@ -19,11 +19,18 @@ import { brandCrossBundleError } from "@/server/cross-bundle-error";
 export { normalizeReturnTo };
 
 /**
- * How the `idp_link` round trip ended: Keycloak's own `kc_action_status`, or
+ * The `kc_action_status` values the YTÜ link knows: Keycloak's own three, and
+ * the SPI's `school_email_in_use` (another account has already proven the
+ * School e-mail, so nothing was linked).
+ */
+const YTU_LINK_STATUSES = ["success", "cancelled", "error", "school_email_in_use"] as const;
+
+/**
+ * How the `idp_link` round trip ended: Keycloak's `kc_action_status`, or
  * `unverified` when the fresh token set could not be stored on this session.
  * `success` still has to be proven by re-reading the identity.
  */
-export type YtuLinkCallbackStatus = "success" | "cancelled" | "error" | "unverified";
+export type YtuLinkCallbackStatus = (typeof YTU_LINK_STATUSES)[number] | "unverified";
 
 /** Which flow an OIDC round trip belongs to, in the logs' words. */
 export type OidcFlowPurpose = "login" | "sudo" | "ytu_link";
@@ -225,10 +232,10 @@ export class OidcFlowService {
 
   /**
    * Return from the `idp_link` action. Keycloak answers with a code plus
-   * `kc_action=idp_link&kc_action_status=success|cancelled|error`; anything
+   * `kc_action=idp_link` and one of `YTU_LINK_STATUSES`; anything
    * else (an OAuth error, a missing or different action, an unknown status, a
    * failed exchange) counts as `error` and changes nothing. A code that
-   * exchanges is kept even when the action was cancelled, because Keycloak may
+   * exchanges is kept even when nothing was linked, because Keycloak may
    * have rotated the session at Microsoft: the fresh token set replaces the
    * stored one (the `sid` may change) so the BFF session stays usable. The
    * identity at Keycloak must still be this session's person; the bound
@@ -246,13 +253,9 @@ export class OidcFlowService {
     const session = await this.#boundActionSession(transaction, sessionHandle);
     const outcome = (ytuLink: YtuLinkCallbackStatus) => ({ ytuLink, session, returnTo: transaction.returnTo });
     if (callbackUrl.searchParams.has("error")) return outcome("error");
-    const status = callbackUrl.searchParams.get("kc_action_status");
-    if (
-      callbackUrl.searchParams.get("kc_action") !== "idp_link" ||
-      (status !== "success" && status !== "cancelled" && status !== "error")
-    ) {
-      return outcome("error");
-    }
+    const answered = callbackUrl.searchParams.get("kc_action_status");
+    const status = YTU_LINK_STATUSES.find((known) => known === answered);
+    if (callbackUrl.searchParams.get("kc_action") !== "idp_link" || !status) return outcome("error");
     let authorization;
     try {
       authorization = await this.protocol.exchange({
@@ -276,7 +279,8 @@ export class OidcFlowService {
       authorization.tokens,
       authorization.keycloakSid,
     );
-    return outcome(replaced ? status : "unverified");
+    // Only a claimed link needs the fresh token set to be proven; a refusal stands without it.
+    return outcome(replaced || status === "school_email_in_use" ? status : "unverified");
   }
 
   async callback(

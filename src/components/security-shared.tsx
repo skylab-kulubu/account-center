@@ -189,16 +189,18 @@ export function FeedbackAlert({ feedback, waitSeconds = 0 }: { feedback: Feedbac
 const pageNoticeTone = { positive: "success", neutral: "info", warning: "warning" } as const;
 
 /** What a finished change did, at the top of the page; it takes the focus when the form or dialog is gone. */
-export function PageNotice({ ref, role = "status", tone, title, detail }: {
+export function PageNotice({ ref, role = "status", tone, title, detail, action }: {
   ref?: Ref<HTMLDivElement>;
   /** Left to the region around several notices, which is the one read out. */
   role?: "status" | null;
   tone: keyof typeof pageNoticeTone;
   title: string;
   detail?: ReactNode;
+  /** The next step, when it is not on the page itself. */
+  action?: ReactNode;
 }) {
   return (
-    <Notice ref={ref} className="wrap-anywhere" role={role ?? undefined} tabIndex={role ? -1 : undefined} title={title} tone={pageNoticeTone[tone]}>
+    <Notice ref={ref} action={action} className="wrap-anywhere" role={role ?? undefined} tabIndex={role ? -1 : undefined} title={title} tone={pageNoticeTone[tone]}>
       {detail || null}
     </Notice>
   );

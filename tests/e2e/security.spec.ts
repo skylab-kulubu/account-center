@@ -584,7 +584,7 @@ test("removing credentials confirms first, warns about the last passkey without 
   await details.getByRole("button", { name: "Kaldır" }).click();
   const passkeyDialog = page.getByRole("dialog", { name: "Passkey kaldırılsın mı?" });
   await expect(passkeyDialog).toContainText("“MacBook” ile artık giriş yapamazsın.");
-  await expect(passkeyDialog.getByRole("note")).toContainText("Bu son passkey’in ve parolan yok");
+  await expect(passkeyDialog.getByRole("note")).toContainText("Bundan sonra e-postana gelen kodla girersin.");
   await expect(passkeyDialog.getByRole("button", { name: "Kaldır" })).toBeEnabled();
   await passkeyDialog.getByRole("button", { name: "Kaldır" }).click();
   await expect(page.getByRole("dialog", { name: "Kimliğini doğrula" })).toHaveCount(0);

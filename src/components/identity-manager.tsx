@@ -5,6 +5,7 @@ import { Button, DialogFooter, Field, Input } from "@skylab-kulubu/skylcn-ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { SIGN_OUT_FORM_ID } from "@/components/account-menu";
 import { FeedbackAlert, feedbackFor, fieldError, loginPath, PageNotice, sharedCopy, useWaitSeconds } from "@/components/security-shared";
 import type { Feedback } from "@/components/security-shared";
 import { SettingsGroup, SettingsRow } from "@/components/settings";
@@ -100,6 +101,7 @@ export const identityCopy = {
       redirecting: "Microsoft’a yönlendiriliyorsun",
     },
     unexpectedAnswer: "Yönlendirilemedi. Yeniden dene.",
+    signOut: "Çıkış yap",
     notices: {
       linked: {
         tone: "positive",
@@ -117,6 +119,13 @@ export const identityCopy = {
         tone: "warning",
         title: "YTÜ hesabı bağlanamadı",
         detail: "Bu YTÜ hesabı başka bir SKY LAB hesabına bağlı olabilir. Yeniden dene; sorun sürerse yönetim ekibine yaz.",
+      },
+      school_in_use: {
+        tone: "warning",
+        title: "YTÜ hesabı bağlanmadı",
+        detail: "Bu okul adresiyle başka bir hesabın var. Onunla giriş yap.",
+        assertsLink: false,
+        signOut: true,
       },
       unverified: {
         tone: "warning",
@@ -148,12 +157,14 @@ type Notice = {
   title: string;
   detail: string;
   /**
-   * States that the YTÜ account is linked. Such a notice is rendered only
-   * while the freshly read identity says so, because `?ytu=` travels in the
-   * address bar: a crafted link must not make the page assert a fact about
-   * the account.
+   * States that the YTÜ account is linked (`true`) or could not be (`false`).
+   * Such a notice is rendered only while the freshly read identity agrees,
+   * because `?ytu=` travels in the address bar: a crafted link must not make
+   * the page assert a fact the identity contradicts.
    */
-  assertsLink?: true;
+  assertsLink?: boolean;
+  /** The next step is another account: offers the shell's own sign-out. */
+  signOut?: true;
 };
 
 /** `?ytu=` values the identity page announces after the Microsoft round trip (`src/server/identity/ytu-link.ts`). */
@@ -815,8 +826,8 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
     );
   }
 
-  // A notice that states the account is linked is shown only while the server's identity agrees.
-  const visibleNotices = notices.filter((notice) => !notice.assertsLink || payload.verifiedYtu);
+  // A notice that states whether the account is linked is shown only while the server's identity agrees.
+  const visibleNotices = notices.filter(({ assertsLink }) => assertsLink === undefined || assertsLink === payload.verifiedYtu);
   const cooldown = payload.usernameChangeAvailableAt ? describeCooldown(new Date(payload.usernameChangeAvailableAt)) : null;
 
   return (
@@ -824,7 +835,19 @@ export function IdentityManager({ keycloakOrigin }: { keycloakOrigin: string }) 
       {visibleNotices.length > 0 ? (
         <div ref={noticeRef} className="flex flex-col gap-3" role="status" tabIndex={-1}>
           {visibleNotices.map((notice) => (
-            <PageNotice key={`${notice.title}|${notice.detail}`} role={null} tone={notice.tone} title={notice.title} detail={notice.detail} />
+            <PageNotice
+              key={`${notice.title}|${notice.detail}`}
+              role={null}
+              tone={notice.tone}
+              title={notice.title}
+              detail={notice.detail}
+              // SkyApp owns the session of its embedded pages, so there only the sentence is shown.
+              action={notice.signOut ? (
+                <Button className="in-data-[embedded=skyapp]:hidden" form={SIGN_OUT_FORM_ID} size="sm" type="submit" variant="link">
+                  {identityCopy.ytu.signOut}
+                </Button>
+              ) : undefined}
+            />
           ))}
         </div>
       ) : null}

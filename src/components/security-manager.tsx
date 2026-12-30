@@ -59,7 +59,7 @@ export const securityCopy = {
     lastTotpEffect: "Parolayla girişte artık kod istenmez.",
     /** Another verification app stays, so the password sign-in still asks for a code. */
     totpEffect: (label: string) => `“${label}” kodları artık girişte geçmez.`,
-    lastPasskey: "Bu son passkey’in ve parolan yok. Geriye yalnız YTÜ hesabınla giriş kalır.",
+    lastPasskey: "Bu son passkey’in ve parolan yok. Bundan sonra e-postana gelen kodla girersin.",
     confirm: "Kaldır",
     removed: (kind: string) => `${kind} kaldırıldı.`,
     notFound: "Bu yöntem zaten kaldırılmış.",

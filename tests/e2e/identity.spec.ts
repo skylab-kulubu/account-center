@@ -542,6 +542,12 @@ test("YTÜ link: a cancelled or failed round trip is announced, stripped from th
   await expect(page.getByRole("status").filter({ hasText: "Bağlantı doğrulanamadı" })).toContainText("YTÜ hesabın bağlı görünmüyor");
   await expect(page).toHaveURL(`${baseUrl}/identity`);
 
+  // The School e-mail is another account's: the notice names the way there, and nothing changed here.
+  await gotoIdentity(page, "/identity?ytu=school_in_use");
+  const refused = page.getByRole("status").filter({ hasText: "Bu okul adresiyle başka bir hesabın var. Onunla giriş yap." });
+  await expect(refused.getByRole("button", { name: "Çıkış yap" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "YTÜ hesabını bağla" })).toBeEnabled();
+
   // A crafted address cannot make the page claim a link the identity does not show.
   await gotoIdentity(page, "/identity?ytu=linked");
   await expect(page.getByRole("status")).toHaveCount(0);
