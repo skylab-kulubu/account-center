@@ -1,39 +1,6 @@
-# Hesap Merkezi v2: yayın kaydı ve işletim
+# Hesap Merkezi v2: yayın ve işletim
 
-v2 (kimliğin tamamı `my.` içinde: Sudo modu, sky-account SPI, iki e-posta, kulüp profili, Yetkilerim) production'dadır; ilk sürümü 22 Eylül 2026'da çıktı. Bu belge üç şeyi yazar: v2'nin gerçekte nasıl yayına alındığı, bugün bir sürümün nasıl çıkarılıp doğrulandığı ve neyin bekleyen iş olduğu. Mimari için [architecture.md](architecture.md), Keycloak tarafı için [keycloak-26.7.4-contract.md](keycloak-26.7.4-contract.md).
-
-## Gerçek yayın sırası
-
-v2 tek bir "anahtar çevirme" ile açılmadı: planlanan `ACCOUNT_ACTIONS_MODE=spi` bayrağı hiçbir zaman koda girmedi. Parola/TOTP/passkey yolu görüntüyle değişti; eski application-initiated action yolu (`POST /api/auth/action`) v2 imajıyla birlikte kaldırıldı ve geri dönüş önceki imajı yeniden dağıtmaktı.
-
-| Tarih (2026) | Ne | Not |
-| --- | --- | --- |
-| 21 Eylül | Hesap Merkezi v1 (`cdbd5ea`), core (kendi telefonu ve profil fotoğrafını silme), Keycloak tek tasarım sistemli tema (`eb5a5b7`) | v1 yalnız `aud=["account"]` kabul ediyordu. |
-| 22 Eylül | Keycloak v2 kimlik katmanı: sky-account SPI + v2 uzlaştırıcısı, production `dc6fa30` | Sonra sunucuda: Keycloak veritabanı yedeği + geri yükleme provası, salt-okunur ön kontrol SQL'i (yalnız passkey'i olan kişiler), `default-roles` ön kontrolü, v2 reconcile, `keycloak-mailer` istemcisi, doğrulama. Touch ID kanıtı: `e-skylab-keycloak` issue #1. |
-| 22 Eylül | **Hesap Merkezi v2**, production `2ced4b8` (#31) | Adımlar aşağıda. |
-| 23 Eylül | Keycloak'ta kişisel e-posta uçları (`46c75b5`) ve e-posta sayfası (`0b63fb1`) | |
-| 24 Eylül | Web handoff (`sky-handoff`, `e383db6`), native köprünün sökümü (Keycloak `d3e6514`, Hesap Merkezi `183ded5`), Sudo kanıtının core'a sunulması, silme korumaları (`e45ba0e`, migration `0007`), `account_native_*` kullanımının sökülmesi (`e4738ce`, #52); tabloları kaldıran migration `0008` ertesi gün (25 Eylül) elle uygulandı | [web-handoff.md](web-handoff.md) |
-| 25 Eylül | YTÜ'den gelen alanlar, eski birincil adresi kodla doğrulama | |
-| 28-29 Eylül | Silme durumu düzeltmesi ve yedek notu (#57, #58, #60); `/internal` `404` ve `/.well-known` dosyaları (#62 → `3a84e3f`) | |
-| 29 Eylül - 2 Ekim | **E-postayla giriş**, okul ya da kişisel e-postayla parolalı giriş: Keycloak imajı `f71eecb` (#54, 29 Eylül), realm geçişi uzlaştırıcıyla 2 Ekim ~20:50Z; Touch ID ve Microsoft girişi doğrulandı. `/email` metni `account-center#64` (`9f4f971`) | Production'a #67 ile çıktı (2 Ekim, `849d009`, dağıtım başarılı). Parola sıfırlama devam ediyor (e-skylab-keycloak, PR açılacak). |
-
-### v2'nin açılışı (22 Eylül), adım adım
-
-Sıra production sunucusunda, adım adım ilerleyen ops betikleriyle yürütüldü.
-
-1. **Keycloak önce.** Yeni Keycloak imajı ve uzlaştırıcı çalıştı; passkey RP ID `yildizskylab.com` (ek origin `https://my.yildizskylab.com`), kaba kuvvet koruması (10 başarısız denemede geçici kilit; bekleme 60 sn'lik adımlarla en çok 15 dakika, kalıcı kilit yok), parola politikası `length(8) and notUsername and notEmail`, User Profile ve `account-center` token mapper'ları uygulandı. RP ID değiştiği için o güne kadar kayıtlı 35 passkey geçersiz oldu (kişiler YTÜ/Microsoft ile girip yeniden kaydeder); geçersiz passkey'ler sonradan `cleanup-legacy-passkeys.sh` ile temizlendi (34 → 0).
-2. **Geçici uyum.** Çalışan v1 yalnız `aud=["account"]` kabul ettiği için uzlaştırıcının eklediği `core` audience mapper'ı v2 imajı çıkana kadar elle kaldırıldı.
-3. **Hesap Merkezi veritabanı yedeği ve geri yükleme provası.** `account_center` veritabanının `pg_dump -Fc` yedeği alındı ve `--network none` çalışan geçici bir PostgreSQL'e geri yüklenip sayılar karşılaştırıldı.
-4. **Migration, uygulamadan önce.** `0006_account_sudo.sql` (Sudo sütunları) `main` imajıyla elle uygulandı: `node scripts/migrate.mjs`; migration sayısı 5 → 6, iki Sudo sütunu mevcut.
-5. **İmaj.** `main` → `production` tek squash PR'ı birleşti; CI imajı doğrulayıp yayımladı, Dokploy deploy hook'u dağıttı.
-6. **Doğrulama.** `/api/health` ve `/api/ready` `200`.
-7. **Reconcile yeniden.** Yeni imaj iki audience kümesini de kabul ettiği için (`token_audience_legacy` olayıyla izlenir) `core` audience mapper'ı reconcile ile geri kondu; token'lar `["account","core"]` taşımaya başladı.
-
-Bugün bu sıranın dersi şudur: **token sözleşmesini genişleten Keycloak değişikliği, genişlemeyi kabul eden Hesap Merkezi imajından önce canlıya çıkmamalıdır.** v2'de bu, `core` mapper'ının geçici olarak elle kaldırılmasıyla çözüldü; bundan sonra aynı türden bir değişiklik "önce kabul eden imaj, sonra Keycloak" sırasıyla çıkar (burada önce iki kümeyi kabul eden bir geçiş imajı çıktı, sonra tek kümeye dönüldü; aşağıda).
-
-### Sıkılaştırma
-
-`core` audience'ı eklendikten sonra eski `{account}` kümesi yalnız geçiş için kabul ediliyordu. Production loglarında sıfır `token_audience_legacy` olayı kanıtlandı: 2 Ekim 2026 ~21:10Z, salt okunur bir denetimle; log penceresi 84 saat, son 24 saatte 0 olay, çalışan imajda olayı üreten kod doğrulandı. account-center#65 ile kabul edilen küme yalnız `{account, core}` oldu ve `token_audience_legacy` olayı koddan kalktı. Bu değişikliği taşıyan imajdan önceki imajlar iki kümeyi de kabul eder. Saklı oturum token'ı eski küme taşıyorsa oturum bayat sayılır ve kişi yeniden girişe yönlenir. Ayrıntı ve geri alma notu: [Keycloak sözleşmesi](keycloak-26.7.4-contract.md#geçiş-sırası).
+Bu belge bir sürümün nasıl çıkarılıp doğrulandığını, bakım işini, geri dönüşü ve bekleyen işleri yazar. Mimari için [architecture.md](architecture.md), Keycloak tarafı için [keycloak-26.7.4-contract.md](keycloak-26.7.4-contract.md).
 
 ## Bugün bir sürümün çıkışı
 
@@ -42,13 +9,13 @@ Bugün bu sıranın dersi şudur: **token sözleşmesini genişleten Keycloak de
 3. **Yayın.** `main` push'unda `image` işi aday imajı testlerle paralel derler ve smoke testten geçirir (migrate, prune, `/api/ready`, retired handoff ve edge path); bütün testler geçince `publish` işi aynı baytları (arşiv hash'i ve imaj kimliği denetlenerek, yeniden derlemeden) GHCR'ye `main` ile `main-<sha>` etiketleriyle yayınlar. `production` push'unda aynı ağacı `main`'de yeşil test etmiş bir koşu varsa testler yeniden koşmaz ve imaj yeniden derlenmez: `promote` işi o `main` commit'inin `sha-<sha7>` imajını, o commit'ten bu iş akışıyla derlendiğini gösteren kanıtı (attestation) doğruladıktan sonra `production` ile `production-<sha>` etiketlerine kopyalar (`docker buildx imagetools create`, digest aynı), `gate`'ten sonra `deploy` işi `DOKPLOY_DEPLOY_HOOK` ile Dokploy'u tetikler. Ağaç `main`'de var ama yeşil koşusu yoksa ya da koşusu GitHub'dan okunamıyorsa iş nedenini yazıp durur, yeniden derlemez; süren koşuyu 30 dakikaya, henüz listelenmeyeni 5 dakikaya kadar bekler. `production` bu arada başka bir commit'e geçtiyse (örneğin geri alma) eski koşu etiket taşımaz, dağıtmaz. `main` koşusu yeşil olunca iş yeniden koşturulur. Ağaç `main`'de test edilmemişse (hotfix) aynı push tam kümeyi koşturur, imajı derleyip `production` etiketleriyle yayınlar ve sonra dağıtır; terfi koşamazsa `gh workflow run ci.yml --ref production` aynı yolu elle başlatır. Push'tan sonra o SHA için gerçekten bir CI koşusu başladığı doğrulanır; başlamadıysa boş bir aynı-ağaç commit'iyle yeniden tetiklenir.
 4. **Migration.** Ek (additive) migration deploy'dan **önce**, üretim imajının içinden ve uygulamanın kullandığı `DATABASE_URL` ile çalıştırılır (`node scripts/migrate.mjs`; ikinci koşu no-op). Şemayı daraltan ya da eski imajı bozabilecek bir migration yedek + geri yükleme provasından sonra, yeni sürüm her yerde yayındayken çalıştırılır ([saklama kılavuzu](auth-retention-runbook.md#doğrulama-ve-geri-dönüş)).
 5. **Doğrulama.** `/api/health` ve `/api/ready` `200`; çalışan imajın digest'i; `GET /internal/x` ve `GET /handoff` `404`; `GET /.well-known/assetlinks.json` değişkenler tanımlıysa `200`, değilse `404`; `my.`'de çıkış yapıp yeniden giriş. Loglarda `oidc_login_failed`, `account_access_gate` (`unavailable`/`blocked`) ve `auth_prune_failed` izlenir.
-6. **Keycloak değişikliği** ayrı depodadır (`e-skylab-keycloak`): her yayın fiziksel Touch ID kanıtı ister (`keycloak-production` ortam değişkenleri ve issue #1 yorumu), yayından sonra çoğu zaman sunucuda uzlaştırıcı iki kez koşar (ikincisi no-op olmalı). Hesap Merkezi'ni etkileyen yerler: token claim'leri ve audience'ları, passkey RP ID, SPI sürümü.
+6. **Keycloak değişikliği** ayrı depodadır (`e-skylab-keycloak`): her yayın fiziksel Touch ID kanıtı ister (`keycloak-production` ortam değişkenleri ve issue #1 yorumu), yayından sonra çoğu zaman sunucuda uzlaştırıcı iki kez koşar (ikincisi no-op olmalı). Hesap Merkezi'ni etkileyen yerler: token claim'leri ve audience'ları, passkey RP ID, SPI sürümü. Token sözleşmesini genişleten değişiklikte önce genişlemeyi kabul eden Hesap Merkezi imajı, sonra Keycloak çıkar.
 
 Ortam değişkenleri Dokploy uygulamasındadır (gizli değerler OpenBao referansıdır, [ADR 0049](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0049-secrets-live-in-openbao-and-services-hold-references.md)); repoya gizli değer girmez. Tam liste ve biçimler: [README, ortam değişkenleri](../README.md#ortam-değişkenleri).
 
 ### Bakım işi
 
-`node scripts/prune-auth.mjs` saatte bir, tekil bir iş olarak çalıştırılır (Dokploy Schedules, `0 * * * *`; 25 Eylül'de ilk elle koşu yapıldı ve zamanlayıcı kurulumu başlatıldı). Zamanlayıcının varlığı ve son koşusu (`auth_prune_completed`) Dokploy günlüğünden doğrulanır; çalışmıyorsa süresi dolmuş transaction'lar, oturumlar ve Sudo kanıtları ile onaylanmamış silme niyetleri birikir. Ayrıntı: [saklama kılavuzu](auth-retention-runbook.md).
+`node scripts/prune-auth.mjs` saatte bir, tekil bir iş olarak çalıştırılır (Dokploy Schedules, `0 * * * *`). Zamanlayıcının varlığı ve son koşusu (`auth_prune_completed`) Dokploy günlüğünden doğrulanır; çalışmıyorsa süresi dolmuş transaction'lar, oturumlar ve Sudo kanıtları ile onaylanmamış silme niyetleri birikir. Ayrıntı: [saklama kılavuzu](auth-retention-runbook.md).
 
 ## Geri dönüş
 
@@ -59,6 +26,5 @@ Ortam değişkenleri Dokploy uygulamasındadır (gizli değerler OpenBao referan
 
 ## Bekleyen işler
 
-- **Parola sıfırlama.** Keycloak'ın parola sıfırlama akışının da okul ya da kişisel adresi tanıması (ve "e-posta gönderildi" deyip göndermemesinin düzeltilmesi) devam ediyor (e-skylab-keycloak, PR açılacak); Account Center tarafında kod değişikliği gerekmez.
 - **Mobil `/.well-known` değerleri ve kök alan adı proxy'si:** Mobile Lab'in paket adı, parmak izi, Team ID ve bundle ID'sini vermesi bekleniyor ([kenar güveni](auth-edge-trust.md#public-yol-sınırı-internal-ve-well-known)).
 - **Temizlik adayı** (acil değil): kullanılmayan `account_action_results` tablosu ve `0004` (readiness sorgusu ve bakım işiyle birlikte; ayrı, daraltan bir migration ister). Kullanılmayan Account REST okumaları (`linked-accounts`, credential envanteri, `GET /api/account`) 2026-10'da kaldırıldı.

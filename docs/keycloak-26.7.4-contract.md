@@ -1,4 +1,4 @@
-# Keycloak 26.7.4 sözleşmesi
+# Keycloak sözleşmesi
 
 Account Center Keycloak ile üç yüzeyde konuşur: **OIDC** (giriş, token yenileme, çıkış, backchannel logout), kullanıcı token'ıyla **Account REST** (salt okuma ve oturum silme) ve **sky-account SPI** (kimlik ve kimlik bilgisi değişiklikleri; [sky-account-api.md](sky-account-api.md)). Web handoff'ta yalnız bir hedeftir ([web-handoff.md](web-handoff.md)). Service account ve Admin REST kullanılmaz; her çağrı kişinin kendi sunucu-tarafı access token'ıyla yapılır.
 
@@ -34,7 +34,7 @@ Sunucu oturumundaki access token aşağıdaki sözleşmeyi karşılamadan Accoun
 
 ### Geçiş sırası
 
-`aud` değişikliği Keycloak tarafında **uzlaştırıcıyla** gelir (`account-center-account-api` kapsamına `core` audience mapper'ı, `account.manage-account-links` hardcoded rolü ve `sky_authorization` client-role mapper'ı; audience-resolve mapper yok). Production'da bu 22 Eylül 2026'da uygulandı ve `core` mapper'ı Account Center v2 imajı çıktıktan sonra geri konuldu ([rollout-v2.md](rollout-v2.md)); bugün token'lar `["account","core"]` taşır.
+`aud` değişikliği Keycloak tarafında **uzlaştırıcıyla** gelir (`account-center-account-api` kapsamına `core` audience mapper'ı, `account.manage-account-links` hardcoded rolü ve `sky_authorization` client-role mapper'ı; audience-resolve mapper yok). Token'lar `["account","core"]` taşır.
 
 Oturumlar geçiş boyunca kilitlenmesin diye bir geçiş sürümü iki audience kümesini de kabul etti ve eski küme için `token_audience_legacy` olayı logladı. Sıra şuydu:
 

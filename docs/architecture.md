@@ -111,6 +111,8 @@ Yazma uçları sırayla exact `Origin`, CSRF, erişim kapısı ve oturum doğrul
 
 `POST /api/auth/session/refresh`: başka origin `403 session_origin_forbidden`, geçersiz CSRF kanıtı `403 session_csrf_forbidden`, oturum yok `401 session_missing`, erişim engeli oturumu bitirdi `401 session_refresh_failed` (çerez silinir). `/api` dışındaki `404`'ler ve HTML hata sayfaları kod taşımaz.
 
+<a id="ic-sayfalarin-duzeni"></a>
+
 ### İç sayfaların düzeni
 
 Sayfalar `skylcn-ui` bileşenlerinden kurulur; Hesap Merkezi'nin kendi kutu, düğme ya da rozet sınıfı yoktur. `src/components/settings.tsx` (grup ve satır) ile `src/components/task-dialog.tsx` (diyalog) `skylcn-ui` parçalarını birleştiren ince sarmalayıcılardır; karşılıkları `skylcn-ui`'ye gelince kalkar.
@@ -204,7 +206,7 @@ Form açıkken oturum biterse yazılan kaybolmaz: tarayıcı ekibi ve gerekçeyi
 
 ## Hesap silme
 
-Self-delete: kişinin `my.` içinde verdiği Sudo modu kanıtı, core'un kalıcı global engeli doğrulaması, bütün yerel subject oturumlarının revoke edilmesi ve core'un kuyruklu, idempotent silme saga'sı. Akışı core yönetir ([ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)); Account Center yalnız isteği gönderir ve ilerlemeyi gösterir. `ACCOUNT_ERASURE_MODE=off` iken (varsayılan; production 2026-10-31'den beri `enforce`) silme uçları Core'a hiçbir şey göndermeden yanıt verir: yanlış `Origin` önce `403` alır; `POST /api/account/deletion` HTML gezintisinde `/delete-account?deletionError=deletion_unavailable` adresine `303`, aksi hâlde `503` döner; `prepare`, `status` ve `status/retry` `503` döner (hepsinde `Retry-After: 60`). `/delete-account` yalnız sonuçları ve "Silme akışı henüz etkin değil" notunu gösterir. Sözleşme, kanıt, kurtarma ve açılış kapıları [hesap silme belgesindedir](account-deletion.md).
+Self-delete: kişinin `my.` içinde verdiği Sudo modu kanıtı, core'un kalıcı global engeli doğrulaması, bütün yerel subject oturumlarının revoke edilmesi ve core'un kuyruklu, idempotent silme saga'sı. Akışı core yönetir ([ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)); Account Center yalnız isteği gönderir ve ilerlemeyi gösterir. `ACCOUNT_ERASURE_MODE=off` iken (varsayılan) silme uçları Core'a hiçbir şey göndermeden yanıt verir: yanlış `Origin` önce `403` alır; `POST /api/account/deletion` HTML gezintisinde `/delete-account?deletionError=deletion_unavailable` adresine `303`, aksi hâlde `503` döner; `prepare`, `status` ve `status/retry` `503` döner (hepsinde `Retry-After: 60`). `/delete-account` yalnız sonuçları ve "Silme akışı henüz etkin değil" notunu gösterir. Sözleşme, kanıt, kurtarma ve açmak için gerekenler [hesap silme belgesindedir](account-deletion.md).
 
 ## Web handoff ve kenar yolları
 
@@ -213,7 +215,3 @@ SkyApp'ten `my.`'ye oturum açık geçiş Keycloak'taki Web handoff'tur (`sky-ha
 ## Veritabanı ve bakım
 
 Migration'lar `scripts/migrate.mjs` ile sırayla uygulanır (`account_center_schema_migrations`, advisory lock): `0001` oturumlar ve OIDC transaction'ları, `0002` JTI replay ve hız sınırı, `0003` emekli native handoff tabloları, `0004` `account_action_results`, `0005` ve `0007` silme niyetleri ve onay kaydı, `0006` Sudo sütunları, `0008` native handoff tablolarını kaldırır, `0009` kişinin kapattığı e-posta önerilerini (`account_notice_dismissals`) tutar, `0010` oturum döndürme tuzunu (`account_sessions.rotation_salt`) ekler. `0004` tablosu hiçbir kod yolunda yazılmaz (parola/TOTP/passkey artık SPI ile yapılır); readiness onu hâlâ aradığı için tablo yerinde durur. `scripts/prune-auth.mjs` (`pnpm db:prune-auth`) saatlik, tekil bir işle süresi dolmuş transaction, oturum, replay, hız sınırı, silme niyeti ve Sudo kanıtını temizler ([saklama kılavuzu](auth-retention-runbook.md)). `/api/health` yalnız proses canlılığını; `/api/ready` ortam yapılandırmasının ayrıştırılabildiğini, PostgreSQL tablolarını, sudo ve `rotation_salt` sütununu, `0001`-`0007`, `0009` ve `0010` migration kayıtlarını ve erişim engeli sentinel'ini doğrular (`0008` şart değildir).
-
-## Açık işler
-
-- **Parola sıfırlama** (reset credentials) akışının da okul ya da kişisel adresi tanıması devam ediyor (e-skylab-keycloak; [rollout-v2.md](rollout-v2.md#bekleyen-işler)).
