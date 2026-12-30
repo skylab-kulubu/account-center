@@ -219,12 +219,9 @@ export class AccountReadService {
     });
   }
 
+  /** Keycloak knows which session is current from the token; the list is not consulted, so it cannot stand in the way. */
   revokeOtherSessions(session: SessionIdentity) {
-    return this.#read(session, async (accessToken) => {
-      const sessions = this.#validatedSessions(await this.adapter.sessions(accessToken));
-      if (sessions.length === 0 || sessions.every((candidate) => candidate.current)) return;
-      await this.adapter.revokeOtherSessions(accessToken);
-    });
+    return this.#read(session, (accessToken) => this.adapter.revokeOtherSessions(accessToken));
   }
 
   overview(session: SessionIdentity) {

@@ -19,7 +19,6 @@ export type KeycloakAccountResource =
   | "profile"
   | "credentials"
   | "sessions"
-  | "devices"
   | "groups";
 
 export class KeycloakAccountContractError extends Error {
@@ -434,7 +433,7 @@ const clientKeys = new Set([
   "tosUri",
 ]);
 
-function validSessionClient(value: unknown) {
+function validSessionClient(value: unknown): value is Record<string, unknown> {
   if (!isObject(value) || !hasOnlyKeys(value, clientKeys) || !requiredString(value.clientId)) return false;
   for (const key of [
     "clientName",
@@ -454,16 +453,10 @@ function validSessionClient(value: unknown) {
   return value.consent === undefined || value.consent === null || isObject(value.consent);
 }
 
-type ParsedSession = {
-  id: string;
-  started: number;
-  lastAccess: number;
-  expires: number;
-  browser: string | null;
-  current: boolean;
-};
+/** SkyApp's Keycloak client. It asks for `offline_access`, so its sign-in is an offline session of its own. */
+const SKYAPP_CLIENT_ID = "skyapp";
 
-function parseSession(value: unknown, resource: "sessions" | "devices"): ParsedSession {
+function parseSession(value: unknown): Omit<AccountSession, "device"> {
   if (
     !isObject(value) ||
     !hasOnlyKeys(value, sessionKeys) ||
@@ -476,23 +469,34 @@ function parseSession(value: unknown, resource: "sessions" | "devices"): ParsedS
     !optionalString(value.browser) ||
     !optionalBoolean(value.current)
   ) {
-    throw new KeycloakAccountContractError(resource);
+    throw new KeycloakAccountContractError("sessions");
   }
+  const skyApp = value.clients.length > 0 && value.clients.every((client) => client.clientId === SKYAPP_CLIENT_ID);
   return {
     id: value.id,
-    started: value.started,
-    lastAccess: value.lastAccess,
-    expires: value.expires,
-    browser: value.browser ?? null,
+    startedAt: asIsoDate(value.started),
+    lastAccessAt: asIsoDate(value.lastAccess),
+    expiresAt: asIsoDate(value.expires),
+    // The browser of a SkyApp session is only the one its login page opened in
+    ...(skyApp ? { app: "SkyApp", browser: null } : { browser: value.browser ?? null }),
     current: value.current === true,
   };
 }
 
-type DeviceHint = NonNullable<AccountSession["device"]>;
+/** An online and an offline session may share an ID (same sign-in, same device): one row, and the current one stands for both. */
+function mergeTwins(left: AccountSession, right: AccountSession): AccountSession {
+  const rightWins = right.current || (!left.current && right.lastAccessAt > left.lastAccessAt);
+  const [kept, other] = rightWins ? [right, left] : [left, right];
+  return { ...kept, app: kept.app ?? other.app, browser: kept.browser ?? other.browser };
+}
 
-export function parseDeviceHints(value: unknown): Map<string, DeviceHint> {
-  if (!Array.isArray(value)) throw new KeycloakAccountContractError("devices");
-  const hints = new Map<string, DeviceHint>();
+/**
+ * `GET /account/sessions/devices`: the only list that also holds offline
+ * sessions, which is what SkyApp keeps (`GET /account/sessions` leaves them out).
+ */
+export function parseDeviceSessions(value: unknown): AccountSession[] {
+  if (!Array.isArray(value)) throw new KeycloakAccountContractError("sessions");
+  const sessions = new Map<string, AccountSession>();
   for (const device of value) {
     if (
       !isObject(device) ||
@@ -508,46 +512,25 @@ export function parseDeviceHints(value: unknown): Map<string, DeviceHint> {
       !Array.isArray(device.sessions) ||
       typeof device.mobile !== "boolean"
     ) {
-      throw new KeycloakAccountContractError("devices");
+      throw new KeycloakAccountContractError("sessions");
     }
-    const hint: DeviceHint = {
+    const details = {
       name: device.device?.trim() || null,
       operatingSystem: device.os?.trim() || null,
       operatingSystemVersion: device.osVersion?.trim() || null,
       mobile: device.mobile,
     };
-    for (const session of device.sessions) {
-      const parsed = parseSession(session, "devices");
-      if (hints.has(parsed.id)) throw new KeycloakAccountContractError("devices");
-      hints.set(parsed.id, hint);
+    for (const candidate of device.sessions) {
+      const session = { ...parseSession(candidate), device: details };
+      const twin = sessions.get(session.id);
+      sessions.set(session.id, twin ? mergeTwins(twin, session) : session);
     }
   }
-  return hints;
-}
-
-export function parseSessions(value: unknown, deviceHints = new Map<string, DeviceHint>()): AccountSession[] {
-  if (!Array.isArray(value)) throw new KeycloakAccountContractError("sessions");
-  const seen = new Set<string>();
-  let currentCount = 0;
-  const sessions = value.map((session) => {
-    const parsed = parseSession(session, "sessions");
-    if (seen.has(parsed.id)) throw new KeycloakAccountContractError("sessions");
-    seen.add(parsed.id);
-    if (parsed.current) currentCount += 1;
-    return {
-      id: parsed.id,
-      startedAt: asIsoDate(parsed.started),
-      lastAccessAt: asIsoDate(parsed.lastAccess),
-      expiresAt: asIsoDate(parsed.expires),
-      browser: parsed.browser,
-      current: parsed.current,
-      device: deviceHints.get(parsed.id) ?? null,
-    };
-  });
-  if (sessions.length > 0 && currentCount !== 1) {
+  const listed = [...sessions.values()];
+  if (listed.length > 0 && listed.filter((session) => session.current).length !== 1) {
     throw new KeycloakAccountContractError("sessions");
   }
-  return sessions.sort((left, right) =>
+  return listed.sort((left, right) =>
     Number(right.current) - Number(left.current) ||
     right.lastAccessAt.localeCompare(left.lastAccessAt),
   );

@@ -372,39 +372,21 @@ describe("AccountReadService", () => {
     expect(adapter.revokeSession).not.toHaveBeenCalled();
   });
 
-  it("revokes all sessions except the Account REST current session", async () => {
+  it("asks Keycloak to revoke all other sessions whatever the list says", async () => {
     const { service, adapter } = fixture();
-    adapter.sessions.mockResolvedValue([
-      {
-        id: "current-upstream",
-        startedAt: "2026-09-20T08:00:00.000Z",
-        lastAccessAt: "2026-09-20T10:00:00.000Z",
-        expiresAt: "2026-09-20T16:00:00.000Z",
-        browser: null,
-        current: true,
-        device: null,
-      },
-      {
-        id: "other-upstream",
-        startedAt: "2026-09-19T08:00:00.000Z",
-        lastAccessAt: "2026-09-19T10:00:00.000Z",
-        expiresAt: "2026-09-20T16:00:00.000Z",
-        browser: null,
-        current: false,
-        device: null,
-      },
-    ]);
+    adapter.sessions.mockRejectedValue(new KeycloakAccountContractError("sessions"));
 
     await expect(service.revokeOtherSessions(session)).resolves.toBeUndefined();
 
     expect(adapter.revokeOtherSessions).toHaveBeenCalledWith(expect.any(String));
+    expect(adapter.sessions).not.toHaveBeenCalled();
   });
 
   it.each([
     ["zero", false, false],
     ["multiple", true, true],
   ] as const)(
-    "fails closed before exposing references or mutating when %s sessions are current",
+    "fails closed before exposing references or revoking one session when %s sessions are current",
     async (_label, firstCurrent, secondCurrent) => {
       const { service, adapter, vault } = fixture();
       adapter.sessions.mockResolvedValue([
@@ -431,12 +413,9 @@ describe("AccountReadService", () => {
       await expect(service.managedSessions(session)).rejects.toBeInstanceOf(KeycloakAccountContractError);
       await expect(service.revokeOtherSession(session, "x".repeat(43)))
         .rejects.toBeInstanceOf(KeycloakAccountContractError);
-      await expect(service.revokeOtherSessions(session))
-        .rejects.toBeInstanceOf(KeycloakAccountContractError);
 
       expect(vault.upstreamSessionReference).not.toHaveBeenCalled();
       expect(adapter.revokeSession).not.toHaveBeenCalled();
-      expect(adapter.revokeOtherSessions).not.toHaveBeenCalled();
     },
   );
 
@@ -445,9 +424,7 @@ describe("AccountReadService", () => {
 
     await expect(service.managedSessions(session)).resolves.toEqual([]);
     await expect(service.revokeOtherSession(session, "x".repeat(43))).resolves.toBeUndefined();
-    await expect(service.revokeOtherSessions(session)).resolves.toBeUndefined();
 
     expect(adapter.revokeSession).not.toHaveBeenCalled();
-    expect(adapter.revokeOtherSessions).not.toHaveBeenCalled();
   });
 });

@@ -94,7 +94,7 @@ Yazma uçları sırayla exact `Origin`, CSRF, erişim kapısı ve oturum doğrul
 | `/club-profile` Kulüp profili | core `/v1/users/me`, `/v1/users/me/membership`, `/v1/skypass/wallet`, `/v1/users/me/consents` | `club-profile`, `club-profile/picture`, `club-profile/student-card`, `skypass/wallet/google`, `team-page-consent` | [aşağıda](#kulüp-profili) |
 | `/communication-preferences` İletişim tercihleri | core `/v1/users/me/communication-preferences`, `/v1/users/me` (birincil adres), `/v1/users/me/consents` | `communication-preferences`, `promotional-consent` | [aşağıda](#i̇letişim-tercihleri) |
 | `/security` Giriş ve güvenlik | sky-account `GET identity` + kimlik bilgisi uçları | `security`, `security/password`, `security/totp/*`, `security/passkeys/*`, `security/credentials/{reference}` | [account-actions.md](account-actions.md) |
-| `/sessions` Oturumlar ve cihazlar | Account REST `sessions` | `sessions`, `sessions/{reference}` | [aşağıda](#oturumlar-ve-cihazlar) |
+| `/sessions` Oturumlar ve cihazlar | Account REST `sessions/devices` | `sessions`, `sessions/{reference}` | [aşağıda](#oturumlar-ve-cihazlar) |
 | `/permissions` Yetkilerim | `sky_authorization` + Account REST `groups`; core `/v1/access-requests/targets`, `/v1/users/me/access-requests` | `access-requests`, `access-requests/{id}` | [aşağıda](#yetkilerim) |
 | `/delete-account` Hesabı sil | core silme komutu | `deletion/prepare`, `deletion`, `deletion/status`, `deletion/status/retry` | [account-deletion.md](account-deletion.md) |
 
@@ -188,7 +188,7 @@ Core daveti yalnız E-posta ve giriş'teki adreslerle (birincil, okul, kodla do�
 
 ### Oturumlar ve cihazlar
 
-Tekil kapatma Account REST oturum kimliğine değil, yerel oturum kimliği ve Keycloak oturum kimliğine bağlı HMAC referansına dayanır; kurallar [Keycloak sözleşmesinde](keycloak-26.7.4-contract.md#oturum-silme). Başka bir oturumu kapatmak Sudo modu istemez ve exact `Origin` + CSRF ile `DELETE /api/account/sessions/{reference}` (tekil) ya da `DELETE /api/account/sessions` (mevcut oturum dışındakiler) çağırır.
+Liste tarayıcı oturumlarıyla birlikte SkyApp'in oturumunu da gösterir; SkyApp satırı uygulamanın adını taşır ve ötekiler gibi kapatılır ([liste kuralları](keycloak-26.7.4-contract.md#oturum-listesi-ve-offline-oturumlar)). Tekil kapatma Account REST oturum kimliğine değil, yerel oturum kimliği ve Keycloak oturum kimliğine bağlı HMAC referansına dayanır; kurallar [Keycloak sözleşmesinde](keycloak-26.7.4-contract.md#oturum-silme). Başka bir oturumu kapatmak Sudo modu istemez ve exact `Origin` + CSRF ile `DELETE /api/account/sessions/{reference}` (tekil) ya da `DELETE /api/account/sessions` (mevcut oturum dışındakiler) çağırır.
 
 ### Yetkilerim
 
