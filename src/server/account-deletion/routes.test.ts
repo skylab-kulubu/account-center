@@ -557,6 +557,26 @@ describe("account deletion BFF routes", () => {
     expect((await retry(forged)).status).toBe(403);
   });
 
+  it("sends a form submitted after the session ended to the login, but keeps the API's 401", async () => {
+    const body = "csrfToken=csrf&confirmation=HESABIMI+S%C4%B0L";
+    mocks.authenticateMutation.mockResolvedValue({ status: "missing" });
+    const page = await submit(navigationMutation("/api/account/deletion", body));
+    expect(page.status).toBe(303);
+    expect(page.headers.get("location")).toBe("https://my.yildizskylab.com/login?returnTo=%2Fdelete-account");
+    expect(page.headers.get("cache-control")).toBe("no-store");
+    expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+    const api = await submit(mutation("/api/account/deletion", body));
+    expect(api.status).toBe(401);
+    await expect(api.json()).resolves.toEqual({ error: "authentication_required", code: "authentication_required" });
+
+    mocks.authenticateMutation.mockResolvedValue({ status: "blocked" });
+    const blocked = await submit(navigationMutation("/api/account/deletion", body));
+    expect(blocked.status).toBe(303);
+    expect(blocked.headers.get("location")).toBe("https://my.yildizskylab.com/login?sessionEnded=1");
+    expect(blocked.cookies.get(SESSION_COOKIE)?.value).toBe("");
+    expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
   it("maps proof errors generically and never calls Core for blocked/unavailable sessions", async () => {
     mocks.submit.mockRejectedValue(new AccountDeletionProofError());
     const cookies = `${SESSION_COOKIE}=${handle}; ${ACCOUNT_DELETION_PROOF_COOKIE}=${proof}; ${ACCOUNT_DELETION_RECEIPT_COOKIE}=${localReceipt}`;
