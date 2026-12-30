@@ -38,7 +38,7 @@ Hesap Merkezi bu alanı yalnız SkyApp oturumu işaretliyken okur. Değer eksik 
 
 - Uygulamanın (`skyapp`) token'ını doğrulamaz, kabul etmez ve saklamaz.
 - Handoff kodunu ya da `X-Sky-Handoff-Proof` başlığını okumaz. Kenarda (Traefik, Cloudflare) `X-Sky-*` başlıklarını silmek yanlıştır: `X-Sky-Sudo` ve `X-Sky-Handoff-Proof` istemcinin taşıdığı, kriptografik olarak doğrulanan değerlerdir; Account Center gelen hiçbir `X-Sky-*` başlığını okumaz.
-- Hedef listesini ya da açık/kapalı durumunu yönetmez; bunlar Keycloak'taki istemci öznitelikleridir ve yalnız `/ADMIN` grubu üyeleri superadmin üzerinden değiştirir.
+- Hedef listesini ya da açık/kapalı durumunu yönetmez; bunlar Keycloak'taki istemci öznitelikleridir ve yalnız `/ADMIN` grubu üyeleri yönetim panelinden (`admin.`) değiştirir.
 
 ## Kaldırılan native handoff
 

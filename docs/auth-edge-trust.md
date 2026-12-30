@@ -79,7 +79,7 @@ Hiçbir proxy başlığına güvenilmez. Yalnız runtime'ın kendisi bir socket 
 
 Blokların host bitleri sıfır olmak zorundadır (`10.0.0.1/8` reddedilir, sessizce `10.0.0.0/8` sayılmaz) ve prefix uzunluğu aileye uymalıdır. Liste başlangıçta doğrulanır: geçersiz bir değer süreci ayağa kaldırmaz, `/api/ready` de ortam sözleşmesini doğruladığı için trafik yönlendirilmez. Doğrulama moddan bağımsız çalışır, böylece `cloudflare` modunda yazılan bir yazım hatası da mod değiştirmeden önce görülür.
 
-`::ffff:10.0.1.109` gibi IPv4-mapped bir peer, taşıdığı IPv4 adresiyle aynı sayılır ve IPv4 bloklarıyla eşleşir.
+`::ffff:10.0.0.1` gibi IPv4-mapped bir peer, taşıdığı IPv4 adresiyle aynı sayılır ve IPv4 bloklarıyla eşleşir.
 
 **Bu kümeyi genişletmek bir güvenlik kararıdır.** İçindeki her peer istemci adresini kendisi bildirebilir; yani kümeye eklenen bir host herhangi bir ziyaretçiyi herhangi bir rate-limit bucket'ına sokabilir veya kendi bucket'ından kaçabilir. Yalnız gerçekten kendi kontrolümüzdeki hop'lar eklenir.
 

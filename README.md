@@ -179,7 +179,7 @@ Menü altı bölümdür (Ana sayfa, Kişisel bilgiler, Parola ve güvenlik, Veri
 - **Uygulama ayarları** (`/app-preferences`, Uygulamalar altında): uygulamaların core'da kişi başına tuttuğu küçük görünüm ayarlarının özeti (hangi uygulama, kaç anahtar, son değişiklik) ve uygulama başına sıfırlama; değerler görünmez (core `/v1/users/me/app-preferences`, [ADR 0081](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0081-each-app-keeps-its-user-preferences-in-core-under-its-own-namespace.md)).
 - **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir ([ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)). Production'da açıktır (`ACCOUNT_ERASURE_MODE=enforce`); `off` olan kurulumda sayfa kapalı olduğunu söyler.
 - **SkyApp WebView'ı**: SkyApp'ten Keycloak'ın Web handoff'uyla oturum açık gelen kişide uygulamanın kendi üst çubuğuna yer bırakan görünüm; oturum ömrü Keycloak oturumunun gerçek bitişine göre sayılır ([web-handoff.md](docs/web-handoff.md), [ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md)).
-- SKY LAB tasarım dili, erişilebilir klavye kullanımı ve mobil uyumlu arayüz: sayfalar `skylcn-ui` bileşenlerinden kurulur ([iç sayfa kuralları](docs/architecture.md#iç-sayfaların-düzeni)).
+- SKY LAB tasarım dili, erişilebilir klavye kullanımı ve mobil uyumlu arayüz: sayfalar `skylcn-ui` bileşenlerinden kurulur ([iç sayfa kuralları](docs/architecture.md#ic-sayfalarin-duzeni)).
 
 ## Mimari
 
@@ -252,7 +252,7 @@ Mimari kararlar: [e-skylab/docs/adr](https://github.com/skylab-kulubu/e-skylab/t
 
 ## API
 
-Hesap Merkezi'nin başka servislerin çağırdığı bir `/v1` API'si yoktur ve servis hesabı token'ı kabul etmez; uçları yalnız kendi tarayıcı arayüzü içindir. OpenAPI dosyası yoktur. Platformun ortak API belge sayfası (Scalar, `api.yildizskylab.com` kökünde) hazırlanıyor; bu depo oraya uç eklemez.
+Hesap Merkezi'nin başka servislerin çağırdığı bir `/v1` API'si yoktur ve servis hesabı token'ı kabul etmez; uçları yalnız kendi tarayıcı arayüzü içindir. OpenAPI dosyası yoktur. Platformun ortak API belge sayfasına (`https://api.yildizskylab.com`) uç eklemez.
 
 | Yol | Ne için |
 | --- | --- |
@@ -446,14 +446,14 @@ Ayrıntılı sıra, doğrulama ve geri dönüş: [rollout-v2.md](docs/rollout-v2
 ## Ayrıntılı belgeler
 
 - [Mimari ve güven sınırları](docs/architecture.md)
-- [Keycloak 26.7.4 sözleşmesi](docs/keycloak-26.7.4-contract.md)
+- [Keycloak sözleşmesi](docs/keycloak-26.7.4-contract.md)
 - [sky-account API v1 sözleşmesi](docs/sky-account-api.md) (kaynak: [e-skylab-keycloak](https://github.com/skylab-kulubu/e-skylab-keycloak/blob/main/docs/sky-account-api.md))
 - [Hesap işlemleri: kimlik, e-posta, parola, TOTP ve passkey](docs/account-actions.md)
 - [Web handoff (SkyApp'ten `my.`'ye)](docs/web-handoff.md)
 - [Hesap silme ve anonimleştirme](docs/account-deletion.md)
 - [Kenar güveni, `/internal` ve `/.well-known`](docs/auth-edge-trust.md)
 - [Kimlik materyali saklama ve temizlik kılavuzu](docs/auth-retention-runbook.md)
-- [v2 yayın kaydı ve işletim](docs/rollout-v2.md)
+- [Yayın ve işletim](docs/rollout-v2.md)
 
 Sözlük (Sudo mode, sky-account SPI, Web handoff, Verified YTÜ account…) ve mimari kararlar (ADR) [`skylab-kulubu/e-skylab`](https://github.com/skylab-kulubu/e-skylab) deposundadır; bütün platformun birlikte kurulumu da oradadır.
 
