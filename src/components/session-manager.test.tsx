@@ -185,6 +185,20 @@ describe("SessionManager", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument());
   });
 
+  it.each([
+    { label: "SkyApp has a row, as when the page is open inside it", sessions: [currentSession, appSession], said: true },
+    { label: "SkyApp shares this browser's session", sessions: [{ ...currentSession, app: "SkyApp" }, otherSession], said: true },
+    { label: "SkyApp is not listed", sessions: [currentSession, otherSession], said: false },
+  ])("tells before signing out everywhere whether SkyApp goes too: $label", async ({ sessions, said }) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse(sessions));
+    render(<SessionManager />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Diğer cihazlardan çıkış yap" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
+    if (said) expect(dialog).toHaveAccessibleDescription("SkyApp’ten de çıkış yapılır.");
+    else expect(dialog).not.toHaveTextContent("SkyApp");
+  });
+
   it("starts on Vazgeç and restores trigger focus after keyboard cancellation", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse());
     render(<SessionManager />);

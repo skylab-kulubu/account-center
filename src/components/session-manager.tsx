@@ -22,7 +22,8 @@ type SafeProblem = {
 
 type Confirmation =
   | { kind: "one"; reference: string; deviceName: string }
-  | { kind: "all" };
+  /** `skyApp`: a SkyApp session is listed, so SkyApp is signed out too, also when this page is open inside it. */
+  | { kind: "all"; skyApp: boolean };
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "medium",
@@ -362,7 +363,7 @@ export function SessionManager() {
             icon={<LogOut aria-hidden="true" />}
             onPress={(event) => {
               rowTrigger.current = event.currentTarget;
-              openConfirmation({ kind: "all" });
+              openConfirmation({ kind: "all", skyApp: sessions.some((session) => session.app) });
             }}
             title="Diğer cihazlardan çıkış yap"
             tone="danger"
@@ -382,7 +383,9 @@ export function SessionManager() {
         open={confirmation !== null}
         onOpenChange={(open) => { if (!open) closeDialogs(); }}
         title={confirmationTitle}
-        description={shownConfirmation?.kind === "one" ? <span className="wrap-anywhere">{shownConfirmation.deviceName}</span> : undefined}
+        description={shownConfirmation?.kind === "one"
+          ? <span className="wrap-anywhere">{shownConfirmation.deviceName}</span>
+          : shownConfirmation?.skyApp ? "SkyApp’ten de çıkış yapılır." : undefined}
         actionLabel={confirmationTitle}
         stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive
