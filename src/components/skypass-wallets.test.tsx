@@ -91,9 +91,14 @@ describe("SkyPassWallets on a Mac", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     fetchMock.mockResolvedValue(answer({ title: "Google Cüzdan kullanılamıyor", detail: "Kapalı.", code: "skypass_google_wallet_off" }, 503));
     render(wallets());
-    fireEvent.click(screen.getByRole("button", { name: "Google Cüzdana ekle" }));
+    const add = screen.getByRole("button", { name: "Google Cüzdana ekle" });
+    add.focus();
+    fireEvent.click(add);
 
     expect(await within(googleHalf()).findByRole("alert")).toHaveTextContent("Google Cüzdan kullanılamıyor");
+    // The button is gone, so the focus stays in its half
+    expect(add).not.toBeInTheDocument();
+    await waitFor(() => expect(googleHalf()).toHaveFocus());
     expect(within(appleHalf()).queryByRole("alert")).not.toBeInTheDocument();
     expect(within(appleHalf()).getByRole("button", { name: "Apple Cüzdan’a ekle" })).toBeEnabled();
   });

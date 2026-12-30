@@ -278,6 +278,7 @@ describe("SkyPassWalletCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Google Cüzdan şu anda kullanılamıyor");
     expect(screen.queryByRole("button", { name: "Google Cüzdana ekle" })).not.toBeInTheDocument();
     expect(screen.getByText("Google Cüzdan şu anda kullanılamıyor.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Google Cüzdan" })).toHaveFocus());
   });
 
   it("offers a new login on 401 and reports a network failure", async () => {
