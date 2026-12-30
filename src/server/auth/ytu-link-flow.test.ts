@@ -188,7 +188,7 @@ describe("YTÜ account link (kc_action=idp_link)", () => {
     expect(sessions.create).not.toHaveBeenCalled();
   });
 
-  it.each(["cancelled", "error"] as const)("reports a %s action after still exchanging the code", async (status) => {
+  it.each(["cancelled", "error", "school_email_in_use"] as const)("reports a %s action after still exchanging the code", async (status) => {
     const { flow, protocol, sessions } = fixture();
     const started = await flow.beginYtuLink(activeSession);
     const result = await flow.callback(
@@ -223,6 +223,18 @@ describe("YTÜ account link (kc_action=idp_link)", () => {
     const result = await flow.callback(callbackFor(protocol.proof!.state, linked), started.browserBinding, handle);
     expect(result).toEqual({ ytuLink: "unverified", session: activeSession, returnTo: "/identity" });
     expect(sessions.replaceTokens).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the refused School e-mail even when another request replaced the token set", async () => {
+    const { flow, protocol, sessions } = fixture();
+    sessions.replaceTokens.mockResolvedValue(false);
+    const started = await flow.beginYtuLink(activeSession);
+    const result = await flow.callback(
+      callbackFor(protocol.proof!.state, { ...linked, kc_action_status: "school_email_in_use" }),
+      started.browserBinding,
+      handle,
+    );
+    expect(result).toEqual({ ytuLink: "school_email_in_use", session: activeSession, returnTo: "/identity" });
   });
 
   it("reports an error when the code cannot be exchanged and stores nothing", async () => {

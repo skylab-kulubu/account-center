@@ -430,7 +430,9 @@ describe("SecurityManager", () => {
 
       const dialog = await screen.findByRole("dialog", { name: "Passkey kaldırılsın mı?" });
       expect(dialog).toHaveAccessibleDescription("“MacBook” ile artık giriş yapamazsın.");
-      expect(within(dialog).getByRole("note")).toHaveTextContent("Bu son passkey’in ve parolan yok");
+      expect(within(dialog).getByRole("note")).toHaveTextContent(
+        "Bu son passkey’in ve parolan yok. Bundan sonra e-postana gelen kodla girersin.",
+      );
       fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await waitFor(() => expect(trigger).toHaveFocus());

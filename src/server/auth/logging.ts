@@ -138,6 +138,7 @@ type AuthLog = {
     | "link_cancelled"
     | "link_failed"
     | "link_unverified"
+    | "school_email_in_use"
     | "token_replace_failed"
     | "invalid_address"
     | "invalid_primary"

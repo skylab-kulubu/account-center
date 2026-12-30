@@ -529,6 +529,9 @@ describe("authentication routes", () => {
     const failed = await callback("code=valid&kc_action=idp_link&kc_action_status=error");
     expect(failed.headers.get("location")).toBe("https://my.yildizskylab.com/identity?ytu=error");
     expect(failed.cookies.get(OIDC_TRANSACTION_COOKIE)?.value).toBe("");
+    authMocks.callback.mockResolvedValue({ ytuLink: "school_email_in_use", session: activeSession, returnTo: "/identity" });
+    const refused = await callback("code=valid&kc_action=idp_link&kc_action_status=school_email_in_use");
+    expect(refused.headers.get("location")).toBe("https://my.yildizskylab.com/identity?ytu=school_in_use");
     expect(authMocks.identity).toHaveBeenCalledTimes(2);
   });
 

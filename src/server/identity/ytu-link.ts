@@ -37,13 +37,16 @@ export const YTU_LINK_QUERY = "ytu";
 /**
  * How the link ended, as the identity page learns it from `?ytu=`. Only the
  * callback produces these: `linked` after `GET identity` reported
- * `verifiedYtu` (never from `kc_action_status` alone) and `unverified` when
+ * `verifiedYtu` (never from `kc_action_status` alone), `school_in_use` when
+ * Keycloak refused the link because another account has proven the School
+ * e-mail (it says so only to the person who just signed in at Microsoft with
+ * that address) and `unverified` when
  * Keycloak claimed success but the identity does not show the link, could not
  * be read, or the fresh token set could not be stored. A link that never
  * started (`409 already_linked`, an outage) is answered to the caller as a
  * problem and stays inside the page.
  */
-export type YtuLinkOutcome = "linked" | "cancelled" | "error" | "unverified";
+export type YtuLinkOutcome = "linked" | "cancelled" | "error" | "school_in_use" | "unverified";
 
 /** `200` answer: where the browser must navigate to reach Keycloak. */
 export type YtuLinkStartPayload = { authorizationUrl: string };
@@ -182,6 +185,10 @@ export async function completeYtuLink(
   if (status === "error") {
     logAuthEvent({ event: "ytu_link_completed", requestId, outcome: "failure", reason: "link_failed" });
     return "error";
+  }
+  if (status === "school_email_in_use") {
+    logAuthEvent({ event: "ytu_link_completed", requestId, outcome: "failure", reason: "school_email_in_use" });
+    return "school_in_use";
   }
   if (status === "unverified") {
     logAuthEvent({ event: "ytu_link_completed", requestId, outcome: "failure", reason: "token_replace_failed" });
