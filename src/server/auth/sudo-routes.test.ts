@@ -585,6 +585,23 @@ describe("sudo BFF routes", () => {
       expect(routeMocks.beginSudoReauthentication).not.toHaveBeenCalled();
     });
 
+    it("sends a form submitted after the session ended to the login, but keeps the API's 401", async () => {
+      const body = "csrfToken=session-bound-csrf&returnTo=%2Fsecurity";
+      routeMocks.authenticateMutation.mockResolvedValue({ status: "missing" });
+      const page = await reauthenticate(formRequest(body, { html: true }));
+      expect(page.status).toBe(303);
+      expect(page.headers.get("location")).toBe(`${origin}/login?returnTo=%2Fsecurity`);
+      const api = await reauthenticate(formRequest(body));
+      expect(api.status).toBe(401);
+      await expect(api.json()).resolves.toEqual({ error: "authentication_required", code: "authentication_required" });
+
+      routeMocks.authenticateMutation.mockResolvedValue({ status: "blocked" });
+      const blocked = await reauthenticate(formRequest(body, { html: true }));
+      expect(blocked.headers.get("location")).toBe(`${origin}/login?sessionEnded=1`);
+      expect(blocked.cookies.get(SESSION_COOKIE)?.value).toBe("");
+      expect(routeMocks.beginSudoReauthentication).not.toHaveBeenCalled();
+    });
+
     it("refuses the fallback for a person who has an in-product method", async () => {
       routeMocks.identity.mockResolvedValue(identityFixture);
       const json = await reauthenticate(formRequest("csrfToken=session-bound-csrf&returnTo=%2Fsecurity"));
@@ -620,6 +637,12 @@ describe("sudo BFF routes", () => {
       expect(ended.status).toBe(401);
       expect(ended.cookies.get(SESSION_COOKIE)?.value).toBe("");
       expect(routeMocks.revokeSession).toHaveBeenCalledWith(activeSession.id);
+
+      const endedPage = await reauthenticate(formRequest("csrfToken=session-bound-csrf&returnTo=%2Fsecurity", { html: true }));
+      expect(endedPage.status).toBe(303);
+      expect(endedPage.headers.get("location")).toBe(`${origin}/login?returnTo=%2Fsecurity`);
+      expect(endedPage.cookies.get(SESSION_COOKIE)?.value).toBe("");
+      expect(routeMocks.revokeSession).toHaveBeenCalledTimes(2);
     });
   });
 });

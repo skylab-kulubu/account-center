@@ -52,20 +52,30 @@ Adaptör (`src/server/keycloak-account/adapter.ts`, taban `${OIDC_ISSUER}/accoun
 | --- | --- | --- |
 | `GET /account/?userProfileMetadata=true` | `/` özeti, kulüp profili (core kapalıyken kimlik özeti) | View model: kullanıcı adı, ad, soyad, birincil e-posta ve doğrulanma, yalnız `schoolEmail`/`personalEmail`/`skyNumber`/`department`/`university` öznitelikleri (ilk değer) ve `userProfileMetadata.attributes[]` içinden `name`/`displayName`/`required`/`readOnly`/`validators`/`annotations`. Diğer öznitelikler (`skyMail`, `usernameChangedAt`, `locale`…) düşer. |
 | `GET /account/credentials` | `/` özeti | Yalnız parola/OTP/passkey özeti; credential kimlikleri ve verileri tarayıcıya çıkmaz. |
-| `GET /account/sessions`, `GET /account/sessions/devices` | Oturumlar sayfası | `/sessions` kanonik listedir; `devices` isteğe bağlıdır (`404` kabul edilir) ve yalnız işletim sistemi/cihaz etiketi sağlar. IP adresleri, istemci listeleri ve Keycloak oturum kimlikleri tarayıcıya çıkmaz. |
+| `GET /account/sessions/devices` | Cihazlar sayfası | Listenin tek kaynağı ([aşağıda](#oturum-listesi-ve-offline-oturumlar)). `GET /account/sessions` okunmaz. IP adresleri, istemci listeleri ve Keycloak oturum kimlikleri tarayıcıya çıkmaz; istemcilerden yalnız "SkyApp" adı türetilir. |
 | `GET /account/groups?briefRepresentation=false` | Yetkilerim | Yalnız grup `id`/`name`/`path`/`attributes` (ör. `display_name_tr`); `realmRoles`/`clientRoles` düşer. |
-| `DELETE /account/sessions/{id}`, `DELETE /account/sessions` | Oturumlar sayfası | Aşağıda. |
+| `DELETE /account/sessions/{id}`, `DELETE /account/sessions` | Cihazlar sayfası | Aşağıda. |
 
 Account Center `GET /account/linked-accounts` okumaz (kullanılmayan adaptör yüzeyi 2026-10'da kaldırıldı). Keycloak 26.7.4'te `linked-accounts/{alias}` **deprecated**'dir: `allow-client-initiated-account-linking` açık değilse `404` döner ve açıkken bile `client_id=account-console` ile URI üretir. YTÜ hesabı bağlama bu yüzden Account REST ile değil `kc_action=idp_link` ile yapılır ([aşağıda](#zorunlu-yeniden-doğrulama-ve-tek-application-initiated-action-idp_link)).
+
+### Oturum listesi ve offline oturumlar
+
+Keycloak `26.7.4` `SessionResource` kaynağına göre (canlı yanıt kaydı değildir; `26.8.2` ve `26.8.3` jar'larında aynı sınıfın bytecode'u aynıdır):
+
+- SkyApp `offline_access` ister, bu yüzden girişi "offline" (uzun ömürlü) bir kullanıcı oturumunda yaşar. `GET /account/sessions` yalnız normal oturumları, `GET /account/sessions/devices` ise ikisini de döner; yanıt hangisinin offline olduğunu söylemez.
+- Kişi SkyApp'e yeni bir oturumla girdiyse Keycloak normal oturumu siler, geriye yalnız offline oturum kalır. Telefonun tarayıcısında zaten açık bir oturumla girdiyse ikisi de kalır ve **aynı kimliği** taşır. Bu bir sözleşme sapması değildir: iki kayıt tek satır olur, `current` olan kazanır, yoksa son erişimi yeni olan.
+- Offline kayıt hiçbir zaman `current` değildir; `current` hem kimliği hem oturum türünü karşılaştırır.
+- Bütün istemcileri `skyapp` olan kayıt SkyApp'in oturumudur. Sayfa tarayıcı adı yerine "SkyApp" yazar, çünkü tarayıcı yalnız giriş sayfasının açıldığı yerdir. Aynı kimlikli çiftte ikisi de yazılır.
+- En uzun ömrü kapalı offline oturumda `expires`, son erişimden değil başlangıçtan sayılır; kullanılan bir oturumda geçmişte kalabilir. Sayfa SkyApp satırında bitiş göstermez.
 
 ### Oturum silme
 
 Tagged Keycloak `26.7.4` `SessionResource` kaynak koduna göre (canlı yanıt kaydı değildir):
 
-- `DELETE /account/sessions/{id}` yalnız `manage-account` rolüyle çalışır; bulunan oturum kişiye aitse backchannel logout yapar, bulunmayan ya da başkasına ait kimlik için de gövdesiz `204` döner.
-- `DELETE /account/sessions` varsayılan `current=false` ile kişinin mevcut oturumu dışındaki bütün oturumlarını kapatır ve gövdesiz `204` döner.
-- Tarayıcı Keycloak oturum kimliğini hiç görmez. Tekil kapatmada servis önce kanonik `/sessions` listesini okur, satırı oturuma bağlı HMAC referansıyla (`current=false`, sabit-zamanlı karşılaştırma) eşler ve ancak sonra `DELETE` çağırır; bulunmayan, başka yerel oturuma bağlı ya da önceden kapatılmış referans idempotent no-op'tur, mevcut oturum için referans üretilmez.
-- Boş olmayan listede tam bir `current=true` kaydı zorunludur; sıfır ya da birden fazla kayıt sözleşme sapmasıdır ve referans üretilmeden/mutation yapılmadan kapanır. Gerçek boş liste kullanılabilir boş durumdur. Toplu kapatma yalnız mevcut oturumdan başka bir kayıt varsa çağrılır.
+- `DELETE /account/sessions/{id}` yalnız `manage-account` rolüyle çalışır; bu kimlikteki normal ve offline oturum kişiye aitse ikisine de backchannel logout yapar, bulunmayan ya da başkasına ait kimlik için de gövdesiz `204` döner.
+- `DELETE /account/sessions` varsayılan `current=false` ile kişinin mevcut oturumu dışındaki bütün oturumlarını, offline olanlar dahil, kapatır ve gövdesiz `204` döner. Mevcut oturumla aynı kimliği taşıyan offline oturum da kapanır.
+- Tarayıcı Keycloak oturum kimliğini hiç görmez. Tekil kapatmada servis önce listeyi okur, satırı oturuma bağlı HMAC referansıyla (`current=false`, sabit-zamanlı karşılaştırma) eşler ve ancak sonra `DELETE` çağırır; bulunmayan, başka yerel oturuma bağlı ya da önceden kapatılmış referans idempotent no-op'tur, mevcut oturum için referans üretilmez.
+- Boş olmayan listede tam bir `current=true` kaydı zorunludur; sıfır ya da birden fazla kayıt sözleşme sapmasıdır ve referans üretilmeden/mutation yapılmadan kapanır. Gerçek boş liste kullanılabilir boş durumdur. Toplu kapatma listeye bakmaz, her zaman Keycloak'a gider; düğmesi listede başka bir satır varsa görünür.
 - Kapatılan başka Account Center oturumu Keycloak'ın backchannel logout'uyla yerel kaydı yok eder (aşağıda).
 
 ## Backchannel logout
@@ -98,4 +108,4 @@ Taban `${OIDC_ISSUER}/sky-account/v1`; istemci aynı kullanıcı access token'ı
 
 ## Keycloak sürümü ve fixture'lar
 
-Account Center `26.7.4`'e sabitlenmiştir; Keycloak, SPI ve fixture'lar birlikte yükseltilir. Account REST fixture'ları: `keycloak-26.7.4-account-{profile,credentials,sessions,devices,groups}.json`; keşif: `keycloak-26.7.4-discovery.json` (ağ çağrısı yapmaz). Fixture'lar kasıtlı olarak sözleşme dışı öznitelikler, IP adresleri, credential kimlikleri ve grup rol eşlemeleri içerir; testler bunların view model'lere sızmadığını kanıtlar.
+Account Center `26.7.4`'e sabitlenmiştir; Keycloak, SPI ve fixture'lar birlikte yükseltilir. Account REST fixture'ları: `keycloak-26.7.4-account-{profile,credentials,devices,devices-offline,groups}.json`; keşif: `keycloak-26.7.4-discovery.json` (ağ çağrısı yapmaz). Fixture'lar kasıtlı olarak sözleşme dışı öznitelikler, IP adresleri, credential kimlikleri ve grup rol eşlemeleri içerir; testler bunların view model'lere sızmadığını kanıtlar.

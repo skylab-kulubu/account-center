@@ -8,7 +8,8 @@ implementations and representations:
 - `AccountCredentialResource.CredentialContainer` and
   `CredentialMetadataRepresentation` for credentials.
 - `SessionResource`, `SessionRepresentation`, and `DeviceRepresentation` for
-  canonical sessions and optional device hints.
+  the sessions of each device; `devices-offline` adds a SkyApp session that is
+  only offline, and an online and an offline session with the same ID.
 - `DefaultUserProfile.toRepresentation` and `UserProfileUtil.createUserProfileMetadata`
   (`UserProfileMetadata`, `UserProfileAttributeMetadata`,
   `UserProfileAttributeGroupMetadata`) for the `userProfileMetadata=true` profile.

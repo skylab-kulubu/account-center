@@ -3,10 +3,9 @@ import "server-only";
 import {
   KeycloakAccountContractError,
   parseAuthenticationSummary,
-  parseDeviceHints,
+  parseDeviceSessions,
   parseGroups,
   parseProfile,
-  parseSessions,
 } from "@/server/keycloak-account/schema";
 import type { KeycloakAccountResource } from "@/server/keycloak-account/schema";
 import type {
@@ -56,7 +55,6 @@ export class KeycloakAccountUnavailableError extends Error {
 type AccountReadPath =
   | ""
   | "credentials"
-  | "sessions"
   | "sessions/devices"
   | "groups";
 
@@ -113,7 +111,7 @@ export class Keycloak26AccountReadAdapter implements KeycloakAccountReadAdapter 
     resource: KeycloakAccountResource,
     path: AccountReadPath,
     accessToken: string,
-    options: { optional?: boolean; query?: Record<string, string> } = {},
+    options: { query?: Record<string, string> } = {},
   ) {
     const url = new URL(path, this.#baseUrl);
     for (const [name, value] of Object.entries(options.query ?? {})) url.searchParams.set(name, value);
@@ -133,7 +131,6 @@ export class Keycloak26AccountReadAdapter implements KeycloakAccountReadAdapter 
     } catch {
       throw new KeycloakAccountUnavailableError();
     }
-    if (options.optional && response.status === 404) return null;
     if (response.status === 401) {
       throw new KeycloakAccountUnauthorizedError();
     }
@@ -175,11 +172,7 @@ export class Keycloak26AccountReadAdapter implements KeycloakAccountReadAdapter 
   }
 
   async sessions(accessToken: string): Promise<AccountSession[]> {
-    const [sessions, devices] = await Promise.all([
-      this.#read("sessions", "sessions", accessToken),
-      this.#read("devices", "sessions/devices", accessToken, { optional: true }),
-    ]);
-    return parseSessions(sessions, devices === null ? undefined : parseDeviceHints(devices));
+    return parseDeviceSessions(await this.#read("sessions", "sessions/devices", accessToken));
   }
 
   async groups(accessToken: string): Promise<AccountGroup[]> {

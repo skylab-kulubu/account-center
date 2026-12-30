@@ -3,9 +3,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import credentialsFixture from "../../../tests/fixtures/keycloak-26.7.4-account-credentials.json";
 import devicesFixture from "../../../tests/fixtures/keycloak-26.7.4-account-devices.json";
+import offlineDevicesFixture from "../../../tests/fixtures/keycloak-26.7.4-account-devices-offline.json";
 import groupsFixture from "../../../tests/fixtures/keycloak-26.7.4-account-groups.json";
 import profileFixture from "../../../tests/fixtures/keycloak-26.7.4-account-profile.json";
-import sessionsFixture from "../../../tests/fixtures/keycloak-26.7.4-account-sessions.json";
 import {
   Keycloak26AccountReadAdapter,
   KeycloakAccountForbiddenError,
@@ -39,7 +39,6 @@ function accountRest(overrides: Partial<Record<string, () => Response>> = {}) {
     }
     if (route === "/credentials") return json(credentialsFixture);
     if (route === "/sessions/devices") return json(devicesFixture);
-    if (route === "/sessions") return json(sessionsFixture);
     if (route === "/groups") {
       expect(url.searchParams.get("briefRepresentation")).toBe("false");
       return json(groupsFixture);
@@ -80,11 +79,10 @@ describe("Keycloak26AccountReadAdapter", () => {
     ]) {
       expect(serialized).not.toContain(forbidden);
     }
-    expect(request).toHaveBeenCalledTimes(4);
+    expect(request).toHaveBeenCalledTimes(3);
     expect(request.mock.calls.map(([input]) => requestUrl(input).pathname).sort()).toEqual([
       "/realms/e-skylab/account/",
       "/realms/e-skylab/account/credentials",
-      "/realms/e-skylab/account/sessions",
       "/realms/e-skylab/account/sessions/devices",
     ]);
   });
@@ -101,14 +99,14 @@ describe("Keycloak26AccountReadAdapter", () => {
     );
   });
 
-  it("keeps canonical sessions when optional device activity is absent", async () => {
-    const request = vi.fn(async (input: RequestInfo | URL) => {
-      const path = requestUrl(input).pathname;
-      return path.endsWith("/devices") ? new Response(null, { status: 404 }) : json(sessionsFixture);
-    });
-    const sessions = await new Keycloak26AccountReadAdapter(issuer, request).sessions("token");
-    expect(sessions).toHaveLength(2);
-    expect(sessions.every((session) => session.device === null)).toBe(true);
+  it("reads SkyApp's offline sessions, also when one shares its ID with a browser session", async () => {
+    const request = accountRest({ "/sessions/devices": () => json(offlineDevicesFixture) });
+    const sessions = await new Keycloak26AccountReadAdapter(issuer, request).sessions("server-held-user-token");
+    expect(sessions.map(({ id, app }) => ({ id, app }))).toEqual([
+      { id: "session-current-id", app: undefined },
+      { id: "session-shared-id", app: "SkyApp" },
+      { id: "session-skyapp-only-id", app: "SkyApp" },
+    ]);
   });
 
   it("fails safely for authorization rejection or schema drift without echoing upstream data", async () => {

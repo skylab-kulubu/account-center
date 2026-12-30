@@ -3,17 +3,16 @@
 import { describe, expect, it } from "vitest";
 import credentialsFixture from "../../../tests/fixtures/keycloak-26.7.4-account-credentials.json";
 import devicesFixture from "../../../tests/fixtures/keycloak-26.7.4-account-devices.json";
+import offlineDevicesFixture from "../../../tests/fixtures/keycloak-26.7.4-account-devices-offline.json";
 import groupsFixture from "../../../tests/fixtures/keycloak-26.7.4-account-groups.json";
 import profileFixture from "../../../tests/fixtures/keycloak-26.7.4-account-profile.json";
-import sessionsFixture from "../../../tests/fixtures/keycloak-26.7.4-account-sessions.json";
 import {
   KeycloakAccountContractError,
   parseAuthenticationSummary,
   parseCredentialInventory,
-  parseDeviceHints,
+  parseDeviceSessions,
   parseGroups,
   parseProfile,
-  parseSessions,
 } from "@/server/keycloak-account/schema";
 
 
@@ -173,8 +172,8 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
     expect(JSON.stringify(inventory)).not.toContain("private");
   });
 
-  it("uses canonical sessions and attaches optional device hints by session ID", () => {
-    const sessions = parseSessions(sessionsFixture, parseDeviceHints(devicesFixture));
+  it("lists the sessions of every device with the device's own details", () => {
+    const sessions = parseDeviceSessions(devicesFixture);
     expect(sessions).toHaveLength(2);
     expect(sessions[0]).toMatchObject({
       id: "session-current-id",
@@ -189,6 +188,48 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
     expect(JSON.stringify(sessions)).not.toContain("203.0.113.42");
     expect(JSON.stringify(sessions)).not.toContain("198.51.100.12");
     expect(JSON.stringify(sessions)).not.toContain("clients");
+  });
+
+  it("lists a session SkyApp keeps offline under the app's name", () => {
+    const sessions = parseDeviceSessions(offlineDevicesFixture);
+    expect(sessions.find((session) => session.id === "session-skyapp-only-id")).toMatchObject({
+      app: "SkyApp",
+      browser: null,
+      current: false,
+      device: { name: "iPhone", mobile: true },
+    });
+    expect(sessions.find((session) => session.current)?.app).toBeUndefined();
+  });
+
+  it("makes one row of an online and an offline session with the same ID", () => {
+    const sessions = parseDeviceSessions(offlineDevicesFixture);
+    expect(sessions.map((session) => session.id)).toEqual([
+      "session-current-id",
+      "session-shared-id",
+      "session-skyapp-only-id",
+    ]);
+    expect(sessions[1]).toMatchObject({
+      app: "SkyApp",
+      browser: "Chrome Mobile/140.0",
+      current: false,
+      lastAccessAt: new Date(1_789_861_000 * 1_000).toISOString(),
+    });
+  });
+
+  it.each(["first", "last"])("keeps the current session when its offline twin comes %s", (place) => {
+    const [mac, , android] = structuredClone(offlineDevicesFixture);
+    const [online, offline] = android!.sessions;
+    const current = { ...online!, current: true };
+    const pair = place === "first" ? [offline!, current] : [current, offline!];
+    const sessions = parseDeviceSessions([{ ...android!, sessions: pair }]);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({
+      app: "SkyApp",
+      browser: "Chrome Mobile/140.0",
+      current: true,
+      expiresAt: new Date(online!.expires * 1_000).toISOString(),
+    });
+    expect(() => parseDeviceSessions([mac, { ...android!, sessions: pair }])).toThrow(KeycloakAccountContractError);
   });
 
   it("keeps group identity, path, and attributes but drops group role mappings", () => {
@@ -236,7 +277,7 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
     }
   });
 
-  it("fails closed on unknown fields, leaked secrets, or merged-session ambiguity", () => {
+  it("fails closed on unknown fields, leaked secrets, or an ambiguous current session", () => {
     expect(() => parseProfile({ ...profileFixture, phoneNumber: "+900000000000" }))
       .toThrow(KeycloakAccountContractError);
     const credentials = structuredClone(credentialsFixture) as unknown as Array<{
@@ -244,17 +285,15 @@ describe("Keycloak 26.7.4 Account REST contract", () => {
     }>;
     credentials[0]!.userCredentialMetadatas[0]!.credential.secretData = "must-never-arrive";
     expect(() => parseAuthenticationSummary(credentials)).toThrow(KeycloakAccountContractError);
-    const duplicateDevices = [devicesFixture[0], devicesFixture[0]];
-    expect(() => parseDeviceHints(duplicateDevices)).toThrow(KeycloakAccountContractError);
-    const duplicateCurrent = structuredClone(sessionsFixture);
-    duplicateCurrent[1]!.current = true;
-    expect(() => parseSessions(duplicateCurrent)).toThrow(KeycloakAccountContractError);
-    const missingCurrent = structuredClone(sessionsFixture);
-    missingCurrent[0]!.current = false;
-    expect(() => parseSessions(missingCurrent)).toThrow(KeycloakAccountContractError);
+    const duplicateCurrent = structuredClone(devicesFixture);
+    duplicateCurrent[1]!.sessions[0]!.current = true;
+    expect(() => parseDeviceSessions(duplicateCurrent)).toThrow(KeycloakAccountContractError);
+    const missingCurrent = structuredClone(devicesFixture);
+    missingCurrent[0]!.sessions[0]!.current = false;
+    expect(() => parseDeviceSessions(missingCurrent)).toThrow(KeycloakAccountContractError);
   });
 
   it("keeps the explicit empty-session state separate from current-session drift", () => {
-    expect(parseSessions([])).toEqual([]);
+    expect(parseDeviceSessions([])).toEqual([]);
   });
 });
