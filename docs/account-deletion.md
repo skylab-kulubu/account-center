@@ -7,7 +7,7 @@ Hesap silme, Keycloak Account Console veya `DELETE_ACCOUNT` AIA işlemi değildi
 1. **Niyet.** Sonuçlar okunduktan sonra "Devam et" denir. Bu ana kadar hiçbir uç çağrılmaz.
 2. **Sudo modu.** Sayfa `useSudo().ensureSudo()` ile ürün içi doğrulama diyaloğunu açar (taze bir kanıt zaten biliniyorsa açılmaz): parola, passkey ya da doğrulama kodu; hiçbiri yoksa Microsoft yedeği (bkz. [Sudo modu](architecture.md#sudo-modu)). Diyaloğun sonucu tarayıcının kararı değildir: hem `POST /api/account/deletion/prepare` hem de `POST /api/account/deletion` kapıyı sunucuda `requireAccountSpiSudo` ile yeniden uygular; `X-Sky-Sudo` gönderen her uçla aynı kapıdır. Taze proof yoksa yanıt `428 sudo_required`, tarayıcı gezintisinde `/delete-account?deletionError=sudo_required` olur ve akış birinci adıma döner. Sayfa beş `deletionError` değerini tanır: `sudo_required`, `sudo_rejected`, `proof_expired` (intent bulunamadı, süresi doldu ya da başka bir oturuma ait), `confirmation_mismatch` (onay metni eşleşmedi; ikisinde de proof ve receipt çerezleri temizlenir) ve `deletion_unavailable`. Sky-account token'ı taşımayan bir `reauth` proof'u (Microsoft yedeğinin `POST sudo/authentication` çağrısı başarısız olmuşsa kalan nadir durum) `428 spi_token_required` ile reddedilir ve kasadan silinir: Core onu doğrulayamaz.
 3. **Onay.** Alana `HESABIMI SİL` birebir yazılır. "Bu işlem geri alınamaz." ile yedek ve eski adres uyarıları birinci adımda da burada da görünür.
-4. **Gönderim.** Form `POST /api/account/deletion` ucuna gider.
+4. **Gönderim.** Form `POST /api/account/deletion` ucuna gider. Oturum bu arada bittiyse silme başlamaz: kişi giriş sayfasına yönlenir ve girişten sonra `/delete-account`'a döner (`fetch` ile gelen istek `401` alır).
 
 Üçüncü adımda, onay alanının üstünde, silmenin hemen ulaşamadığı iki şey sade bir notla söylenir. Birincisi: veriler şifreli yedeklerde en çok 90 gün daha kalır; bu sürede yedekten geri dönülürse silme yeniden uygulanır ([ADR 0053](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0053-erasure-is-replayed-after-a-restore-from-matching-backups.md)). İkincisi: eski e-posta adresleri hiçbir yerde tutulmaz, bu yüzden yalnız eski bir adresle kaydedilmiş veriler silinmeyebilir. Gün sayısı tek yerdedir: `src/config/account-deletion.ts` içindeki `ACCOUNT_DELETION_BACKUP_RETENTION_DAYS`. Değeri (bugün 90), gecelik R2 yedeğinin 31 günü ile elle dökümlerin tavanının (core'un `PERIODIC_DESTRUCTION_INTERVAL` ayarı, varsayılan 90 gün) büyüğüdür; sabit core'dan okunmaz, bu süreler değişirse elle eşitlenir.
 
@@ -77,23 +77,19 @@ Auth maintenance işi (`prune-auth`, deployment scheduler'ın saatte bir çalı�
 - kabul edilmiş intentte kısa yerel receipt ve şifreli recovery receipt'i fresh pencere sonunda scrub eder;
 - hashlenmiş Core receipt kaydını Core receipt expiry sonunda hard-delete eder.
 
-## `ACCOUNT_ERASURE_MODE` ve açılış kapıları
+## `ACCOUNT_ERASURE_MODE`
 
-Silme kodu ve migration'ları (`0005`, `0007`) varsayılan olarak inerttir: `ACCOUNT_ERASURE_MODE=off`. Production 2026-10-31'den beri `enforce` ile çalışır. `off` iken `AccountDeletionOrchestrator` kurulmaz ve her uç Core'a hiçbir şey göndermeden yanıt verir:
+Silme kodu ve migration'ları (`0005`, `0007`) varsayılan olarak inerttir: `ACCOUNT_ERASURE_MODE=off`. `off` iken `AccountDeletionOrchestrator` kurulmaz ve her uç Core'a hiçbir şey göndermeden yanıt verir:
 
 - `POST /api/account/deletion`: yanlış `Origin` için `403`, bozuk gövde için `400`/`413`/`415`; sonra HTML gezintisinde `/delete-account?deletionError=deletion_unavailable` adresine `303`, aksi hâlde `503 { "error": "unavailable" }`, ikisi de `Retry-After: 60`.
 - `POST …/prepare` ve `POST …/status/retry`: yanlış `Origin` için `403`, sonra oturum, CSRF ve çerezlere bakmadan `503` + `Retry-After: 60`. `GET …/status` doğrudan `503` + `Retry-After: 60` döner (receipt'siz tarayıcıya da `404` değil `503`).
 - `/delete-account`: oturum yine gerekir; sayfa sonuçları ve "Silme akışı henüz etkin değil" notunu gösterir, düğme, form ya da metin alanı yoktur. `/account-deletion` oturumsuz açılır ve durum alınamadığı için "Durum alınamadı" gösterir.
 - Migration'lar yine uygulanır ve `prune-auth` yine çalışır.
 
-`enforce` yalnız `ACCOUNT_ACCESS_GATE_MODE=enforce` ve canonical HTTPS `CORE_API_URL` ile başlar (`src/server/auth/config.ts`, `scripts/validate-env.mjs`); eksikse süreç açılmaz. Bayrak açılmadan önce şunların kanıtlanmış olması gerekir; bunlar Account Center kodunun değil platformun kapılarıdır; kanıtlar bu repoda tutulmaz:
+`enforce` yalnız `ACCOUNT_ACCESS_GATE_MODE=enforce` ve canonical HTTPS `CORE_API_URL` ile başlar (`src/server/auth/config.ts`, `scripts/validate-env.mjs`); eksikse süreç açılmaz. Açık olması için gerekenler:
 
-1. Core'un self-service intake/status/retry sözleşmesi ve sudo kanıtının core'a sunulması (`X-Sky-Sudo` kabulü, Keycloak'ın sudo token'ı `aud: ["sky-account","core"]` ile vermesi) production'da canlı olmalı. Hepsi canlıdır; sıra gerçekte core, Keycloak, Account Center oldu ve silme kapalıyken zararsızdı.
-2. Core'un kuyruklu saga'sı gerçek Keycloak'a karşı yerel tam düzenekte kanıtlanmalı: Keycloak disable'ı, oturum sonlandırma, servis checkpoint'leri, anonimleştirme, `404` sonrası tekrar, sertifika/bilet/check-in korunumu, kayıp yanıtın oturum kapandıktan sonra tekrarı ve OBS ile yeniden girişte yeni boş hesap (Realm'de LDAP federasyonu yoktur; eski marker yeni `sub`'ı engellemez). Düzenek 2026-09-26'da 11/11 senaryoyla geçti; gerçek Forms ve inscribed silme uçları gelene kadar bu kapı kapanmaz. Aktif servis checkpoint'leri [ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)'in saga adımlarıdır: Core'un worker'ı SkyNotify, CMS (inscribed) ve Forms'a birer Erasure command gönderir ve üçü de onaylamadan istek tamamlanmaz.
-3. Core, Forms, CMS ve SkyNotify aynı kalıcı access-gate marker'ını fail-closed okumalı ve eski JWT matrisi yeşil olmalı.
-4. Ayrılmış Redis `noeviction`/AOF/ACL ile PostgreSQL migration'ları ve saatlik bakım işi hazır olmalı.
-5. Kayıp yanıtın recovery tekrarı, Core saga'sı Keycloak oturumunu kapattıktan sonra da çalışmalı: Core kabul ettiği bir key'in tekrarını sudo token'ı introspect etmeden, saklanan istekten cevaplar (core-backend PR #94); Account Center bunun için pencereden uzun yaşayan bir bearer mühürler ve pencereyi `min(sudo exp − 5 sn, bearer exp − 30 sn, şimdi + 5 dk)` ile sınırlar (yukarıda).
-6. Durum ucu onaysız bir intenti Core'a göndermemeli ([onay kaydı](#onay-kaydı), migration `0007`); production'dadır.
-7. Core tarafında `ACCOUNT_DELETION_RECEIPT_KEY`, Keycloak worker ayarları ve Account Center'da `CORE_API_URL` tanımlı olmalı.
-
-Bu kapılar tamamlanmadan `ACCOUNT_ERASURE_MODE` açılmaz.
+1. Core'da silme açık olmalı: `ACCOUNT_DELETION_RECEIPT_KEY`, Keycloak worker ayarları ve üç servisin (SkyNotify, CMS, Forms) silme adresleri tanımlı. Core'un worker'ı üçüne de birer Erasure command gönderir ve üçü de onaylamadan istek tamamlanmaz ([ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)).
+2. Keycloak sudo token'ını `aud: ["sky-account","core"]` ile vermeli; core kanıtı `X-Sky-Sudo` başlığından okur.
+3. Core, Forms ve SkyNotify aynı kalıcı erişim engelini `enforce` ile okumalı. Engel, `noeviction`, AOF ve ACL ile ayrılmış bir Redis'tedir.
+4. PostgreSQL migration'ları uygulanmış ve saatlik bakım işi kurulmuş olmalı.
+5. Account Center'da `CORE_API_URL` tanımlı olmalı.

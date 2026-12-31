@@ -8,10 +8,11 @@ type SessionIdentity = { id: string; subject: string };
 type TokenSource = Pick<AccountReadService, "accessToken">;
 
 /**
- * SkyPass in Google Wallet for the signed-in person, through core with the
- * session's own user token (audience `core`), as the club profile does.
- * The save link passes through in memory only: it is returned to the route,
- * which answers it to the browser that asked, and is never kept or logged.
+ * SkyPass in Google Wallet and Apple Wallet for the signed-in person,
+ * through core with the session's own user token (audience `core`), as the
+ * club profile does. The save link and the Apple pass go through in memory
+ * only: each is returned to its route, which answers it to the browser that
+ * asked, and is never kept or logged.
  */
 export class SkyPassWalletService {
   constructor(
@@ -44,6 +45,14 @@ export class SkyPassWalletService {
 
   revokeGoogle(session: SessionIdentity): Promise<void> {
     return this.#withToken(session, (accessToken) => this.core.revokeGoogle(accessToken));
+  }
+
+  applePass(session: SessionIdentity): Promise<ArrayBuffer> {
+    return this.#withToken(session, (accessToken) => this.core.applePass(accessToken));
+  }
+
+  revokeApple(session: SessionIdentity): Promise<void> {
+    return this.#withToken(session, (accessToken) => this.core.revokeApple(accessToken));
   }
 }
 

@@ -185,6 +185,16 @@ describe("normalizeReturnTo", () => {
 });
 
 describe("OidcFlowService", () => {
+  it("returns to the organizers' e-mail switch after login, without unrelated query parameters", async () => {
+    const { flow, protocol } = fixture();
+    const started = await flow.begin("/communication-preferences?kategori=event:messages&kanal=email&next=https://example.invalid");
+    const callback = new URL("https://my.yildizskylab.com/api/auth/callback");
+    callback.searchParams.set("code", "authorization-code");
+    callback.searchParams.set("state", protocol.proof!.state);
+    const result = await flow.callback(callback, started.browserBinding);
+    expect(result.returnTo).toBe("/communication-preferences?kanal=email&kategori=event%3Amessages");
+  });
+
   it("binds state, nonce and PKCE to a one-time server transaction", async () => {
     const { flow, protocol, repository } = fixture();
     const started = await flow.begin("/security");

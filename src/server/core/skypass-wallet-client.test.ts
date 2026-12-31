@@ -21,6 +21,12 @@ function problem(status: number, extra: Record<string, unknown> = {}, headers: R
   });
 }
 
+const passBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+
+function pkpass(bytes: Uint8Array<ArrayBuffer> = passBytes, type = "application/vnd.apple.pkpass") {
+  return new Response(bytes, { headers: { "content-type": type } });
+}
+
 async function failureOf(promise: Promise<unknown>) {
   const error = await promise.then(() => null, (caught: unknown) => caught);
   expect(error).toBeInstanceOf(CoreSkyPassWalletError);
@@ -37,11 +43,11 @@ describe("Core SkyPass Wallet HTTP client", () => {
   });
 
   it("reads the wallet status with the session bearer only", async () => {
-    const fetch = vi.fn().mockResolvedValue(json({ google: { available: true, issued: false }, apple: { available: false } }));
+    const fetch = vi.fn().mockResolvedValue(json({ google: { available: true, issued: false }, apple: { available: true, issued: true } }));
     vi.stubGlobal("fetch", fetch);
 
     await expect(new CoreSkyPassWalletHttpClient(baseUrl).status(accessToken))
-      .resolves.toEqual({ google: { available: true, issued: false } });
+      .resolves.toEqual({ google: { available: true, issued: false }, apple: { available: true, issued: true } });
     expect(fetch).toHaveBeenCalledWith(
       new URL("https://api.yildizskylab.com/v1/skypass/wallet"),
       expect.objectContaining({
@@ -59,6 +65,69 @@ describe("Core SkyPass Wallet HTTP client", () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(body)));
       expect((await failureOf(new CoreSkyPassWalletHttpClient(baseUrl).status(accessToken))).failure).toBe("contract");
     }
+  });
+
+  it("reads Apple Wallet as off when core answers no `apple` or a drifted one, and keeps Google's part", async () => {
+    const google = { available: true, issued: true };
+    for (const body of [{ google }, { google, apple: null }, { google, apple: { available: true } }, { google, apple: { available: "yes", issued: false } }]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(body)));
+      await expect(new CoreSkyPassWalletHttpClient(baseUrl).status(accessToken))
+        .resolves.toEqual({ google, apple: { available: false, issued: false } });
+    }
+  });
+
+  it("answers the bytes of the Apple Wallet pass", async () => {
+    const fetch = vi.fn().mockResolvedValue(pkpass());
+    vi.stubGlobal("fetch", fetch);
+
+    const pass = await new CoreSkyPassWalletHttpClient(baseUrl).applePass(accessToken);
+    expect(new Uint8Array(pass)).toEqual(passBytes);
+    expect(fetch).toHaveBeenCalledWith(
+      new URL("https://api.yildizskylab.com/v1/skypass/wallet/apple"),
+      expect.objectContaining({
+        method: "POST",
+        body: null,
+        cache: "no-store",
+        redirect: "error",
+        headers: { accept: "application/vnd.apple.pkpass", authorization: "Bearer server-held-user-token" },
+      }),
+    );
+  });
+
+  it("refuses a pass of another type, a body that is no ZIP file and one that is too large", async () => {
+    for (const response of [
+      pkpass(passBytes, "application/json"),
+      pkpass(passBytes, "application/zip"),
+      pkpass(new TextEncoder().encode("<html></html>")),
+      pkpass(new Uint8Array(0)),
+      pkpass(new Uint8Array([...passBytes, ...new Uint8Array(1_024 * 1_024)])),
+    ]) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+      expect((await failureOf(new CoreSkyPassWalletHttpClient(baseUrl).applePass(accessToken))).failure).toBe("contract");
+    }
+  });
+
+  it("maps Apple Wallet's own answers", async () => {
+    const cases: Array<[Response, string]> = [
+      [problem(503, { code: "skypass_apple_wallet_off" }), "off"],
+      [problem(410, { code: "skypass_apple_pass_revoked" }), "revoked"],
+      [problem(409, { code: "skypass_conflict" }), "ended"],
+      [problem(404), "not_found"],
+    ];
+    for (const [response, failure] of cases) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+      expect((await failureOf(new CoreSkyPassWalletHttpClient(baseUrl).applePass(accessToken))).failure).toBe(failure);
+    }
+  });
+
+  it("ends the Apple Wallet pass with DELETE", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(new CoreSkyPassWalletHttpClient(baseUrl).revokeApple(accessToken)).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith(
+      new URL("https://api.yildizskylab.com/v1/skypass/wallet/apple"),
+      expect.objectContaining({ method: "DELETE" }),
+    );
   });
 
   it("answers the save link of a POST without a body", async () => {

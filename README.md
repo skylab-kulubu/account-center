@@ -171,7 +171,7 @@ Menü altı bölümdür (Ana sayfa, Kişisel bilgiler, Parola ve güvenlik, Veri
 - **Parola ve güvenlik** (`/security`): parola değiştirme ya da belirleme (realm parola politikası geri bildirimiyle, isteğe bağlı olarak diğer cihazlardaki oturumları kapatarak), doğrulama uygulaması (TOTP) kurulumu (QR kodu tarayıcıda çizilir), passkey ekleme (WebAuthn `my.` üzerinde çalışır) ve kimlik bilgisi kaldırma. Her adım Sudo modundan geçer ve Keycloak'a yönlendirme gerektirmez.
 - **Sudo modu**: hassas işlemlerden önce parola, passkey ya da doğrulama uygulaması koduyla beş dakikalık yeniden doğrulama. Bunların hiçbiri olmayan kişiye Birincil e-postasına altı haneli kod gönderilir; YTÜ'ye bağlı hesap ayrıca Microsoft ile yeniden girebilir. Kanıt sunucuda şifreli saklanır.
 - **Bildirimler** (`/notifications`): kişinin uygulama içi kutusu (SkyNotify `GET /v1/me/inbox`): yeniden eskiye, okunmamışlar işaretli, tek tek okundu/okunmadı ve arşiv, "Hepsini okundu yap", eski sayfalar imleçle. Sayfa açılınca hepsi görüldü olur ve kenar çubuğundaki görülmemiş sayısı (`counts.unseen`) sıfırlanır. Bağlantı yalnız `yildizskylab.com` ya da alt alan adındaki `https` adresiyse açılır; sky-app'in uygulama içi yolları (`/events/…`) web'de, bağlantısı olmayan bildirim (`link: null`) her yerde bağlantısız görünür. Okunamayan tek bildirim atlanır, ötekiler ve eski sayfalar çalışır; atlananların yalnız sayısı loglanır (`inbox_items_skipped`). Bildirimler 90 gün tutulur. SkyNotify token'ı tarayıcıya inmez; `SKYNOTIFY_API_URL` tanımsızsa sayfa kapalı olduğunu söyler.
-- **Kulüp profili** (`/club-profile`): SKY numarası, okul e-postası ve telefon salt okunur; bağlı öğrenci kartı satırından açılan ayrıntıdaki "Kartı kaldır" ile kaldırılır (çip numarası core'da silinir); üniversite, fakülte, bölüm ve LinkedIn bağlantısı düzenlenebilir (YTÜ'ye bağlı kişide ilk üçü YTÜ hesabından gelir ve salt okunurdur); profil fotoğrafı önizlemeyle yüklenir, değiştirilir ya da kaldırılır; ekip sayfalarında görünme tercihi buradadır. Veriler core `/v1/users/me` uçlarından aynı kullanıcı token'ıyla okunur ve yazılır; `CORE_API_URL` tanımsızsa sayfa kapalı olduğunu söyler. Core Google Cüzdan'ı açtıysa (`GET /v1/skypass/wallet`) aynı sayfada SkyPass'i Google'ın "Google Cüzdana ekle" düğmesi ve "Cüzdandan kaldır" çıkar ([mimari](docs/architecture.md#skypass-google-cüzdan)).
+- **Kulüp profili** (`/club-profile`): SKY numarası, okul e-postası ve telefon salt okunur; bağlı öğrenci kartı satırından açılan ayrıntıdaki "Kartı kaldır" ile kaldırılır (çip numarası core'da silinir); üniversite, fakülte, bölüm ve LinkedIn bağlantısı düzenlenebilir (YTÜ'ye bağlı kişide ilk üçü YTÜ hesabından gelir ve salt okunurdur); profil fotoğrafı önizlemeyle yüklenir, değiştirilir ya da kaldırılır; ekip sayfalarında görünme tercihi buradadır. Veriler core `/v1/users/me` uçlarından aynı kullanıcı token'ıyla okunur ve yazılır; `CORE_API_URL` tanımsızsa sayfa kapalı olduğunu söyler. Core Google Cüzdan'ı açtıysa (`GET /v1/skypass/wallet`) aynı sayfada SkyPass'i Google'ın "Google Cüzdana ekle" düğmesi ve "Cüzdandan kaldır" çıkar ([mimari](docs/architecture.md#skypass-google-cüzdan)); Apple Cüzdan'ı açtıysa iPhone ve Mac'te "Apple Cüzdan'a ekle" de çıkar ([mimari](docs/architecture.md#skypass-apple-cüzdan)).
 - **Yıllık kulüp üyeliği**: Kulüp profilindeki "Üyelik" grubunun son satırı bu yılın durumunu yazar ("Üyesin, son gün 31.08.2027" ya da "Üye değilsin"); açılınca ödeme günü, tutar, geçmiş yıllar ya da nasıl ödeneceği görünür. Ana sayfanın Kulüp profili listesinde de durum vardır. Ekipte olup bu yılın ücreti işlenmemiş kişiye her sayfanın üstünde kapatılamayan bir satır çıkar; ödeme işlenince sonraki sayfada ya da sekme yeniden öne gelince kalkar. Veri core `GET /v1/users/me/membership`'ten okunur; core'da özellik kapalıysa, yıl ayarlı değilse ya da core yanıt vermezse satır da uyarı da yoktur ([mimari](docs/architecture.md#yıllık-kulüp-üyeliği)).
 - **Cihazlar** (`/sessions`, Parola ve güvenlik altında): açık oturumlar cihaz başına bir satır; satır ayrıntıyı ve "Bu cihazdan çıkış yap"ı açar, en altta "Diğer cihazlardan çıkış yap".
 - **Uygulama başlatıcı** (üst çubuk ve `/apps`): sol üstteki "SKY LAB | Hesap" kişinin açabildiği öteki SKY LAB uygulamalarını (Yönetim, Forms, Notify, Mail) açan menüdür; Uygulamalar sayfasında aynı liste "Uygulamaları aç" grubunda. Liste core `GET /v1/users/me/shell`'den kişinin token'ıyla sunucu tarafında okunur (kişi başına 60 sn önbellek, 2 sn zaman aşımı). Core yanıt vermezse, `CORE_API_URL` tanımsızsa ya da Hesap merkezi tek kalırsa işaret bugünkü gibi ana sayfa bağlantısıdır ve grup görünmez. SkyApp WebView'inde üst çubuk ve grup yoktur, çağrı yapılmaz.
@@ -179,7 +179,7 @@ Menü altı bölümdür (Ana sayfa, Kişisel bilgiler, Parola ve güvenlik, Veri
 - **Uygulama ayarları** (`/app-preferences`, Uygulamalar altında): uygulamaların core'da kişi başına tuttuğu küçük görünüm ayarlarının özeti (hangi uygulama, kaç anahtar, son değişiklik) ve uygulama başına sıfırlama; değerler görünmez (core `/v1/users/me/app-preferences`, [ADR 0081](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0081-each-app-keeps-its-user-preferences-in-core-under-its-own-namespace.md)).
 - **Hesap silme** (`/delete-account`, Veri ve gizlilik altında): dayanıklı, yeniden denenebilir silme/anonimleştirme isteği (niyet onayı, Sudo modu, birebir `HESABIMI SİL` metni); silmeyi core yönetir ([ADR 0051](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0051-core-orchestrates-cross-service-erasure.md)). Production'da açıktır (`ACCOUNT_ERASURE_MODE=enforce`); `off` olan kurulumda sayfa kapalı olduğunu söyler.
 - **SkyApp WebView'ı**: SkyApp'ten Keycloak'ın Web handoff'uyla oturum açık gelen kişide uygulamanın kendi üst çubuğuna yer bırakan görünüm; oturum ömrü Keycloak oturumunun gerçek bitişine göre sayılır ([web-handoff.md](docs/web-handoff.md), [ADR 0048](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0048-skyapp-to-web-handoff-lives-in-keycloak.md)).
-- SKY LAB tasarım dili, erişilebilir klavye kullanımı ve mobil uyumlu arayüz: sayfalar `skylcn-ui` bileşenlerinden kurulur ([iç sayfa kuralları](docs/architecture.md#iç-sayfaların-düzeni)).
+- SKY LAB tasarım dili, erişilebilir klavye kullanımı ve mobil uyumlu arayüz: sayfalar `skylcn-ui` bileşenlerinden kurulur ([iç sayfa kuralları](docs/architecture.md#ic-sayfalarin-duzeni)).
 
 ## Mimari
 
@@ -225,8 +225,8 @@ Bağımlılık yönü: `src/app` → `src/server` ve `src/components` → `src/l
 | sky-account SPI | Keycloak içindeki kimlik / kimlik bilgisi değişiklikleri ve Sudo token'ı (`${OIDC_ISSUER}/sky-account/v1`) |
 | PostgreSQL | Şifreli token setleri, opak oturumlar ve tek kullanımlık işlemler |
 | Redis | Platform çapındaki hesap erişim engeli için salt okunur güven sınırı |
-| Core API | Kulüp profili (`/v1/users/me`), uygulama başlatıcı (`/v1/users/me/shell`), yıllık üyelik (`/v1/users/me/membership`), öğrenci kartı (`/v1/skypass/card-bind`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri, tanıtım izni ve ekip sayfası tercihi (`/v1/users/me/consents`), uygulama ayarları ve silme/anonimleştirme iş akışının koordinasyonu |
-| SkyNotify API | Bildirim kutusu (`/v1/me/inbox…`) ve ulaşmayan e-posta bilgisi (`/v1/me/email-delivery`) |
+| Core API | Kulüp profili (`/v1/users/me`), uygulama başlatıcı (`/v1/users/me/shell`), yıllık üyelik (`/v1/users/me/membership`), öğrenci kartı (`/v1/skypass/card-bind`), SkyPass Google ve Apple Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri, tanıtım izni ve ekip sayfası tercihi (`/v1/users/me/consents`), uygulama ayarları ve silme/anonimleştirme iş akışının koordinasyonu |
+| SkyNotify API | Bildirim kutusu (`/v1/me/inbox…`), telefon bildirimi alan cihazlar (`/v1/me/devices`) ve ulaşmayan e-posta bilgisi (`/v1/me/email-delivery`) |
 
 Bu yapı [ADR 0058](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0058-admin-panel-keeps-tokens-on-its-server.md)'in BFF kalıbıdır (yönetim paneli de `my.`'nin bu desenini izler): tarayıcıda yalnız `Secure`, `HttpOnly`, `SameSite` ve `__Host-` kurallarına uyan opak çerezler bulunur; Keycloak token setleri PostgreSQL'de AES-256-GCM ile şifrelenir. Ayrıntı: [mimari belgesi](docs/architecture.md).
 
@@ -252,7 +252,7 @@ Mimari kararlar: [e-skylab/docs/adr](https://github.com/skylab-kulubu/e-skylab/t
 
 ## API
 
-Hesap Merkezi'nin başka servislerin çağırdığı bir `/v1` API'si yoktur ve servis hesabı token'ı kabul etmez; uçları yalnız kendi tarayıcı arayüzü içindir. OpenAPI dosyası yoktur. Platformun ortak API belge sayfası (Scalar, `api.yildizskylab.com` kökünde) hazırlanıyor; bu depo oraya uç eklemez.
+Hesap Merkezi'nin başka servislerin çağırdığı bir `/v1` API'si yoktur ve servis hesabı token'ı kabul etmez; uçları yalnız kendi tarayıcı arayüzü içindir. OpenAPI dosyası yoktur. Platformun ortak API belge sayfasına (`https://api.yildizskylab.com`) uç eklemez.
 
 | Yol | Ne için |
 | --- | --- |
@@ -263,7 +263,7 @@ Hesap Merkezi'nin başka servislerin çağırdığı bir `/v1` API'si yoktur ve 
 | `/api/account/identity…`, `/api/account/email…` | Ad, kullanıcı adı, YTÜ bağlama, e-postalar |
 | `/api/account/security…`, `/api/account/sudo…` | Parola, TOTP, passkey, kimlik bilgisi kaldırma; Sudo modu |
 | `/api/account/sessions…` | Oturum listesi ve kapatma |
-| `/api/account/club-profile…`, `/api/account/skypass/wallet/google` | Kulüp profili, fotoğraf, öğrenci kartı, Google Cüzdan |
+| `/api/account/club-profile…`, `/api/account/skypass/wallet/google`, `/api/account/skypass/wallet/apple` | Kulüp profili, fotoğraf, öğrenci kartı, Google ve Apple Cüzdan |
 | `/api/account/communication-preferences`, `/api/account/promotional-consent`, `/api/account/team-page-consent` | Posta tercihleri ve izinler |
 | `/api/account/app-preferences/{app}` | Uygulama ayarlarını sıfırlama |
 | `/api/account/inbox…` | Bildirim kutusu |
@@ -283,7 +283,7 @@ Hesap Merkezi'nin çağırdığı uçlar (hepsi kişinin kendi access token'ıyl
 | Keycloak Account REST | `${OIDC_ISSUER}/account/` (yalnız `GET` ve `DELETE`) | [Keycloak sözleşmesi](docs/keycloak-26.7.4-contract.md#account-rest-salt-okuma) |
 | sky-account SPI | `${OIDC_ISSUER}/sky-account/v1` | Kaynak: [e-skylab-keycloak `docs/sky-account-api.md`](https://github.com/skylab-kulubu/e-skylab-keycloak/blob/main/docs/sky-account-api.md); bu depodaki kopya: [docs/sky-account-api.md](docs/sky-account-api.md) |
 | core | `CORE_API_URL` + `/v1/users/me…`, `/v1/access-requests/targets`, `/v1/invitations/decline` (token'sız), `/v1/skypass/…`, `/v1/account-deletion-requests…` | core-backend belgeleri |
-| SkyNotify | `SKYNOTIFY_API_URL` + `/v1/me/inbox…`, `/v1/me/email-delivery` | skynotify-backend belgeleri |
+| SkyNotify | `SKYNOTIFY_API_URL` + `/v1/me/inbox…`, `/v1/me/devices`, `/v1/me/email-delivery` | skynotify-backend belgeleri |
 
 ## Olaylar
 
@@ -353,6 +353,8 @@ THEN 1 ELSE 0 END;
 Sonraki bir yayında doğrulanan tabloyu ya da sütunu kaldırırsanız kaldıran migration'ı gerekçesiyle birlikte testteki `removedLater` listesine ekleyin. `information_schema` yalnız rolün yetkili olduğu nesneleri gösterdiğinden sorguda `pg_catalog` kullanın. Sütunları denetlerken `pg_attribute` içinde `NOT attisdropped` koşulunu ekleyin.
 
 **Göç işi.** `node scripts/migrate.mjs` aynı imajın yalnız göç giriş noktasıdır; yayın hattı onu dağıtımdan önce tek seferlik bir kapta koşar ([ADR 0050](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0050-secrets-rotate-nightly-and-database-logins-alternate.md), [ADR 0105](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0105-production-changes-go-through-an-approved-github-pipeline-and-a-pull-agent-applies-them-on-the-server.md)). Port açmaz, veritabanı adresinden başka ayar okumaz: `DATABASE_MIGRATIONS_URL` (şemanın sahibi rol; yalnız göç işinin ortamında), yoksa `DATABASE_URL`. Kilit (`pg_advisory_xact_lock(781904214)`, dosya başına) ve dosyaların `SET LOCAL lock_timeout`'u aynıdır. Çıkış 0 (uygulandı ya da yapacak iş yok), 1 (göç ya da veritabanı hatası; başarısız dosyanın transaction'ı geri alınır), 2 (ayar). Stdout'un son satırı makinece okunur rapordur: `{"event":"migrations","ok":true,"from":…,"to":…,"latest":…,"applied":[…],…}` (dosya adları; `from`/`to` öncesi ve sonrası kayıtlı en yeni ad, yoksa `null`; `from` ilk kilitten önce okunur); hatada `"ok":false` ve `"error"`. Uygulama açılışta göç çalıştırmadığı için bu düzende yalnız okur/yazar rolüyle açılır.
+
+**Eski imaj, yeni şema.** Geri alınan bir yayının migration'ları veritabanında kalır. Veritabanı imajdan yeniyse imaj hiçbir migration uygulamadan açılır; `/api/ready` yalnız o imajın istediği tabloları ve kayıtları arar. Yayın hattı önceki imaja buna güvenerek döner. Bu, imajın açıldığını söyler, her sorgusunun çalıştığını değil: önceki imajın kullandığı bir tabloyu ya da sütunu kaldıran migration sonraki bir yayına bırakılır.
 
 ## Test
 
@@ -446,14 +448,14 @@ Ayrıntılı sıra, doğrulama ve geri dönüş: [rollout-v2.md](docs/rollout-v2
 ## Ayrıntılı belgeler
 
 - [Mimari ve güven sınırları](docs/architecture.md)
-- [Keycloak 26.7.4 sözleşmesi](docs/keycloak-26.7.4-contract.md)
+- [Keycloak sözleşmesi](docs/keycloak-26.7.4-contract.md)
 - [sky-account API v1 sözleşmesi](docs/sky-account-api.md) (kaynak: [e-skylab-keycloak](https://github.com/skylab-kulubu/e-skylab-keycloak/blob/main/docs/sky-account-api.md))
 - [Hesap işlemleri: kimlik, e-posta, parola, TOTP ve passkey](docs/account-actions.md)
 - [Web handoff (SkyApp'ten `my.`'ye)](docs/web-handoff.md)
 - [Hesap silme ve anonimleştirme](docs/account-deletion.md)
 - [Kenar güveni, `/internal` ve `/.well-known`](docs/auth-edge-trust.md)
 - [Kimlik materyali saklama ve temizlik kılavuzu](docs/auth-retention-runbook.md)
-- [v2 yayın kaydı ve işletim](docs/rollout-v2.md)
+- [Yayın ve işletim](docs/rollout-v2.md)
 
 Sözlük (Sudo mode, sky-account SPI, Web handoff, Verified YTÜ account…) ve mimari kararlar (ADR) [`skylab-kulubu/e-skylab`](https://github.com/skylab-kulubu/e-skylab) deposundadır; bütün platformun birlikte kurulumu da oradadır.
 

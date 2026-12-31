@@ -1,8 +1,8 @@
-import { COMMUNICATION_CHANNEL, isPreferenceCategory } from "@/lib/communication-preferences";
+import { COMMUNICATION_CHANNEL, eventMessageFocus, isPreferenceCategory } from "@/lib/communication-preferences";
 import { PRIMARY_EMAIL_NUDGES } from "@/lib/primary-email-nudge";
 
 /** The values a kept parameter may take: a closed list, or a check for an open but well-formed set. */
-type AllowedValues = readonly string[] | ((value: string) => boolean);
+type AllowedValues = readonly string[] | ((value: string, query: URLSearchParams) => boolean);
 
 /**
  * The only query a login or a Sudo mode re-authentication may carry back to
@@ -11,7 +11,9 @@ type AllowedValues = readonly string[] | ((value: string) => boolean);
  *   welcome mail), so a signed-out click still opens the nudge's flow.
  * - `/communication-preferences?kanal=email&kategori=…`: the row a News
  *   mail's "tercihlerini yönet" link, or core's unsubscribe page, asks the
- *   screen to show first. It names a category only, never a token.
+ *   screen to show first, or the switch an organizer's mail names
+ *   (`event:messages`, with a single e-mail channel only). It names a
+ *   category only, never a token.
  * Anything else is dropped, never echoed.
  */
 const allowedReturnQueries: ReadonlyMap<string, ReadonlyMap<string, AllowedValues>> = new Map([
@@ -20,13 +22,13 @@ const allowedReturnQueries: ReadonlyMap<string, ReadonlyMap<string, AllowedValue
     "/communication-preferences",
     new Map<string, AllowedValues>([
       ["kanal", [COMMUNICATION_CHANNEL]],
-      ["kategori", isPreferenceCategory],
+      ["kategori", (value, query) => isPreferenceCategory(value) || eventMessageFocus(query.getAll("kanal"), value) !== null],
     ]),
   ],
 ]);
 
-function allows(values: AllowedValues, value: string) {
-  return typeof values === "function" ? values(value) : values.includes(value);
+function allows(values: AllowedValues, value: string, query: URLSearchParams) {
+  return typeof values === "function" ? values(value, query) : values.includes(value);
 }
 
 /**
@@ -41,7 +43,7 @@ export function allowedReturnQuery(pathname: string, searchParams: URLSearchPara
   for (const [name, values] of allowed) {
     const given = searchParams.getAll(name);
     const value = given.length === 1 ? given[0] : undefined;
-    if (value !== undefined && allows(values, value)) kept.set(name, value);
+    if (value !== undefined && allows(values, value, searchParams)) kept.set(name, value);
   }
   const query = kept.toString();
   return query ? `?${query}` : "";

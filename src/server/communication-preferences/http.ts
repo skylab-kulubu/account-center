@@ -111,7 +111,7 @@ async function authenticateMutation(request: NextRequest): Promise<Authenticated
   return { ok: true, services, preferences, sessionUse: authorization.value };
 }
 
-/** `GET /api/account/communication-preferences`: `{ preferences }`, the e-mail view of core's screen. */
+/** `GET /api/account/communication-preferences` returns News e-mail preferences and any Event and push switches Core supplies. */
 export async function readCommunicationPreferences(request: NextRequest) {
   const access = await authenticateRead(request);
   if (!access.ok) return access.response;
@@ -135,7 +135,12 @@ async function readJsonBody(request: NextRequest): Promise<unknown> {
   }
 }
 
-/** `PUT /api/account/communication-preferences`: `{"items": [{category, enabled}]}` → `{ preferences }`. */
+/**
+ * `PUT /api/account/communication-preferences` takes one kind of `items` per request.
+ * News e-mail uses `{category, enabled}`. Event switches, the push master and the
+ * phone switches of the account and the team work use `{category, channel, enabled}`
+ * and may return only the Event and push preferences.
+ */
 export async function updateCommunicationPreferences(request: NextRequest) {
   const access = await authenticateMutation(request);
   if (!access.ok) return access.response;

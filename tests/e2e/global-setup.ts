@@ -47,11 +47,13 @@ const pages = [
   "/api/account/security",
   "/api/account/club-profile",
   "/api/account/communication-preferences",
+  "/api/account/communication-preferences/devices",
   "/api/account/inbox",
   "/api/account/invitations",
   "/api/account/access-requests",
   "/api/account/inbox/counts",
   "/api/account/skypass/wallet/google",
+  "/api/account/skypass/wallet/apple",
   "/api/account/sudo/methods",
   "/api/account/deletion/status",
 ];
@@ -179,6 +181,7 @@ export default async function globalSetup(config: FullConfig) {
     }
     await context.patch("/api/account/identity/name", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete("/api/account/security/credentials/warm-up", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
+    await context.delete("/api/account/communication-preferences/devices/e2e-warm-up", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete("/api/account/access-requests/e2e-warm-up", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete("/api/account/email/personal", { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);
     await context.delete(`/api/account/sessions/${"w".repeat(43)}`, { maxRedirects: 0, timeout: 120_000 }).catch(() => undefined);

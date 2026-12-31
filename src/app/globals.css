@@ -190,6 +190,24 @@
   cursor: progress;
 }
 
+/* One wallet's half of the SkyPass box; the button line is as tall as Google's artwork, so both halves start level. */
+.skypass-wallet-half {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  outline: none;
+}
+
+.skypass-wallet-half__add {
+  display: flex;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .qr-code {
   display: block;
   max-width: 100%;
@@ -267,7 +285,7 @@
 .preferences-row[data-depth="4"] > th { padding-left: 64px; }
 .preferences-row[data-depth="5"] > th { padding-left: 76px; }
 
-.preferences-row > td:last-child {
+.preferences-row > .preferences-row__action {
   padding-right: 8px;
   text-align: right;
 }
@@ -338,7 +356,7 @@
     display: none;
   }
 
-  .preferences-row > td:last-child {
+  .preferences-row > .preferences-row__action {
     padding-inline: 0 2px;
   }
 

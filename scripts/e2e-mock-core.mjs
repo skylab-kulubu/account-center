@@ -22,7 +22,9 @@ import { join } from "node:path";
  * `issued` and `failNext` (a status the next link or revoke answers with,
  * and its core `code`); `GET /__e2e/wallet/{sub}` shows the state, the
  * calls core received and the save links it handed out. Wallet calls are
- * kept apart from the profile `requests`.
+ * kept apart from the profile `requests`. The status carries `apple` only
+ * after a test sets it (`{ available, issued }`), like a core that does not
+ * know Apple Wallet yet; `failNext` counts for both Wallets.
  *
  * Communication preferences (`/v1/users/me/communication-preferences`)
  * follow core's rules (`internal/commpref`) on a fixed team tree the
@@ -33,7 +35,8 @@ import { join } from "node:path";
  * and the master switch leaves it as it is. The tree and the
  * first screen match `tests/fixtures/core-communication-preferences.json`.
  * `PUT /__e2e/communication-preferences/{sub}` sets `off` (core without its
- * key: every call `503 communication_preferences_unavailable`);
+ * key: every call `503 communication_preferences_unavailable`) and `phone`
+ * (core with its phone switches on: `account`, `calisma.push`, `events`);
  * `GET /__e2e/communication-preferences/{sub}` shows the choices and the
  * PUT bodies core received. The screen carries core's open and click
  * tracking member as core does; Account Center no longer shows or writes it,
@@ -97,9 +100,16 @@ const walletProblemCodes = {
   503: "skypass_google_wallet_off",
 };
 
-function walletProblem(response, status) {
-  const body = { type: "about:blank", title: "Wallet", status, detail: "Wallet", instance: "/v1/skypass/wallet/google" };
-  if (walletProblemCodes[status]) body.code = walletProblemCodes[status];
+const appleWalletProblemCodes = {
+  409: "skypass_conflict",
+  429: "skypass_wallet_link_rate_limited",
+  503: "skypass_apple_wallet_off",
+};
+
+function walletProblem(response, status, path = "/v1/skypass/wallet/google") {
+  const body = { type: "about:blank", title: "Wallet", status, detail: "Wallet", instance: path };
+  const code = (path.endsWith("/apple") ? appleWalletProblemCodes : walletProblemCodes)[status];
+  if (code) body.code = code;
   if (status === 429) body.retryAfterSeconds = 42;
   response.writeHead(status, {
     "content-type": "application/problem+json",
@@ -248,6 +258,8 @@ const initialPreferenceChoices = [
   ["team:0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d04:haber", true],
   ["team:0b5c8a51-6f0e-4c1a-9d8e-1f2a3b4c5d06:duyuru", true],
 ];
+/** The phone switches' categories; the choice is kept as `push|<category>`. */
+const PHONE_CATEGORY = /^(?:all|event:(?:updates|reminders|messages)|account:(?:membership|security)|team:([A-Za-z0-9][A-Za-z0-9._-]{0,63}):calisma)$/;
 const PREFERENCE_CATEGORY = /^(?:all|club:(?:duyuru|haber)|team:([A-Za-z0-9][A-Za-z0-9._-]{0,63}):(?:duyuru|haber|calisma))$/;
 
 function preferenceChain(id) {
@@ -275,7 +287,13 @@ function preferenceTeamWork(id) {
   return preferenceMember(id) && !preferenceTeamById.get(id).parent;
 }
 
-function preferenceScreen(choices) {
+function preferenceScreen(choices, phone = false) {
+  const phoneMaster = choices.get("push|all") ?? true;
+  const push = (category, master = phoneMaster) => {
+    const explicit = choices.get(`push|${category}`) ?? null;
+    const enabled = explicit ?? true;
+    return { push: { explicit, enabled, origin: explicit === null ? "default" : "explicit", effective: enabled && master } };
+  };
   const master = choices.has("all") ? choices.get("all") : true;
   const cell = (category, enabled, origin, from) => {
     const value = { explicit: choices.has(category) ? choices.get(category) : null, enabled, origin };
@@ -308,7 +326,7 @@ function preferenceScreen(choices) {
       kinds: {
         duyuru: teamCell(id, "duyuru"),
         haber: teamCell(id, "haber"),
-        ...(preferenceTeamWork(id) ? { calisma: workCell(id) } : {}),
+        ...(preferenceTeamWork(id) ? { calisma: { ...workCell(id), ...(phone ? push(`team:${id}:calisma`) : {}) } } : {}),
       },
       children: preferenceTeams.filter((child) => child.parent === id && preferenceSeen(child.id)).map((child) => row(child.id)),
     };
@@ -336,7 +354,17 @@ function preferenceScreen(choices) {
     .map(({ id, code, displayName, path }) => ({ groupId: id, code, displayName, path }));
   return {
     channels: ["email"],
-    master: cell("all", master, choices.has("all") ? "explicit" : "default"),
+    master: { ...cell("all", master, choices.has("all") ? "explicit" : "default"), ...(phone ? push("all", true) : {}) },
+    ...(phone
+      ? {
+          events: {
+            updates: push("event:updates"),
+            reminders: push("event:reminders"),
+            messages: { email: { explicit: null, enabled: true, origin: "default", effective: true }, ...push("event:messages") },
+          },
+          account: { membership: push("account:membership"), security: push("account:security") },
+        }
+      : {}),
     club: {
       duyuru: cell("club:duyuru", choices.has("club:duyuru") ? choices.get("club:duyuru") : true, choices.has("club:duyuru") ? "explicit" : "default"),
       haber: cell("club:haber", choices.has("club:haber") ? choices.get("club:haber") : true, choices.has("club:haber") ? "explicit" : "default"),
@@ -384,7 +412,7 @@ export function startMockCore({
   const preferencesFor = (sub) => {
     let state = preferences.get(sub);
     if (!state) {
-      state = { choices: new Map(initialPreferenceChoices), off: false, puts: [] };
+      state = { choices: new Map(initialPreferenceChoices), off: false, phone: false, puts: [] };
       preferences.set(sub, state);
     }
     return state;
@@ -557,17 +585,37 @@ export function startMockCore({
   function walletFor(sub) {
     let wallet = wallets.get(sub);
     if (!wallet) {
-      wallet = { available: false, issued: false, failNext: null, requests: [], saveUrls: [] };
+      wallet = { available: false, issued: false, failNext: null, requests: [], saveUrls: [], apple: null };
       wallets.set(sub, wallet);
     }
     return wallet;
+  }
+
+  /** Not a pass an iPhone would take: only the type and the ZIP signature are what core answers. */
+  function appleWallet(request, response, path, wallet) {
+    if (wallet.failNext) {
+      const status = wallet.failNext;
+      wallet.failNext = null;
+      return walletProblem(response, status, path);
+    }
+    if (!wallet.apple || (request.method === "POST" && !wallet.apple.available)) return walletProblem(response, 503, path);
+    wallet.apple = { ...wallet.apple, issued: request.method === "POST" };
+    if (request.method === "DELETE") {
+      response.writeHead(204);
+      return response.end();
+    }
+    response.writeHead(200, { "content-type": "application/vnd.apple.pkpass", "cache-control": "no-store" });
+    return response.end(Buffer.from("504b0304140000000000", "hex"));
   }
 
   function skyPassWallet(request, response, url, sub) {
     const wallet = walletFor(sub);
     wallet.requests.push({ method: request.method, path: url.pathname });
     if (url.pathname === "/v1/skypass/wallet" && request.method === "GET") {
-      return json(response, 200, { google: { available: wallet.available, issued: wallet.issued } });
+      return json(response, 200, { google: { available: wallet.available, issued: wallet.issued }, ...(wallet.apple ? { apple: wallet.apple } : {}) });
+    }
+    if (url.pathname === "/v1/skypass/wallet/apple" && ["POST", "DELETE"].includes(request.method)) {
+      return appleWallet(request, response, url.pathname, wallet);
     }
     if (url.pathname !== "/v1/skypass/wallet/google" || !["POST", "DELETE"].includes(request.method)) {
       return problem(response, 404, "Not Found");
@@ -595,7 +643,7 @@ export function startMockCore({
     if (state.off) return preferenceProblem(response, 503, "communication_preferences_unavailable");
     const answer = () => {
       response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-      response.end(JSON.stringify(preferenceScreen(state.choices)));
+      response.end(JSON.stringify(preferenceScreen(state.choices, state.phone)));
     };
     if (request.method === "GET") return answer();
     if (request.method !== "PUT") return problem(response, 405, "Method Not Allowed");
@@ -618,14 +666,15 @@ export function startMockCore({
     }
     const seen = new Set();
     for (const item of items) {
-      const match = PREFERENCE_CATEGORY.exec(item?.category ?? "");
+      const onPhone = state.phone && item?.channel === "push";
+      const match = (onPhone ? PHONE_CATEGORY : PREFERENCE_CATEGORY).exec(item?.category ?? "");
       if (
-        !match || item.channel !== "email" || seen.has(item.category) ||
+        !match || (!onPhone && item.channel !== "email") || seen.has(`${item.channel}|${item.category}`) ||
         !Object.hasOwn(item, "enabled") || (item.enabled !== null && typeof item.enabled !== "boolean")
       ) {
         return preferenceProblem(response, 400, "communication_preference_invalid");
       }
-      seen.add(item.category);
+      seen.add(`${item.channel}|${item.category}`);
       if (match[1] && item.enabled !== null && (!preferenceTeamById.has(match[1]) || !preferenceSeen(match[1]))) {
         return preferenceProblem(response, 400, "communication_preference_team_unknown");
       }
@@ -634,8 +683,9 @@ export function startMockCore({
       }
     }
     for (const item of items) {
-      if (item.enabled === null) state.choices.delete(item.category);
-      else state.choices.set(item.category, item.enabled);
+      const key = item.channel === "push" ? `push|${item.category}` : item.category;
+      if (item.enabled === null) state.choices.delete(key);
+      else state.choices.set(key, item.enabled);
     }
     return answer();
   }
@@ -817,7 +867,7 @@ export function startMockCore({
         }
         if (typeof overrides !== "object" || overrides === null || Array.isArray(overrides)) return problem(response, 400, "Bad Request");
         const wallet = walletFor(decodeURIComponent(walletInspection[1]));
-        for (const key of ["available", "issued", "failNext"]) {
+        for (const key of ["available", "issued", "failNext", "apple"]) {
           if (Object.hasOwn(overrides, key)) wallet[key] = overrides[key];
         }
         return json(response, 200, wallet);
@@ -835,7 +885,8 @@ export function startMockCore({
         }
         const state = preferencesFor(decodeURIComponent(preferenceInspection[1]));
         if (typeof overrides?.off === "boolean") state.off = overrides.off;
-        return json(response, 200, { off: state.off });
+        if (typeof overrides?.phone === "boolean") state.phone = overrides.phone;
+        return json(response, 200, { off: state.off, phone: state.phone });
       }
       if (preferenceInspection && request.method === "GET") {
         const state = preferencesFor(decodeURIComponent(preferenceInspection[1]));

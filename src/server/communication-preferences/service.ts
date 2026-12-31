@@ -1,9 +1,14 @@
 import "server-only";
 
 import { isPreferenceCategory, MAX_PREFERENCE_CHANGES } from "@/lib/communication-preferences";
-import type { CommunicationPreferencesView, PreferenceChange } from "@/lib/communication-preferences";
-import { CoreCommunicationPreferencesError } from "@/server/core/communication-preferences-client";
-import type { CoreCommunicationPreferencesClient } from "@/server/core/communication-preferences-client";
+import type { PreferenceChange } from "@/lib/communication-preferences";
+import { CoreCommunicationPreferencesError, isChannelPreferenceBatch } from "@/server/core/communication-preferences-client";
+import type {
+  ChannelPreferenceChange,
+  CoreCommunicationPreferencesClient,
+  CorePreferencesView,
+  EventPreferenceUpdate,
+} from "@/server/core/communication-preferences-client";
 import type { AccountReadService } from "@/server/keycloak-account/service";
 
 type SessionIdentity = { id: string; subject: string };
@@ -21,16 +26,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * `{"items": [{"category", "enabled": true|false|null}]}` from the browser:
- * 1 to 200 items, each category once, and nothing else. The channel is not
- * the browser's to choose; the client adds e-mail.
- */
-export function parsePreferenceUpdate(body: unknown): PreferenceChange[] {
+type PreferenceUpdate =
+  | { kind: "news"; items: PreferenceChange[] }
+  | { kind: "channels"; items: ChannelPreferenceChange[] };
+
+/** News requests omit the channel. Event and phone requests specify it on every switch. */
+export function parsePreferenceUpdate(body: unknown): PreferenceUpdate {
   if (!isRecord(body) || Object.keys(body).some((key) => key !== "items")) {
     throw new CommunicationPreferencesInputError();
   }
   const items = body.items;
+  if (isChannelPreferenceBatch(items)) return { kind: "channels", items };
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_PREFERENCE_CHANGES) {
     throw new CommunicationPreferencesInputError();
   }
@@ -49,7 +55,7 @@ export function parsePreferenceUpdate(body: unknown): PreferenceChange[] {
     seen.add(item.category);
     return { category: item.category, enabled: item.enabled as boolean | null };
   });
-  return changes;
+  return { kind: "news", items: changes };
 }
 
 /**
@@ -78,14 +84,17 @@ export class CommunicationPreferencesService {
     }
   }
 
-  read(session: SessionIdentity): Promise<CommunicationPreferencesView> {
+  read(session: SessionIdentity): Promise<CorePreferencesView> {
     return this.#withToken(session, (accessToken) => this.core.read(accessToken));
   }
 
-  /** Validates the browser body, then writes it; core answers the new screen. */
-  update(session: SessionIdentity, body: unknown): Promise<CommunicationPreferencesView> {
+  /** Core may return a partial screen when no change needs the team tree. */
+  update(session: SessionIdentity, body: unknown): Promise<CorePreferencesView | EventPreferenceUpdate> {
     const changes = parsePreferenceUpdate(body);
-    return this.#withToken(session, (accessToken) => this.core.update(accessToken, changes));
+    if (changes.kind === "channels") {
+      return this.#withToken(session, (accessToken) => this.core.updateEvents(accessToken, changes.items));
+    }
+    return this.#withToken(session, (accessToken) => this.core.update(accessToken, changes.items));
   }
 }
 

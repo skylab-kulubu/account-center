@@ -30,3 +30,6 @@ export const GOOGLE_WALLET_BUTTON_LABEL = "Google Cüzdana ekle";
  * shrinking the button under 48 px.
  */
 export const GOOGLE_WALLET_CONDENSED_MEDIA = "(max-width: 359px)";
+
+/** What a `.pkpass` is served as; Safari hands exactly this type to Wallet. */
+export const APPLE_WALLET_PASS_TYPE = "application/vnd.apple.pkpass";

@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
   accountAccessUnavailableResponse,
+  authenticationRequiredRedirect,
   authenticationRequiredResponse,
 } from "@/server/access-gate/http";
 import {
@@ -508,11 +509,19 @@ export async function sudoReauthenticateRoute(request: NextRequest) {
     { allowRotation: true, requestId },
   );
   if (authorization.status === "forbidden") return forbiddenResponse();
-  if (authorization.status === "missing") return authenticationRequiredResponse();
+  if (authorization.status === "missing") {
+    return htmlNavigation
+      ? authenticationRequiredRedirect(services.config.appUrl, returnTo)
+      : authenticationRequiredResponse();
+  }
   if (authorization.status === "unavailable") {
     return htmlNavigation ? unavailable() : accountAccessUnavailableResponse();
   }
-  if (authorization.status === "blocked") return authenticationRequiredResponse(true);
+  if (authorization.status === "blocked") {
+    return htmlNavigation
+      ? authenticationRequiredRedirect(services.config.appUrl, returnTo, "blocked")
+      : authenticationRequiredResponse(true);
+  }
   const session = authorization.value.session;
 
   let availability;
@@ -527,7 +536,12 @@ export async function sudoReauthenticateRoute(request: NextRequest) {
       sudoMethod: "reauth",
     });
     if (isReauthenticationRequired(error)) {
-      return finish(await failureResponse(request, services, session, error), authorization.value, true);
+      const ended = await failureResponse(request, services, session, error);
+      return finish(
+        htmlNavigation ? authenticationRequiredRedirect(services.config.appUrl, returnTo, "revoked") : ended,
+        authorization.value,
+        true,
+      );
     }
     return finish(unavailable(), authorization.value);
   }
