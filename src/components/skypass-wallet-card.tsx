@@ -146,7 +146,11 @@ export function SkyPassWalletCard({ initialIssued, csrfToken, note, shared = fal
   }
 
   function fail(problem: SafeProblem & { code?: string }) {
-    if (problem.code === "skypass_google_wallet_off") setOff(true);
+    if (problem.code === "skypass_google_wallet_off") {
+      setOff(true);
+      // The pressed button is about to go; without this the focus would fall to the page.
+      restoreFocus.current ??= "add";
+    }
     setFeedback({ tone: "danger", problem });
   }
 
