@@ -165,6 +165,15 @@ describe("security proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
+  it("preserves the Event message switch from the root through the login redirect", () => {
+    const origin = "https://my.yildizskylab.com";
+    const root = proxy(new NextRequest(`${origin}/?kanal=email&kategori=event%3Amessages&t=unused`));
+    const path = "/communication-preferences?kanal=email&kategori=event%3Amessages";
+    expect(root.headers.get("location")).toBe(origin + path);
+    const login = proxy(new NextRequest(origin + path));
+    expect(login.headers.get("location")).toBe(`${origin}/login?returnTo=${encodeURIComponent(path)}`);
+  });
+
   it("keeps the login page's notices public, with or without a session cookie", () => {
     const variants: Array<Record<string, string>> = [{}, { cookie: "__Host-sky-account=opaque-session" }];
     for (const headers of variants) {

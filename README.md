@@ -226,7 +226,7 @@ Bağımlılık yönü: `src/app` → `src/server` ve `src/components` → `src/l
 | PostgreSQL | Şifreli token setleri, opak oturumlar ve tek kullanımlık işlemler |
 | Redis | Platform çapındaki hesap erişim engeli için salt okunur güven sınırı |
 | Core API | Kulüp profili (`/v1/users/me`), uygulama başlatıcı (`/v1/users/me/shell`), yıllık üyelik (`/v1/users/me/membership`), öğrenci kartı (`/v1/skypass/card-bind`), SkyPass Google Cüzdan (`/v1/skypass/wallet…`), iletişim tercihleri, tanıtım izni ve ekip sayfası tercihi (`/v1/users/me/consents`), uygulama ayarları ve silme/anonimleştirme iş akışının koordinasyonu |
-| SkyNotify API | Bildirim kutusu (`/v1/me/inbox…`) ve ulaşmayan e-posta bilgisi (`/v1/me/email-delivery`) |
+| SkyNotify API | Bildirim kutusu (`/v1/me/inbox…`), telefon bildirimi alan cihazlar (`/v1/me/devices`) ve ulaşmayan e-posta bilgisi (`/v1/me/email-delivery`) |
 
 Bu yapı [ADR 0058](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0058-admin-panel-keeps-tokens-on-its-server.md)'in BFF kalıbıdır (yönetim paneli de `my.`'nin bu desenini izler): tarayıcıda yalnız `Secure`, `HttpOnly`, `SameSite` ve `__Host-` kurallarına uyan opak çerezler bulunur; Keycloak token setleri PostgreSQL'de AES-256-GCM ile şifrelenir. Ayrıntı: [mimari belgesi](docs/architecture.md).
 
@@ -283,7 +283,7 @@ Hesap Merkezi'nin çağırdığı uçlar (hepsi kişinin kendi access token'ıyl
 | Keycloak Account REST | `${OIDC_ISSUER}/account/` (yalnız `GET` ve `DELETE`) | [Keycloak sözleşmesi](docs/keycloak-26.7.4-contract.md#account-rest-salt-okuma) |
 | sky-account SPI | `${OIDC_ISSUER}/sky-account/v1` | Kaynak: [e-skylab-keycloak `docs/sky-account-api.md`](https://github.com/skylab-kulubu/e-skylab-keycloak/blob/main/docs/sky-account-api.md); bu depodaki kopya: [docs/sky-account-api.md](docs/sky-account-api.md) |
 | core | `CORE_API_URL` + `/v1/users/me…`, `/v1/access-requests/targets`, `/v1/invitations/decline` (token'sız), `/v1/skypass/…`, `/v1/account-deletion-requests…` | core-backend belgeleri |
-| SkyNotify | `SKYNOTIFY_API_URL` + `/v1/me/inbox…`, `/v1/me/email-delivery` | skynotify-backend belgeleri |
+| SkyNotify | `SKYNOTIFY_API_URL` + `/v1/me/inbox…`, `/v1/me/devices`, `/v1/me/email-delivery` | skynotify-backend belgeleri |
 
 ## Olaylar
 

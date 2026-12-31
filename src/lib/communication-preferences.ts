@@ -97,22 +97,34 @@ export function categoryGroupId(category: string) {
   return parts.length === 3 && parts[0] === "team" ? parts[1]! : null;
 }
 
+function singleValue(value: unknown) {
+  return Array.isArray(value) ? (value.length === 1 ? value[0] : undefined) : value;
+}
+
+/** The organizer's mail names both parameters. Its switch is separate from the News rows. */
+export function eventMessageFocus(kanal: unknown, kategori: unknown) {
+  return singleValue(kanal) === COMMUNICATION_CHANNEL && singleValue(kategori) === "event:messages"
+    ? "event:messages"
+    : null;
+}
+
 /**
- * The category a mail's link asks the screen to show first, or `null`.
+ * The News row a mail's link asks the screen to show first, or `null`.
  * Only the e-mail channel and a well-formed category count; anything else
  * opens the screen without a focus.
  */
 export function preferenceFocus(kanal: unknown, kategori: unknown) {
-  const one = (value: unknown) => (Array.isArray(value) ? (value.length === 1 ? value[0] : undefined) : value);
-  const channel = one(kanal);
-  const category = one(kategori);
+  const channel = singleValue(kanal);
+  const category = singleValue(kategori);
   if (channel !== undefined && channel !== COMMUNICATION_CHANNEL) return null;
   return isPreferenceCategory(category) ? category : null;
 }
 
 /** The screen's address, keeping the row a mail's link named (the query `return-query.ts` lets through a login). */
 export function preferencesPath(focusCategory: string | null) {
-  if (!focusCategory || !isPreferenceCategory(focusCategory)) return "/communication-preferences";
+  if (!focusCategory || (!isPreferenceCategory(focusCategory) && !eventMessageFocus(COMMUNICATION_CHANNEL, focusCategory))) {
+    return "/communication-preferences";
+  }
   return `/communication-preferences?${new URLSearchParams({ kanal: COMMUNICATION_CHANNEL, kategori: focusCategory })}`;
 }
 
