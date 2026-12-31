@@ -40,6 +40,14 @@ export type ClubProfileIdentity = {
 export type SkyPassWalletState = { status: "hidden" } | { status: "ready"; issued: boolean };
 
 /**
+ * SkyPass in Apple Wallet: `hidden` while core's Apple Wallet is off, or core
+ * does not know it yet. A person whose pass is still good while core issues
+ * no new one (`available: false`, its certificate expired) sees the section
+ * without the button, so a lost phone's pass can still be ended.
+ */
+export type AppleWalletState = { status: "hidden" } | { status: "ready"; available: boolean; issued: boolean };
+
+/**
  * The "Ekip sayfaları" switch: `hidden` while core records no consents (no
  * `CORE_API_URL`, `CONTACT_CONSENT_KEY` unset, or a core without the routes)
  * or the club profile could not be read; `value: null` when core did not
@@ -55,6 +63,7 @@ export type ClubProfilePageData = {
   identity: { ok: true; value: ClubProfileIdentity } | { ok: false; problem: AccountProblem };
   clubProfile: ClubProfileState;
   skyPassWallet: SkyPassWalletState;
+  appleWallet: AppleWalletState;
   teamPage: TeamPageSectionState;
   csrfToken: string;
 };
@@ -79,17 +88,22 @@ function identityFromKeycloak(profile: AccountProfile): ClubProfileIdentity {
 
 type SessionIdentity = { id: string; subject: string };
 
-async function loadSkyPassWallet(
+const walletsHidden = { skyPassWallet: { status: "hidden" }, appleWallet: { status: "hidden" } } as const;
+
+async function loadWallets(
   services: Parameters<typeof skyPassWalletServiceFor>[0],
   session: SessionIdentity,
-): Promise<SkyPassWalletState> {
+): Promise<Pick<ClubProfilePageData, "skyPassWallet" | "appleWallet">> {
   const wallet = skyPassWalletServiceFor(services);
-  if (!wallet) return { status: "hidden" };
+  if (!wallet) return walletsHidden;
   try {
-    const { google } = await wallet.status(session);
-    return google.available ? { status: "ready", issued: google.issued } : { status: "hidden" };
+    const { google, apple } = await wallet.status(session);
+    return {
+      skyPassWallet: google.available ? { status: "ready", issued: google.issued } : { status: "hidden" },
+      appleWallet: apple.available || apple.issued ? { status: "ready", ...apple } : { status: "hidden" },
+    };
   } catch {
-    return { status: "hidden" };
+    return walletsHidden;
   }
 }
 
@@ -133,14 +147,14 @@ export async function loadClubProfilePage(): Promise<ClubProfilePageData> {
   if (coreProfile) {
     try {
       const profile = await coreProfile;
-      const [skyPassWallet, teamPage] = await Promise.all([
-        loadSkyPassWallet(services, session),
+      const [wallets, teamPage] = await Promise.all([
+        loadWallets(services, session),
         loadTeamPage(services, session),
       ]);
       return {
         identity: { ok: true, value: identityFromCore(profile) },
         clubProfile: { status: "ready", value: toClubProfileView(profile) },
-        skyPassWallet,
+        ...wallets,
         teamPage,
         csrfToken,
       };
@@ -155,5 +169,5 @@ export async function loadClubProfilePage(): Promise<ClubProfilePageData> {
   } catch (error) {
     identity = { ok: false, problem: toAccountProblem(error) };
   }
-  return { identity, clubProfile, skyPassWallet: { status: "hidden" }, teamPage: { status: "hidden" }, csrfToken };
+  return { identity, clubProfile, ...walletsHidden, teamPage: { status: "hidden" }, csrfToken };
 }

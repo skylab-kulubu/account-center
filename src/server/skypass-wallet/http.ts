@@ -2,6 +2,7 @@ import "server-only";
 
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { APPLE_WALLET_PASS_TYPE } from "@/lib/skypass-wallet";
 import {
   accountAccessUnavailableResponse,
   authenticationRequiredResponse,
@@ -18,13 +19,20 @@ import { getAuthServices } from "@/server/auth/services";
 import { requireAccountSudo } from "@/server/auth/sudo-gate";
 import { CoreSkyPassWalletError } from "@/server/core/skypass-wallet-client";
 import { forbiddenResponse, problemResponse } from "@/server/error-response";
-import { skyPassWalletDisabledProblem, toSkyPassWalletProblem } from "@/server/skypass-wallet/problem";
+import {
+  appleWalletDisabledProblem,
+  appleWalletRevokeDisabledProblem,
+  skyPassWalletDisabledProblem,
+  toAppleWalletProblem,
+  toSkyPassWalletProblem,
+} from "@/server/skypass-wallet/problem";
+import type { SkyPassWalletProblem } from "@/server/skypass-wallet/problem";
 import { skyPassWalletServiceFor } from "@/server/skypass-wallet/service";
 
 /**
- * Browser BFF routes for SkyPass in Google Wallet. Both are writes (core
- * writes the pass to Google), so they need the exact configured origin and
- * the session-bound CSRF proof, like the club-profile writes.
+ * Browser BFF routes for SkyPass in Google Wallet and Apple Wallet. All are
+ * writes (core writes the pass), so they need the exact configured origin
+ * and the session-bound CSRF proof, like the club-profile writes.
  *
  * Asking for a save link also needs Sudo mode: the link
  * puts a working door credential with the person's name on whichever Google
@@ -35,8 +43,11 @@ import { skyPassWalletServiceFor } from "@/server/skypass-wallet/service";
  * whose passkey may be the lost device), and misused it costs the person
  * one new link.
  *
- * The save link is answered to the browser that asked and goes nowhere
- * else: no log line, no event, no cache (`no-store`).
+ * The Apple pass is the credential itself, a signed file with a code that
+ * does not change, so it asks for the same proof.
+ *
+ * The save link and the pass are answered to the browser that asked and go
+ * nowhere else: no log line, no event, no cache (`no-store`).
  */
 
 type Services = ReturnType<typeof getAuthServices>;
@@ -50,8 +61,14 @@ function withRotatedHandle(response: NextResponse, sessionUse: SessionUse) {
 }
 
 /** A Keycloak-side 401 ends the local session like every account route; a core 401 only reports it. */
-async function failureResponse(request: NextRequest, services: Services, sessionUse: SessionUse, error: unknown) {
-  const response = problemResponse(request, toSkyPassWalletProblem(error, request.method === "DELETE" ? "Pas kaldırılamadı" : undefined));
+async function failureResponse(
+  request: NextRequest,
+  services: Services,
+  sessionUse: SessionUse,
+  error: unknown,
+  problem: SkyPassWalletProblem,
+) {
+  const response = problemResponse(request, problem);
   if (response.status === 401 && !(error instanceof CoreSkyPassWalletError)) {
     try {
       await services.sessions.revokeSession(sessionUse.session.id);
@@ -70,7 +87,7 @@ async function failureResponse(request: NextRequest, services: Services, session
   return withRotatedHandle(response, sessionUse);
 }
 
-async function authenticateMutation(request: NextRequest) {
+async function authenticateMutation(request: NextRequest, disabledProblem: SkyPassWalletProblem) {
   const services = getAuthServices();
   if (!sessionMutationHasExactOrigin(request, services.config)) return { ok: false as const, response: forbiddenResponse() };
   const handle = request.cookies.get(SESSION_COOKIE)?.value;
@@ -87,7 +104,7 @@ async function authenticateMutation(request: NextRequest) {
   if (!wallet) {
     return {
       ok: false as const,
-      response: withRotatedHandle(problemResponse(request, skyPassWalletDisabledProblem), authorization.value),
+      response: withRotatedHandle(problemResponse(request, disabledProblem), authorization.value),
     };
   }
   return { ok: true as const, services, wallet, sessionUse: authorization.value as SessionUse };
@@ -95,7 +112,7 @@ async function authenticateMutation(request: NextRequest) {
 
 /** `POST /api/account/skypass/wallet/google`: `{ saveUrl }` for the browser to open at once, behind Sudo mode (`428` otherwise). */
 export async function createGoogleWalletLink(request: NextRequest) {
-  const access = await authenticateMutation(request);
+  const access = await authenticateMutation(request, skyPassWalletDisabledProblem);
   if (!access.ok) return access.response;
   const { services, wallet, sessionUse } = access;
   try {
@@ -104,19 +121,50 @@ export async function createGoogleWalletLink(request: NextRequest) {
     const saveUrl = await wallet.googleSaveUrl(sessionUse.session);
     return withRotatedHandle(noStore(NextResponse.json({ saveUrl })), sessionUse);
   } catch (error) {
-    return failureResponse(request, services, sessionUse, error);
+    return failureResponse(request, services, sessionUse, error, toSkyPassWalletProblem(error));
   }
 }
 
 /** `DELETE /api/account/skypass/wallet/google`: ends the pass (lost or replaced phone). */
 export async function revokeGoogleWalletPass(request: NextRequest) {
-  const access = await authenticateMutation(request);
+  const access = await authenticateMutation(request, skyPassWalletDisabledProblem);
   if (!access.ok) return access.response;
   const { services, wallet, sessionUse } = access;
   try {
     await wallet.revokeGoogle(sessionUse.session);
     return withRotatedHandle(noStore(new NextResponse(null, { status: 204 })), sessionUse);
   } catch (error) {
-    return failureResponse(request, services, sessionUse, error);
+    return failureResponse(request, services, sessionUse, error, toSkyPassWalletProblem(error, "Pas kaldırılamadı"));
+  }
+}
+
+/** `POST /api/account/skypass/wallet/apple`: the `.pkpass` itself, behind Sudo mode (`428` otherwise). */
+export async function createAppleWalletPass(request: NextRequest) {
+  const access = await authenticateMutation(request, appleWalletDisabledProblem);
+  if (!access.ok) return access.response;
+  const { services, wallet, sessionUse } = access;
+  try {
+    const gate = await requireAccountSudo(services, sessionUse.session, { requestId: requestCorrelationId(request) });
+    if (!gate.ok) return withRotatedHandle(gate.response, sessionUse);
+    const pass = await wallet.applePass(sessionUse.session);
+    return withRotatedHandle(
+      noStore(new NextResponse(pass, { status: 200, headers: { "content-type": APPLE_WALLET_PASS_TYPE } })),
+      sessionUse,
+    );
+  } catch (error) {
+    return failureResponse(request, services, sessionUse, error, toAppleWalletProblem(error));
+  }
+}
+
+/** `DELETE /api/account/skypass/wallet/apple`: ends the pass; the file stays on the phone, its code opens nothing. */
+export async function revokeAppleWalletPass(request: NextRequest) {
+  const access = await authenticateMutation(request, appleWalletRevokeDisabledProblem);
+  if (!access.ok) return access.response;
+  const { services, wallet, sessionUse } = access;
+  try {
+    await wallet.revokeApple(sessionUse.session);
+    return withRotatedHandle(noStore(new NextResponse(null, { status: 204 })), sessionUse);
+  } catch (error) {
+    return failureResponse(request, services, sessionUse, error, toAppleWalletProblem(error, "Kart iptal edilemedi", appleWalletRevokeDisabledProblem));
   }
 }

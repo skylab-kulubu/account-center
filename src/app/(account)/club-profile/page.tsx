@@ -6,7 +6,7 @@ import { AccountDataProblem } from "@/components/account-data-problem";
 import { ClubProfileEditor } from "@/components/club-profile-editor";
 import { ClubProfileMembership } from "@/components/membership";
 import { AccountPageHeader, SettingsGroup, SettingsRow } from "@/components/settings";
-import { SkyPassWalletCard } from "@/components/skypass-wallet-card";
+import { SkyPassWallets } from "@/components/skypass-wallets";
 import { StudentCardRow } from "@/components/student-card-row";
 import { TeamPageConsentSection } from "@/components/team-page-consent";
 import { accountRoute } from "@/config/account-routes";
@@ -89,8 +89,12 @@ export default async function ClubProfilePage() {
         </Suspense>
       </SettingsGroup>
 
-      {club && data.skyPassWallet.status === "ready" ? (
-        <SkyPassWalletCard initialIssued={data.skyPassWallet.issued} csrfToken={data.csrfToken} />
+      {club ? (
+        <SkyPassWallets
+          google={data.skyPassWallet.status === "ready" ? { issued: data.skyPassWallet.issued } : null}
+          apple={data.appleWallet.status === "ready" ? { available: data.appleWallet.available, issued: data.appleWallet.issued } : null}
+          csrfToken={data.csrfToken}
+        />
       ) : null}
 
       {data.teamPage.status === "shown" ? (

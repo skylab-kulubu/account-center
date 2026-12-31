@@ -12,7 +12,7 @@ import { CoreProfileContractError, CoreProfileUnavailableError } from "@/server/
 import { CoreSkyPassWalletError } from "@/server/core/skypass-wallet-client";
 import { toInboxProblem } from "@/server/inbox/problem";
 import { KeycloakAccountUnavailableError } from "@/server/keycloak-account/adapter";
-import { toSkyPassWalletProblem } from "@/server/skypass-wallet/problem";
+import { toAppleWalletProblem, toSkyPassWalletProblem } from "@/server/skypass-wallet/problem";
 import { SkyNotifyInboxError } from "@/server/skynotify/inbox-client";
 
 const problems = [
@@ -25,6 +25,7 @@ const problems = [
   ["app preferences", toAppPreferencesProblem,
     [new CoreAppPreferencesError("unavailable"), new CoreAppPreferencesError("contract")], "Uygulama ayarları yüklenemedi"],
   ["wallet", toSkyPassWalletProblem, [new CoreSkyPassWalletError("unavailable"), new CoreSkyPassWalletError("contract")], "Google Cüzdan açılamadı"],
+  ["apple wallet", toAppleWalletProblem, [new CoreSkyPassWalletError("unavailable"), new CoreSkyPassWalletError("contract")], "Apple Cüzdan kartı alınamadı"],
 ] as const;
 
 describe("problem titles name the operation that failed", () => {
