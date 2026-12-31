@@ -1,0 +1,76 @@
+[
+  {
+    "os": "macOS",
+    "osVersion": "15.6",
+    "device": "Other",
+    "lastAccess": 1789862700,
+    "current": true,
+    "sessions": [
+      {
+        "id": "session-current-id",
+        "ipAddress": "203.0.113.42",
+        "started": 1789862400,
+        "lastAccess": 1789862700,
+        "expires": 1789891200,
+        "clients": [
+          { "clientId": "account-center", "clientName": "Hesap Merkezi", "userConsentRequired": false, "inUse": false, "offlineAccess": false }
+        ],
+        "browser": "Chrome/140.0",
+        "current": true
+      }
+    ],
+    "mobile": false
+  },
+  {
+    "os": "iOS",
+    "osVersion": "26.0",
+    "device": "iPhone",
+    "lastAccess": 1789860000,
+    "sessions": [
+      {
+        "id": "session-skyapp-only-id",
+        "ipAddress": "198.51.100.12",
+        "started": 1786000000,
+        "lastAccess": 1789860000,
+        "expires": 1788592000,
+        "clients": [
+          { "clientId": "skyapp", "clientName": "skyapp", "userConsentRequired": false, "inUse": false, "offlineAccess": false }
+        ],
+        "browser": "Mobile Safari/26.0"
+      }
+    ],
+    "mobile": true
+  },
+  {
+    "os": "Android",
+    "osVersion": "16",
+    "device": "Pixel 9",
+    "lastAccess": 1789861000,
+    "sessions": [
+      {
+        "id": "session-shared-id",
+        "ipAddress": "198.51.100.13",
+        "started": 1789850000,
+        "lastAccess": 1789855000,
+        "expires": 1789893200,
+        "clients": [
+          { "clientId": "frontend-main", "clientName": "SKY LAB", "userConsentRequired": false, "inUse": false, "offlineAccess": false },
+          { "clientId": "skyapp", "clientName": "skyapp", "userConsentRequired": false, "inUse": false, "offlineAccess": false }
+        ],
+        "browser": "Chrome Mobile/140.0"
+      },
+      {
+        "id": "session-shared-id",
+        "ipAddress": "198.51.100.13",
+        "started": 1789850100,
+        "lastAccess": 1789861000,
+        "expires": 1792442100,
+        "clients": [
+          { "clientId": "skyapp", "clientName": "skyapp", "userConsentRequired": false, "inUse": false, "offlineAccess": false }
+        ],
+        "browser": "Chrome Mobile/140.0"
+      }
+    ],
+    "mobile": true
+  }
+]

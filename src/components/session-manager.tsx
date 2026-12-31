@@ -22,7 +22,8 @@ type SafeProblem = {
 
 type Confirmation =
   | { kind: "one"; reference: string; deviceName: string }
-  | { kind: "all" };
+  /** `skyApp`: a SkyApp session is listed, so SkyApp is signed out too, also when this page is open inside it. */
+  | { kind: "all"; skyApp: boolean };
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "medium",
@@ -60,6 +61,7 @@ function validSession(value: unknown): value is ManagedAccountSession {
     !validIsoDate(value.startedAt) ||
     !validIsoDate(value.lastAccessAt) ||
     !validIsoDate(value.expiresAt) ||
+    !(value.app === undefined || optionalText(value.app)) ||
     !optionalText(value.browser) ||
     typeof value.current !== "boolean"
   ) return false;
@@ -129,12 +131,12 @@ function DeviceRow({ session, pending, onOpen }: {
   onOpen: (session: ManagedAccountSession, trigger: HTMLButtonElement) => void;
 }) {
   const DeviceIcon = session.device?.mobile ? Smartphone : Laptop;
-  const browser = browserName(session.browser);
+  const source = [session.app, browserName(session.browser)].filter(Boolean).join(" · ");
   return (
     <SettingsRow
       detail={(
         <>
-          {browser ? `${browser} · ` : null}
+          {source ? `${source} · ` : null}
           {session.current
             ? <span className="text-success">Bu cihaz</span>
             : <time dateTime={session.lastAccessAt}>{lastSeen(session.lastAccessAt)}</time>}
@@ -162,10 +164,12 @@ function DeviceDialog({ session, onDismiss, onRevoke }: {
         <TaskDetails
           items={[
             ...(system ? [{ label: "İşletim sistemi", value: system }] : []),
+            ...(session.app ? [{ label: "Uygulama", value: session.app }] : []),
             ...(session.browser ? [{ label: "Tarayıcı", value: session.browser.replace("/", " ") }] : []),
             { label: "Son erişim", value: time(session.lastAccessAt) },
             { label: "Giriş", value: time(session.startedAt) },
-            { label: "Bitiş", value: time(session.expiresAt) },
+            // An app's session lives on while it is used; Keycloak counts this end from its start
+            ...(session.app && !session.current ? [] : [{ label: "Bitiş", value: time(session.expiresAt) }]),
           ]}
         />
       </TaskBody>
@@ -359,7 +363,7 @@ export function SessionManager() {
             icon={<LogOut aria-hidden="true" />}
             onPress={(event) => {
               rowTrigger.current = event.currentTarget;
-              openConfirmation({ kind: "all" });
+              openConfirmation({ kind: "all", skyApp: sessions.some((session) => session.app) });
             }}
             title="Diğer cihazlardan çıkış yap"
             tone="danger"
@@ -379,7 +383,9 @@ export function SessionManager() {
         open={confirmation !== null}
         onOpenChange={(open) => { if (!open) closeDialogs(); }}
         title={confirmationTitle}
-        description={shownConfirmation?.kind === "one" ? <span className="wrap-anywhere">{shownConfirmation.deviceName}</span> : undefined}
+        description={shownConfirmation?.kind === "one"
+          ? <span className="wrap-anywhere">{shownConfirmation.deviceName}</span>
+          : shownConfirmation?.skyApp ? "SkyApp’ten de çıkış yapılır." : undefined}
         actionLabel={confirmationTitle}
         stallMessage="Yanıt gelmedi. Sonucu listeden kontrol et."
         destructive

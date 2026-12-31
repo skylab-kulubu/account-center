@@ -37,11 +37,22 @@ const otherSession = {
   },
 };
 
+/** SkyApp's offline session: no browser of its own, and an end Keycloak counts from its start. */
+const appReference = "a".repeat(43);
+const appSession = {
+  ...otherSession,
+  reference: appReference,
+  startedAt: "2026-08-01T08:00:00.000Z",
+  expiresAt: "2026-08-31T08:00:00.000Z",
+  app: "SkyApp",
+  browser: null,
+};
+
 function json(value: unknown, status = 200) {
   return Response.json(value, { status });
 }
 
-function sessionsResponse(sessions = [currentSession, otherSession]) {
+function sessionsResponse(sessions: unknown[] = [currentSession, otherSession]) {
   return json({ sessions, csrfToken: "session-bound-csrf" });
 }
 
@@ -83,6 +94,40 @@ describe("SessionManager", () => {
     expect(other).toHaveTextContent("iOS 26.0");
     expect(within(other).getByRole("button", { name: "Bu cihazdan çıkış yap" })).toBeEnabled();
     expect(document.body.textContent).not.toContain(otherReference);
+  });
+
+  it("names SkyApp on its session and signs it out like any other", async () => {
+    const request = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(sessionsResponse([currentSession, appSession]))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(sessionsResponse([currentSession]));
+    render(<SessionManager />);
+
+    const phone = await screen.findByRole("button", { name: "iPhone" });
+    expect(phone).toHaveAccessibleDescription(/^SkyApp · 19 Eylül/);
+    expect(screen.getByRole("button", { name: "Diğer cihazlardan çıkış yap" })).toBeEnabled();
+
+    fireEvent.click(phone);
+    const details = await screen.findByRole("dialog", { name: "iPhone" });
+    expect(details).toHaveTextContent("UygulamaSkyApp");
+    // The offline session lives on while it is used: the end Keycloak reports is not its end
+    expect(details).not.toHaveTextContent("Bitiş");
+    fireEvent.click(within(details).getByRole("button", { name: "Bu cihazdan çıkış yap" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Çıkış yap" })).getByRole("button", { name: "Çıkış yap" }));
+
+    await waitFor(() => expect(request).toHaveBeenCalledWith(
+      `/api/account/sessions/${appReference}`,
+      expect.objectContaining({ method: "DELETE" }),
+    ));
+  });
+
+  it("names both the app and the browser when they share a session", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse([{ ...currentSession, app: "SkyApp" }]));
+    render(<SessionManager />);
+
+    expect(await screen.findByRole("button", { name: "MacBook" }))
+      .toHaveAccessibleDescription("SkyApp · Chrome · Bu cihaz");
+    expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument();
   });
 
   it("says when a device was last used as shortly as it can", () => {
@@ -138,6 +183,20 @@ describe("SessionManager", () => {
     await waitFor(() => expect(success).toHaveFocus());
     // No other device is left, so there is nothing to offer
     await waitFor(() => expect(screen.queryByRole("button", { name: "Diğer cihazlardan çıkış yap" })).not.toBeInTheDocument());
+  });
+
+  it.each([
+    { label: "SkyApp has a row, as when the page is open inside it", sessions: [currentSession, appSession], said: true },
+    { label: "SkyApp shares this browser's session", sessions: [{ ...currentSession, app: "SkyApp" }, otherSession], said: true },
+    { label: "SkyApp is not listed", sessions: [currentSession, otherSession], said: false },
+  ])("tells before signing out everywhere whether SkyApp goes too: $label", async ({ sessions, said }) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(sessionsResponse(sessions));
+    render(<SessionManager />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Diğer cihazlardan çıkış yap" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Diğer cihazlardan çıkış yap" });
+    if (said) expect(dialog).toHaveAccessibleDescription("SkyApp’ten de çıkış yapılır.");
+    else expect(dialog).not.toHaveTextContent("SkyApp");
   });
 
   it("starts on Vazgeç and restores trigger focus after keyboard cancellation", async () => {

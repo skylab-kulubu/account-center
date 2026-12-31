@@ -65,6 +65,8 @@ export type AccountSession = {
   startedAt: string;
   lastAccessAt: string;
   expiresAt: string;
+  /** The app the session belongs to (SkyApp), when it is not only a browser's. */
+  app?: string;
   browser: string | null;
   current: boolean;
   device: {

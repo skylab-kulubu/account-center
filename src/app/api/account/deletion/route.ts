@@ -20,6 +20,7 @@ import { requireAccountSpiSudo, sudoRequiredResponse } from "@/server/auth/sudo-
 import { resolveSudoMethods } from "@/server/auth/sudo-methods";
 import {
   accountAccessUnavailableResponse,
+  authenticationRequiredRedirect,
   authenticationRequiredResponse,
 } from "@/server/access-gate/http";
 import {
@@ -94,7 +95,11 @@ export async function POST(request: NextRequest) {
   if (authorization.status === "forbidden") {
     return forbiddenResponse();
   }
-  if (authorization.status === "missing") return authenticationRequiredResponse();
+  if (authorization.status === "missing") {
+    return htmlNavigation
+      ? authenticationRequiredRedirect(services.config.appUrl, "/delete-account")
+      : authenticationRequiredResponse();
+  }
   if (authorization.status === "unavailable") {
     if (!htmlNavigation) return accountAccessUnavailableResponse();
     const response = NextResponse.redirect(
@@ -105,7 +110,11 @@ export async function POST(request: NextRequest) {
     response.headers.set("Retry-After", "3");
     return noStore(response);
   }
-  if (authorization.status === "blocked") return authenticationRequiredResponse(true);
+  if (authorization.status === "blocked") {
+    return htmlNavigation
+      ? authenticationRequiredRedirect(services.config.appUrl, "/delete-account", "blocked")
+      : authenticationRequiredResponse(true);
+  }
 
   // Sudo mode is the person's re-authentication for this flow, so the last
   // irreversible step refuses to run on a proof that has meanwhile expired or
